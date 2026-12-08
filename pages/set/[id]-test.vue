@@ -10,48 +10,45 @@
       />
         <header
             data-tauri-drag-region
-            class="sticky top-0 z-30 bg-white/95 px-3 py-4 backdrop-blur dark:bg-slate-950/95 sm:px-6"
+            class="study-fullscreen-header sticky top-0 z-30 bg-white/95 backdrop-blur dark:bg-slate-950/95"
         >
-            <div class="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 sm:gap-4">
-                <div class="justify-self-start">
-                    <BackButton
-                        native-window-controls-safe
-                        compact-on-mobile
-                        label="Back · Quit test"
-                        prevent-navigation
-                        @activate="requestQuitTest('navigation')"
-                    />
-                </div>
-                <FullscreenStudyModePicker mode="test" @select="requestStudyMode" />
-                <div class="flex items-center justify-self-end gap-3">
-                    <span
-                        v-if="testTimed && !testSubmitted"
-                        class="rounded-[var(--tracer-radius-control)] bg-amber-50 px-2.5 py-2 text-sm font-semibold text-amber-700 dark:bg-amber-950/30 dark:text-amber-300"
-                    >
-                        {{ timerText }}
-                    </span>
-                </div>
+            <div class="justify-self-start">
+                <BackButton
+                    native-window-controls-safe
+                    compact-on-mobile
+                    label="Back · Quit test"
+                    prevent-navigation
+                    @activate="requestQuitTest('navigation')"
+                />
             </div>
-            <div
-                class="mt-3 flex items-center gap-3 text-xs font-semibold tabular-nums text-slate-500 dark:text-slate-400"
-                role="progressbar"
-                aria-label="Test progress"
-                aria-valuemin="0"
-                :aria-valuemax="testQuestions.length"
-                :aria-valuenow="answeredCount"
-            >
-                <span>0</span>
-                <div class="h-2 flex-1 overflow-hidden rounded-full bg-slate-200 dark:bg-slate-800">
-                    <div
-                        class="h-full rounded-full bg-orange-500 transition-[width] duration-200 ease-out"
-                        :style="{ width: `${testProgressPercent}%` }"
-                    />
+            <FullscreenStudyModePicker mode="test" @select="requestStudyMode" />
+            <div class="study-fullscreen-actions gap-2">
+                <span
+                    v-if="testTimed && !testSubmitted"
+                    class="rounded-[var(--tracer-radius-control)] bg-amber-50 px-2.5 py-2 text-sm font-semibold text-amber-700 dark:bg-amber-950/30 dark:text-amber-300"
+                >
+                    {{ timerText }}
+                </span>
+                <div
+                    class="grid min-w-12 gap-1 text-right text-xs font-semibold tabular-nums text-slate-600 sm:min-w-20 dark:text-slate-300"
+                    role="progressbar"
+                    aria-label="Test progress"
+                    :aria-valuemin="0"
+                    :aria-valuemax="testQuestions.length"
+                    :aria-valuenow="answeredCount"
+                >
+                    <span>{{ answeredCount }}/{{ testQuestions.length }}</span>
+                    <div class="h-1.5 overflow-hidden rounded-full bg-slate-200 dark:bg-slate-800">
+                        <div
+                            class="h-full rounded-full bg-orange-500 transition-[width] duration-200 ease-out"
+                            :style="{ width: `${testProgressPercent}%` }"
+                        />
+                    </div>
                 </div>
-                <span>{{ testQuestions.length }}</span>
             </div>
         </header>
 
-        <div class="tracer-fullscreen-content tracer-page mx-auto w-full max-w-3xl px-5 py-10 sm:px-6 sm:py-14">
+        <div class="mx-auto w-full max-w-5xl px-3 pt-4 pb-12 sm:px-6">
             <LoadingSpinner v-if="busy" screen label="Preparing your test…" />
 
             <div
@@ -71,7 +68,7 @@
                         <StudyResultOverview mode="test" :set-id="set?.id" :correct="correctCount" :attempted="answeredCount" :total="testQuestions.length" :missed="(set?.terms ?? []).filter(term => testQuestions.some(question => question.termId === term.id && hasResponse(question.id) && !questionIsCorrect(question)))"  :back-to="`/set/${set?.id}`" @restart="restartTest" />
 <p v-if="testTimedOut" class="mt-2 text-sm text-amber-700 dark:text-amber-300">Time expired. Unanswered questions were counted as incorrect.</p>
 
-                        <button type="button" class="mt-4 text-sm underline" @click="scrollToAnswerResults">See what you got wrong ↓</button>
+                        <AppButton native type="button" class="mt-4 text-sm underline" @click="scrollToAnswerResults">See what you got wrong ↓</AppButton>
                     </div>
                 </section>
 
@@ -124,36 +121,36 @@
                             v-if="question.kind === 'true_false'"
                             class="mt-8 grid grid-cols-2 gap-3"
                         >
-                            <UButton color="primary" variant="soft"
+                            <AppButton ui
                                 v-for="choice in [true, false]"
                                 :key="String(choice)"
                                 type="button"
-                                class="min-h-14 rounded-[var(--tracer-radius-control)] border px-4 py-3 text-base font-semibold shadow-sm transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300 focus-visible:ring-offset-2 disabled:cursor-default dark:focus-visible:ring-offset-slate-950"
+                                class="min-h-14 border px-4 py-3 text-base font-semibold shadow-sm transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300 focus-visible:ring-offset-2 disabled:cursor-default dark:focus-visible:ring-offset-slate-950"
                                 :class="choiceClass(question, choice)"
                                 :disabled="testSubmitted"
                                 :aria-pressed="responseFor(question.id) === choice"
                                 @click="setResponse(question.id, choice)"
                             >
                                 {{ choice ? t("common.true") : t("common.false") }}
-                            </UButton>
+                            </AppButton>
                         </div>
 
                         <div
                             v-else-if="question.kind === 'multiple_choice'"
                             class="mt-8 grid gap-3"
                         >
-                            <UButton color="primary" variant="soft"
+                            <AppButton ui
                                 v-for="(option, optionIndex) in question.options"
                                 :key="`${question.id}:${optionIndex}`"
                                 type="button"
-                                class="min-h-14 rounded-[var(--tracer-radius-control)] border px-4 py-3 text-left text-sm font-semibold shadow-sm transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300 focus-visible:ring-offset-2 disabled:cursor-default dark:focus-visible:ring-offset-slate-950"
+                                class="min-h-14 border px-4 py-3 text-left text-sm font-semibold shadow-sm transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300 focus-visible:ring-offset-2 disabled:cursor-default dark:focus-visible:ring-offset-slate-950"
                                 :class="choiceClass(question, optionIndex)"
                                 :disabled="testSubmitted"
                                 :aria-pressed="responseFor(question.id) === optionIndex"
                                 @click="setResponse(question.id, optionIndex)"
                             >
                                 <MarkdownRenderer :markdown="option" variant="compact" />
-                            </UButton>
+                            </AppButton>
                         </div>
 
                         <div v-else class="mt-8">
@@ -174,9 +171,9 @@
                                     placeholder="Type your answer…"
                                     @input="onWrittenDraftInput(question.id, $event)"
                                 />
-                                <UButton color="primary" variant="soft"
+                                <AppButton ui
                                     type="button"
-                                    class="inline-flex h-12 shrink-0 items-center rounded-[var(--tracer-radius-control)] border border-amber-500 bg-amber-400 px-5 text-sm font-semibold text-slate-950 shadow-sm transition hover:bg-amber-300 disabled:cursor-not-allowed disabled:opacity-60"
+                                    class="inline-flex h-12 shrink-0 items-center border border-amber-500 bg-amber-400 px-5 text-sm font-semibold text-slate-950 shadow-sm transition hover:bg-amber-300 disabled:cursor-not-allowed disabled:opacity-60"
                                     :disabled="
                                         testSubmitted ||
                                         testGradingBusy ||
@@ -190,7 +187,7 @@
                                             ? "Saved"
                                             : "Save"
                                     }}
-                                </UButton>
+                                </AppButton>
                             </div>
                             <div
                                 v-if="testSubmitted && writtenGradeFor(question.id)"
@@ -219,9 +216,9 @@
                 </div>
 
                 <div v-else-if="!testSubmitted" class="mt-10 flex flex-col items-center">
-                    <UButton color="primary" variant="soft"
+                    <AppButton ui
                         type="button"
-                        class="min-w-52 rounded-full border border-orange-500 bg-orange-400 px-8 py-3.5 text-base font-semibold text-slate-950 shadow-sm transition hover:bg-orange-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-300 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 dark:focus-visible:ring-offset-slate-950"
+                        class="min-w-52 border border-orange-500 bg-orange-400 px-8 py-3.5 text-base font-semibold text-slate-950 shadow-sm transition hover:bg-orange-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-300 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 dark:focus-visible:ring-offset-slate-950"
                         :disabled="
                             answeredCount < testQuestions.length ||
                             testGradingBusy
@@ -230,7 +227,7 @@
                     >
                         <LoadingSpinner v-if="testGradingBusy" size="sm" label="Grading…" />
                         <template v-else>Submit test</template>
-                    </UButton>
+                    </AppButton>
                     <p class="mt-3 text-xs text-slate-500 dark:text-slate-400">
                         {{
                             testGradingBusy
@@ -256,20 +253,20 @@
               Your answers and current test progress will be lost.
           </p>
           <div class="mt-5 flex flex-wrap justify-end gap-2">
-              <UButton color="primary" variant="soft"
+              <AppButton ui
                   type="button"
-                  class="inline-flex items-center rounded-[var(--tracer-radius-control)] border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-900 shadow-sm transition hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 focus-visible:ring-offset-2 dark:bg-slate-950 dark:text-slate-50 dark:hover:bg-slate-900 dark:focus-visible:ring-offset-slate-950"
+                  class="inline-flex items-center border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-900 shadow-sm transition hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 focus-visible:ring-offset-2 dark:bg-slate-950 dark:text-slate-50 dark:hover:bg-slate-900 dark:focus-visible:ring-offset-slate-950"
                   @click="quitTestOpen = false"
               >
                   {{ t("common.cancel") }}
-              </UButton>
-              <UButton color="primary" variant="soft"
+              </AppButton>
+              <AppButton ui
                   type="button"
-                  class="inline-flex items-center rounded-[var(--tracer-radius-control)] bg-red-700 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-red-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-400 focus-visible:ring-offset-2 dark:bg-red-600 dark:hover:bg-red-500 dark:focus-visible:ring-offset-slate-950"
+                  class="inline-flex items-center bg-red-700 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-red-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-400 focus-visible:ring-offset-2 dark:bg-red-600 dark:hover:bg-red-500 dark:focus-visible:ring-offset-slate-950"
                   @click="confirmQuitTest"
               >
                   Quit test
-              </UButton>
+              </AppButton>
           </div>
         </BaseModal>
     </main>
@@ -280,7 +277,7 @@ import { recordStudySession } from '~/src/composables/study-insights'
 import { isWebPreviewRuntime } from "~/src/composables/platform/web";
 definePageMeta({ hideNavbar: true })
 
-import MarkdownRenderer from "~/components/MarkdownRenderer.vue"
+import MarkdownRenderer from "~/components/content/MarkdownRenderer.vue"
 import type { FlashcardSet, Uuid } from "~/src/composables/db/types"
 import {
     createProfileRepo,
@@ -863,13 +860,6 @@ onMounted(async () => {
         if (isPublishedSet.value) {
             busy.value = false
             loadError.value = "Failed to load published set."
-            return
-        }
-        const tauriInvoke = typeof (globalThis as any)?.__TAURI_INTERNALS__?.invoke
-        if (tauriInvoke !== "function") {
-            set.value = createWebPreviewDemoSet(t)
-            busy.value = false
-            buildTest()
             return
         }
         busy.value = false

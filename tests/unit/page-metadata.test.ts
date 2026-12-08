@@ -14,7 +14,8 @@ describe('page metadata', () => {
   })
 
   it.each([
-    ['/', 'Library'],
+    ['/', 'Home'],
+    ['/library', 'Library'],
     ['/create/generate', 'Generate'],
     ['/create/basic', 'Create Set'],
     ['/settings', 'Settings'],

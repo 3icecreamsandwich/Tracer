@@ -7,7 +7,9 @@ do not copy the app into the landing-page repository.
 
 ## Development
 
-Install dependencies with `bun install`, then run `bun --bun run dev:web` (port 3001).
+Install dependencies with `bun install`, then run `bun --bun run dev:web` and
+open [http://localhost:3001](http://localhost:3001). The Turnstile widget
+authorizes the `localhost` hostname for email sign-in.
 The ordinary browser target is the real app. Set `VITE_TRACER_WEB_PREVIEW=1` only
 for the old screenshot/demo workflow. `/set/demo` remains a demonstration route.
 Desktop development continues to use `bun run tauri:dev`.
@@ -78,7 +80,7 @@ before public launch. Test the native build for shared changes too.
 To test the production server instead of Vite, build first and run the browser
 suite with `TRACER_TEST_PRODUCTION=1`. Its base-path setting must match the build.
 If desktop development is running concurrently, use
-`TRACER_BUILD_DIR=.nuxt-web-build bun --bun run build:web` to isolate build files.
+`TRACER_BUILD_DIR=.build/nuxt/web-build bun --bun run build:web` to isolate build files.
 
 Current automated coverage includes creating/editing sets, persisted flashcard
 progress across reloads/tabs, account-isolated libraries, mobile layouts at 320px

@@ -1,73 +1,458 @@
-<template>
-  <main class="tracer-page mx-auto max-w-6xl px-6 py-8">
-    <header class="mb-6 flex items-center justify-between gap-3"><h1 class="text-2xl font-bold">Home</h1><UButton to="/create/basic" color="primary">Create</UButton></header>
-    <div class="mb-8 grid grid-cols-2 gap-4">
-      <UCard><div class="flex items-center justify-between gap-3"><div><p class="text-sm text-muted">Study streak</p><p class="mt-1 text-3xl font-bold">{{ currentStreak }} <span class="text-sm font-medium">days</span></p></div><div class="hidden sm:flex gap-1" aria-label="This week"><span v-for="day in week" :key="day.key" :title="`${day.key}: ${Math.floor(day.seconds / 60)} min`" class="h-8 w-2 rounded-full" :class="day.seconds > 0 ? 'bg-[#F67B80]' : 'bg-accented'" /></div></div></UCard>
-      <UCard><p class="text-sm text-muted">Study time today</p><p class="mt-1 text-3xl font-bold">{{ Math.floor(today / 60) }} <span class="text-sm font-medium">min</span></p><UProgress class="mt-3 study-time-progress" :model-value="today" :max="dailyGoalSeconds" color="primary" aria-label="Daily study goal" /></UCard>
-    </div>
-    <div class="mb-4 flex items-center justify-between"><h2 class="text-lg font-semibold">Recently used</h2><UButton to="/library" variant="link" color="primary">View library</UButton></div>
-    <LoadingSpinner v-if="loading" centered />
-    <UAlert v-else-if="error" color="error" :title="error"><template #actions><UButton @click="load">Retry</UButton></template></UAlert>
-    <UCard v-else-if="!recent.length"><UButton to="/create/basic" variant="ghost">Create your first set</UButton></UCard>
-    <div v-else class="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-      <LibraryCard v-for="item in recent" :key="item.kind + item.id" :title="item.title" :to="itemPath(item)" :description="item.subtitle" :kind="item.kind" :set-id="item.setId ?? item.id" :author="ownerName" />
-    </div>
-    <section v-if="isTeacher" class="mt-8"><div class="mb-4 flex items-center justify-between gap-3"><h2 class="text-lg font-semibold">Recent student activity</h2><UButton to="/teacher" variant="link" color="primary">Dashboard</UButton></div><UCard :ui="{ body: 'p-4 sm:p-4' }"><p v-if="activityError" role="alert" class="text-error">{{ activityError }}</p><p v-else-if="!activity.length" class="text-sm text-muted">No recent activity</p><ul v-else class="divide-y divide-default"><li v-for="row in activity" :key="row.attemptId!" class="flex items-center gap-3 py-2 first:pt-0 last:pb-0"><UAvatar :alt="row.displayName" size="sm" /><div class="min-w-0 flex-1"><p class="truncate font-semibold">{{ row.displayName }}</p><p class="truncate text-sm text-muted">{{ row.assignmentTitle }}</p></div><time class="shrink-0 text-xs text-muted">{{ row.submittedAt ? new Date(row.submittedAt).toLocaleDateString() : '' }}</time></li></ul></UCard></section>
-  </main>
-</template>
 <script setup lang="ts">
-import { createSetsRepo, createStudyGuidesRepo, createProfileRepo, createSettingsRepo, useTracerDb } from '~/src/composables/db'
-import { toHomeDashboardSetItem, type HomeDashboardItem } from '~/src/composables/home-dashboard-cache'
-import { lockGetStatus } from '~/src/composables/lock'
-import { useLockSession } from '~/src/composables/lock-session'
-import { useStudyStreak } from '~/src/composables/study-streak'
-import { useRecentLibrary } from '~/src/composables/recent-library'
-import { getAccountRole, listClassrooms, listClassroomProgress, listClassroomAssignmentSetVersionIds, type ClassroomProgressRow } from '~/src/composables/classrooms'
-const { today, currentStreak, week, dailyGoalSeconds } = useStudyStreak()
+import Library from "@lucide/vue/dist/esm/icons/library.mjs"
+import Plus from "@lucide/vue/dist/esm/icons/plus.mjs"
+import Globe from "@lucide/vue/dist/esm/icons/globe.mjs"
+import {
+  listPublishedSets,
+  type PublishedSetSummary,
+} from "~/src/composables/published-sets"
+import {
+  listStudySessions,
+  type StudySession,
+} from "~/src/composables/study-insights"
+import {
+  createSetsRepo,
+  createStudyGuidesRepo,
+  createProfileRepo,
+  createSettingsRepo,
+  useTracerDb,
+} from "~/src/composables/db"
+import {
+  toHomeDashboardSetItem,
+  type HomeDashboardItem,
+} from "~/src/composables/home-dashboard-cache"
+import { lockGetStatus } from "~/src/composables/lock"
+import { useLockSession } from "~/src/composables/lock-session"
+import { useAppLanguage } from "~/src/composables/language"
+import { useStudyStreak } from "~/src/composables/study-streak"
+import { useRecentLibrary } from "~/src/composables/recent-library"
+import {
+  getAccountRole,
+  listClassrooms,
+  listClassroomProgress,
+  listClassroomAssignmentSetVersionIds,
+  type ClassroomProgressRow,
+} from "~/src/composables/classrooms"
+const { t } = useAppLanguage()
+const { today, currentStreak } = useStudyStreak()
 const { visits } = useRecentLibrary()
 const router = useRouter()
 const { unlockedThisSession, markUnlocked, markLocked } = useLockSession()
 const items = ref<HomeDashboardItem[]>([])
 const loading = ref(true)
-const error = ref('')
+const error = ref("")
 const isTeacher = ref(false)
-const ownerName = useState('library-owner-name', () => '')
+const ownerName = useState("library-owner-name", () => "")
 const activity = ref<ClassroomProgressRow[]>([])
-const activityError = ref('')
-const itemPath = (item: HomeDashboardItem) => item.kind === 'set' ? `/set/${item.id}` : `/study-guide/${item.setId ?? item.id}`
-const recent = computed(() => [...items.value].sort((a, b) => {
-  const aVisit = visits.value[itemPath(a)]
-  const bVisit = visits.value[itemPath(b)]
-  if (aVisit !== undefined && bVisit === undefined) return -1
-  if (bVisit !== undefined && aVisit === undefined) return 1
-  return aVisit !== undefined && bVisit !== undefined
-    ? bVisit - aVisit
-    : Date.parse(b.updatedAt ?? b.createdAt) - Date.parse(a.updatedAt ?? a.createdAt)
-}).slice(0, 6))
+const activityError = ref("")
+const sessions = ref<StudySession[]>([])
+const itemPath = (item: HomeDashboardItem) =>
+  item.kind === "set"
+    ? `/set/${item.id}`
+    : `/study-guide/${item.setId ?? item.id}`
+const recent = computed(() =>
+  [...items.value]
+    .sort((a, b) => {
+      const aVisit = visits.value[itemPath(a)]
+      const bVisit = visits.value[itemPath(b)]
+      if (aVisit !== undefined && bVisit === undefined) return -1
+      if (bVisit !== undefined && aVisit === undefined) return 1
+      return aVisit !== undefined && bVisit !== undefined
+        ? bVisit - aVisit
+        : Date.parse(b.updatedAt ?? b.createdAt) -
+            Date.parse(a.updatedAt ?? a.createdAt)
+    })
+    .slice(0, 8),
+)
 async function load() {
-  loading.value = true; error.value = ''
+  loading.value = true
+  error.value = ""
   try {
     const [db, status] = await Promise.all([useTracerDb(), lockGetStatus()])
-    const [profile, settings] = await Promise.all([createProfileRepo(db).get(), createSettingsRepo(db).get()])
-    if (!profile || !status.has_verifier) { markLocked(); await router.replace('/first-run'); return }
-    if (settings.startupLockEnabled && status.requires_unlock && !unlockedThisSession.value) { markLocked(); await router.replace('/unlock'); return }
+    const [profile, settings] = await Promise.all([
+      createProfileRepo(db).get(),
+      createSettingsRepo(db).get(),
+    ])
+    if (!profile || !status.has_verifier) {
+      markLocked()
+      await router.replace("/first-run")
+      return
+    }
+    if (
+      settings.startupLockEnabled &&
+      status.requires_unlock &&
+      !unlockedThisSession.value
+    ) {
+      markLocked()
+      await router.replace("/unlock")
+      return
+    }
     if (status.can_auto_unlock) markUnlocked()
+
     ownerName.value = profile.name
-    const assignedSetVersionIds = await listClassroomAssignmentSetVersionIds().catch(() => [])
-    if (assignedSetVersionIds.length) await createSetsRepo(db).hideManyFromLibrary(assignedSetVersionIds)
-    const [sets, guides] = await Promise.all([createSetsRepo(db).list(), createStudyGuidesRepo(db).listSummaries()])
-    items.value = sets.map(toHomeDashboardSetItem)
-    for (const guide of guides) { const set = sets.find(s => s.id === guide.setId); if (set) items.value.push({kind:'study-guide',kindLabel:'Study guide',id:guide.id,setId:guide.setId,folderId:set.folderId,title:set.title,subtitle:set.description,createdAt:guide.createdAt,updatedAt:null}) }
-  } catch (e) { error.value = e instanceof Error ? e.message : 'Could not load library' }
-  finally { loading.value = false }
+    void listStudySessions()
+      .then((rows) => {
+        sessions.value = rows
+      })
+      .catch(() => {})
+    const setsRepo = createSetsRepo(db)
+    const assignedSetVersionIds =
+      await listClassroomAssignmentSetVersionIds().catch(() => [])
+    if (assignedSetVersionIds.length)
+      await setsRepo.hideManyFromLibrary(assignedSetVersionIds)
+    const [sets, guides] = await Promise.all([
+      setsRepo.list(),
+      createStudyGuidesRepo(db).listSummaries(),
+    ])
+    const setsById = new Map(sets.map((set) => [set.id, set]))
+    const libraryItems = sets.map(toHomeDashboardSetItem)
+    for (const guide of guides) {
+      const set = setsById.get(guide.setId)
+      if (!set) continue
+      libraryItems.push({
+        kind: "study-guide",
+        kindLabel: "Study guide",
+        id: guide.id,
+        setId: guide.setId,
+        folderId: set.folderId,
+        title: set.title,
+        subtitle: set.description,
+        createdAt: guide.createdAt,
+        updatedAt: null,
+      })
+    }
+    items.value = libraryItems
+  } catch (e) {
+    error.value = e instanceof Error ? e.message : "Could not load library"
+  } finally {
+    loading.value = false
+  }
+
   try {
-    const role = await getAccountRole(); isTeacher.value = role === 'teacher' || role === 'super'
-    if (isTeacher.value) { const classes = await listClassrooms(); const rows = await Promise.all(classes.filter(c => c.canTeach).map(c => listClassroomProgress(c.id))); activity.value = rows.flat().filter(r => r.attemptId && r.submittedAt).sort((a,b) => (b.submittedAt ?? '').localeCompare(a.submittedAt ?? '')).slice(0,5) }
-  } catch { if (isTeacher.value) activityError.value = 'Could not load student activity' }
+    const role = await getAccountRole()
+    isTeacher.value = role === "teacher" || role === "super"
+    if (isTeacher.value) {
+      const classes = await listClassrooms()
+      const rows = await Promise.all(
+        classes
+          .filter((c) => c.canTeach)
+          .map((c) => listClassroomProgress(c.id)),
+      )
+      activity.value = rows
+        .flat()
+        .filter((r) => r.attemptId && r.submittedAt)
+        .sort((a, b) =>
+          (b.submittedAt ?? "").localeCompare(a.submittedAt ?? ""),
+        )
+        .slice(0, 5)
+    }
+  } catch {
+    if (isTeacher.value) activityError.value = "Could not load student activity"
+  }
 }
-onMounted(load)
+
+const publicSets = ref<PublishedSetSummary[]>([])
+const suggestionsLoading = ref(true)
+const suggested = computed(() =>
+  publicSets.value.map((set) => ({
+    title: set.title,
+    description: set.description ?? "",
+    author: set.publisher_name,
+    to: `/public-sets/${set.id}`,
+    kind: "set" as const,
+    id: set.id,
+    published: true,
+  })),
+)
+const recentCards = computed(() =>
+  recent.value.map((item) => ({
+    title: item.title,
+    description: item.subtitle ?? "",
+    author: ownerName.value,
+    to: itemPath(item),
+    kind: item.kind,
+    id: item.id,
+  })),
+)
+const weekMs = 7 * 86400000
+const accuracy = (rows: StudySession[]) => {
+  const attempted = rows.reduce((sum, row) => sum + row.attempted, 0)
+  return attempted
+    ? Math.round(
+        (100 * rows.reduce((sum, row) => sum + row.correct, 0)) / attempted,
+      )
+    : null
+}
+const metrics = computed<
+  Array<Array<{
+    label: string
+    value: number | string
+    unit?: string
+    tone?: string
+  }>>
+>(() => {
+  const now = Date.now()
+  const current = accuracy(
+    sessions.value.filter((row) => Date.parse(row.endedAt) >= now - weekMs),
+  )
+  const previous = accuracy(
+    sessions.value.filter((row) => {
+      const end = Date.parse(row.endedAt)
+      return end >= now - 2 * weekMs && end < now - weekMs
+    }),
+  )
+  const progress =
+    current !== null && previous !== null ? current - previous : null
+  return [
+    [
+      { label: "Study streak", value: currentStreak.value, unit: "days" },
+      {
+        label: "Today",
+        value: Math.floor(today.value / 60),
+        unit: "min studied",
+      },
+    ],
+    [
+      {
+        label: "Avg accuracy",
+        value: current === null ? "—" : `${current}%`,
+        tone: "accuracy",
+      },
+      {
+        label: "Progress",
+        value:
+          progress === null ? "—" : `${progress > 0 ? "+" : ""}${progress} pp`,
+        tone: "progress",
+      },
+    ],
+  ]
+})
+onMounted(() => {
+  void load()
+  void listPublishedSets("", [])
+    .then(({ items }) => {
+      publicSets.value = items.slice(0, 4)
+    })
+    .catch(() => {})
+    .finally(() => {
+      suggestionsLoading.value = false
+    })
+})
 </script>
 
+<template>
+  <main class="flex flex-col gap-7 pt-2 pb-6 text-default">
+    <h1 class="m-0 text-[32px] leading-9 font-bold tracking-[-0.03em]">
+      {{ t("nav.home") }}
+    </h1>
+    <section
+      class="library-metrics max-[767px]:min-w-0"
+      aria-label="Study summary"
+    >
+      <div
+        v-for="(pair, index) in metrics"
+        :key="index"
+        class="metric-panel flex min-w-0 items-center rounded-md bg-muted px-5.5 py-4.5 max-[767px]:p-3"
+      >
+        <div
+          v-for="metric in pair"
+          :key="metric.label"
+          class="metric min-w-0 not-first:ml-6 not-first:border-l not-first:border-default not-first:pl-6 max-[767px]:not-first:ml-3 max-[767px]:not-first:pl-3"
+        >
+          <span
+            class="block text-[13px] leading-4.5 font-medium text-muted uppercase"
+            >{{ metric.label }}</span
+          >
+          <div
+            class="metric-value mt-1 flex items-baseline gap-1.75 text-sm font-medium whitespace-nowrap"
+            :class="metric.tone && `metric-${metric.tone}`"
+          >
+            <strong class="text-[28px] leading-8 font-bold">{{
+              metric.value
+            }}</strong><span v-if="metric.unit">{{ metric.unit }}</span>
+          </div>
+        </div>
+      </div>
+    </section>
+    <section class="flex flex-col gap-3.5" aria-labelledby="recent-heading">
+      <div
+        class="section-heading flex min-h-11 items-center justify-between gap-3"
+      >
+        <h2
+          id="recent-heading"
+          class="m-0 text-2xl leading-7 font-semibold tracking-[-0.02em]"
+        >
+          <span class="md:hidden">Recent</span>
+          <span class="hidden md:inline">Recently used</span>
+        </h2>
+        <div class="flex gap-3">
+          <AppButton
+            to="/library"
+            color="secondary"
+            class="h-11"
+            aria-label="View library"
+          >
+            <Library class="size-5 md:hidden" aria-hidden="true" />
+            <span class="hidden md:inline">View library</span>
+          </AppButton>
+          <AppButton
+            to="/create/basic"
+            color="primary"
+            class="h-11"
+            aria-label="Create"
+          >
+            <Plus class="size-5 md:hidden" aria-hidden="true" />
+            <span class="hidden md:inline">Create</span>
+          </AppButton>
+        </div>
+      </div>
+      <LoadingSpinner v-if="loading" centered />
+      <UAlert v-else-if="error" color="error" :title="error">
+        <template #actions
+          ><AppButton color="secondary" @click="load"
+            >Retry</AppButton
+          ></template
+        >
+      </UAlert>
+      <p v-else-if="!recentCards.length" class="text-sm text-muted">
+        Create a set to start your library.
+      </p>
+      <div v-else class="card-grid max-[767px]:min-w-0">
+        <SetCard v-for="set in recentCards" :key="set.to" :set="set" />
+      </div>
+    </section>
+    <section class="flex flex-col gap-3.5" aria-labelledby="suggested-heading">
+      <div
+        class="section-heading flex min-h-11 items-center justify-between gap-3"
+      >
+        <h2
+          id="suggested-heading"
+          class="m-0 text-2xl leading-7 font-semibold tracking-[-0.02em]"
+        >
+          Suggested
+        </h2>
+        <AppButton
+          to="/public-sets"
+          color="primary"
+          class="h-11"
+          aria-label="View public sets"
+        >
+          <Globe class="size-5 md:hidden" aria-hidden="true" />
+          <span class="hidden md:inline">View public sets</span>
+        </AppButton>
+      </div>
+      <LoadingSpinner v-if="suggestionsLoading" centered />
+      <p v-else-if="!suggested.length" class="text-sm text-muted">
+        No suggestions available.
+      </p>
+      <div v-else class="card-grid max-[767px]:min-w-0">
+        <SetCard v-for="set in suggested" :key="set.to" :set="set" />
+      </div>
+    </section>
+    <section
+      v-if="isTeacher"
+      class="flex flex-col gap-3.5"
+      aria-labelledby="activity-heading"
+    >
+      <div class="flex min-h-11 items-center justify-between gap-3">
+        <h2 id="activity-heading" class="text-2xl font-semibold">
+          Recent student activity
+        </h2>
+        <AppButton to="/teacher" color="secondary" class="h-11"
+          >Dashboard</AppButton
+        >
+      </div>
+      <div class="rounded-[8px] bg-muted p-4">
+        <p v-if="activityError" role="alert" class="text-error">
+          {{ activityError }}
+        </p>
+        <p v-else-if="!activity.length" class="text-sm text-muted">
+          No recent activity
+        </p>
+        <ul v-else class="divide-y divide-default">
+          <li
+            v-for="row in activity"
+            :key="row.attemptId!"
+            class="flex items-center gap-3 py-2 first:pt-0 last:pb-0"
+          >
+            <UAvatar :alt="row.displayName" size="sm" />
+            <div class="min-w-0 flex-1">
+              <p class="truncate font-semibold">{{ row.displayName }}</p>
+              <p class="truncate text-sm text-muted">
+                {{ row.assignmentTitle }}
+              </p>
+            </div>
+            <time
+              v-if="row.submittedAt"
+              :datetime="row.submittedAt"
+              class="shrink-0 text-xs text-muted"
+            >
+              {{ new Date(row.submittedAt).toLocaleDateString() }}
+            </time>
+          </li>
+        </ul>
+      </div>
+    </section>
+  </main>
+</template>
+
 <style scoped>
-.study-time-progress :deep([data-slot="indicator"]) { background-color: #F67B80; }
+.library-metrics {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 466px));
+  gap: 28px;
+}
+.metric {
+  flex: 1;
+}
+.metric-accuracy {
+  color: var(--tracer-accuracy);
+}
+.metric-progress {
+  color: var(--tracer-progress);
+}
+.card-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+}
+@media (max-width: 1000px) {
+  .card-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 767px) {
+  .library-metrics,
+  .card-grid {
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x proximity;
+  }
+
+  .library-metrics {
+    display: flex;
+    gap: 16px;
+  }
+
+  .metric-panel {
+    flex: 0 0 350px;
+    scroll-snap-align: start;
+  }
+
+  .metric-panel:first-child {
+    flex-basis: 320px;
+  }
+
+  .card-grid {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: min(340px, 90%);
+    grid-template-columns: none;
+    gap: 6px;
+  }
+
+  .card-grid > * {
+    scroll-snap-align: start;
+  }
+}
 </style>

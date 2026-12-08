@@ -2,14 +2,14 @@
   <main>
     <CreateModeSwitcher />
     <AiErrorModal :open="aiErrorOpen" :error="aiError" from="/create/synthesize" @close="closeAiError" />
-    <div class="tracer-page mx-auto max-w-5xl px-5 pb-28 pt-4 sm:px-8">
-      <div class="flex flex-wrap items-center justify-between gap-4">
-        <div class="flex min-w-0 items-center gap-4">
+    <div class="tracer-content grid gap-4">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div class="flex min-w-0 items-center gap-3">
           <CreateModeIcon name="synthesize" class="h-10 w-10 shrink-0" />
-          <h1 class="text-2xl font-semibold">{{ t('home.synthesize') }}</h1>
+          <h1 class="tracer-page-title">{{ t('home.synthesize') }}</h1>
         </div>
 
-        <UButton color="primary" variant="solid"
+        <AppButton ui variant="solid"
           type="button"
 
           :disabled="createDisabled"
@@ -17,189 +17,153 @@
          size="md">
           <LoadingSpinner v-if="busy" size="sm" />
           <template v-else>{{ t('common.create') }}</template>
-        </UButton>
+        </AppButton>
       </div>
 
       <div
         v-if="isWebPreview"
-        class="mt-4 rounded-[var(--tracer-radius-surface)] border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900 shadow-sm dark:border-amber-900/50 dark:bg-amber-950/40 dark:text-amber-100"
+        class="rounded-(--tracer-radius-surface) bg-amber-50 p-4 text-sm text-amber-900 dark:bg-amber-950/40 dark:text-amber-100"
         role="status"
         aria-live="polite"
       >
         Synthesize requires the desktop app (Tauri) for vault + database access.
       </div>
 
-      <div class="mt-6 grid min-w-0 grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
-        <section
-          class="min-w-0 rounded-[var(--tracer-radius-surface)] border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-950"
-          aria-label="Choose source sets"
-        >
-          <div class="flex items-start justify-between gap-3">
-            <div>
-              <h2 class="text-xl font-semibold text-slate-900 dark:text-slate-50">{{ t('create.sourceSets') }}</h2>
-            </div>
-
-            <span
-              class="shrink-0 rounded-full border border-slate-200 bg-slate-50 px-2 py-1 text-xs font-medium text-slate-700 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200"
-            >
-              {{ filteredSets.length }}
-            </span>
+      <div class="grid min-w-0 items-start gap-4 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
+        <section class="tracer-panel grid min-w-0 gap-3 p-4" aria-label="Choose source sets">
+          <div class="flex items-center justify-between gap-3">
+            <h2 class="text-base font-semibold">{{ t('create.sourceSets') }}</h2>
+            <span class="text-sm text-muted tabular-nums">{{ filteredSets.length }}</span>
           </div>
+          <label class="sr-only" for="synth-search">{{ t('nav.search') }}</label>
+          <UInput
+            id="synth-search"
+            v-model="query"
+            type="search"
+            autocomplete="off"
+            :placeholder="t('create.searchSetsPlaceholder')"
+            class="w-full"
+          />
 
-          <div class="mt-4">
-            <label class="sr-only" for="synth-search">{{ t('nav.search') }}</label>
-            <UInput
-              id="synth-search"
-              v-model="query"
-              type="search"
-              autocomplete="off"
-              :placeholder="t('create.searchSetsPlaceholder')"
-              class="w-full"
-            />
-          </div>
-
-          <div class="tracer-library-scroll mt-4 max-h-[490px] overflow-y-auto overscroll-contain pe-1" tabindex="0" :aria-label="t('create.sourceSets')">
-            <p v-if="loadError" class="text-sm text-red-700 dark:text-red-300">
-              {{ loadError }}
-            </p>
-
-            <LoadingSpinner v-else-if="loading" centered />
-
-            <div
-              v-else-if="sets.length === 0"
-              class="rounded-[var(--tracer-radius-surface)] border border-slate-200 bg-slate-50 p-4 text-sm text-slate-700 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200"
-            >
-              No sets yet. Create one first.
-              <NuxtLink class="ml-1 font-medium underline" to="/create/basic">{{ t('create.basicTitle') }}</NuxtLink>
-            </div>
-
-            <div
-              v-else-if="filteredSets.length === 0"
-              class="rounded-[var(--tracer-radius-surface)] border border-slate-200 bg-slate-50 p-4 text-sm text-slate-700 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200"
-            >
-              {{ t('nav.noResults') }}
-            </div>
-
-            <ul v-else class="space-y-3">
-              <li v-for="s in filteredSets" :key="s.id">
-                <div class="synth-source-row rounded-[var(--tracer-radius-surface)] bg-white p-4 dark:bg-slate-950">
-                  <div class="flex items-start justify-between gap-3">
-                    <div class="min-w-0 flex-1">
-                      <p class="truncate text-sm font-medium text-slate-900 dark:text-slate-50">
-                        {{ s.title }}
-                      </p>
-                    </div>
-
-                    <UButton color="primary" variant="soft"
-                      type="button"
-                      class="shrink-0 rounded-[var(--tracer-radius-control)] border border-slate-200 bg-white px-4 py-2.5 text-sm font-medium text-slate-900 shadow-sm hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 focus-visible:ring-offset-2 disabled:opacity-60 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-50 dark:hover:bg-slate-900 dark:focus-visible:ring-slate-500 dark:focus-visible:ring-offset-slate-950"
-                      :disabled="busy || isWebPreview"
-                      @click="toggleSelected(s.id)"
-                    >
-                      {{ isSelected(s.id) ? t('common.remove') : '+' }}
-                    </UButton>
-                  </div>
-                </div>
-              </li>
-            </ul>
-          </div>
+          <p v-if="loadError" class="text-sm text-red-700 dark:text-red-300">{{ loadError }}</p>
+          <LoadingSpinner v-else-if="loading" centered />
+          <p v-else-if="sets.length === 0" class="text-sm text-muted">
+            No sets yet. Create one first.
+            <NuxtLink class="ms-1 underline" to="/create/basic">{{ t('create.basicTitle') }}</NuxtLink>
+          </p>
+          <p v-else-if="filteredSets.length === 0" class="text-sm text-muted">{{ t('nav.noResults') }}</p>
+          <ul
+            v-else
+            class="tracer-library-scroll grid max-h-[min(17rem,40vh)] gap-2 overflow-y-auto overscroll-contain rounded-(--tracer-radius-control) p-1 lg:max-h-[min(30rem,55vh)]"
+            tabindex="0"
+            aria-label="Available source sets"
+          >
+            <li v-for="set in filteredSets" :key="set.id" class="min-w-0">
+              <div
+                class="flex min-h-12 items-center justify-between gap-2 rounded-(--tracer-radius-control) ps-3 pe-1"
+                :class="isSelected(set.id) ? 'bg-elevated' : 'bg-default'"
+              >
+                <span class="min-w-0 wrap-break-word text-sm font-medium">{{ set.title }}</span>
+                <AppButton
+                  ui
+                  color="neutral"
+                  variant="ghost"
+                  type="button"
+                  class="shrink-0"
+                  :aria-label="`${t(isSelected(set.id) ? 'common.remove' : 'common.add')} ${set.title}`"
+                  :disabled="busy || isWebPreview"
+                  @click="toggleSelected(set.id)"
+                >
+                  <AppIcon v-if="!isSelected(set.id)" name="plus" />
+                  <template v-else>{{ t('common.remove') }}</template>
+                </AppButton>
+              </div>
+            </li>
+          </ul>
         </section>
 
-        <aside class="space-y-6 lg:sticky lg:top-20 lg:max-h-[calc(100vh-6rem)] lg:overflow-auto">
-          <section
-            class="rounded-[var(--tracer-radius-surface)] border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-950"
-            aria-label="Theme"
-          >
-            <h2 class="text-xl font-semibold text-slate-900 dark:text-slate-50">{{ t('create.theme') }} ({{ t('common.optional') }})</h2>
-
-            <div class="mt-3">
-              <label class="sr-only" for="synth-theme">{{ t('create.theme') }}</label>
-              <UInput
-                id="synth-theme"
-                v-model="theme"
-                type="text"
-                autocomplete="off"
-                :placeholder="t('create.themePlaceholder')"
-                class="w-full"
-              />
-            </div>
+        <aside class="tracer-panel grid min-w-0 gap-5 p-4 lg:sticky lg:top-20">
+          <section class="grid gap-2" aria-label="Theme">
+            <label for="synth-theme" class="text-base font-semibold">
+              {{ t('create.theme') }} <span class="text-sm font-normal text-muted">({{ t('common.optional') }})</span>
+            </label>
+            <UInput
+              id="synth-theme"
+              v-model="theme"
+              type="text"
+              autocomplete="off"
+              :placeholder="t('create.themePlaceholder')"
+              class="w-full"
+            />
           </section>
 
-          <section
-            class="rounded-[var(--tracer-radius-surface)] border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-950"
-            aria-label="Selected sets"
-          >
+          <section class="grid gap-3" aria-label="Selected sets">
             <div class="flex items-center justify-between gap-3">
-              <h2 class="text-xl font-semibold text-slate-900 dark:text-slate-50">{{ t('create.selected') }}</h2>
-              <span
-                class="shrink-0 rounded-full border border-slate-200 bg-slate-50 px-2 py-1 text-xs font-medium text-slate-700 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200"
-              >
-                {{ selectedSets.length }}
-              </span>
+              <h2 class="text-base font-semibold">{{ t('create.selected') }}</h2>
+              <span class="text-sm text-muted tabular-nums">{{ selectedSets.length }}</span>
             </div>
-
-            <p v-if="selectedSets.length === 0" class="mt-3 text-sm text-slate-600 dark:text-slate-300">
+            <p v-if="!selectedSets.length" class="text-sm text-muted">
               {{ t('create.searchAndSelect') }}
             </p>
-
-            <ul v-else class="mt-3 space-y-2">
-              <li v-for="s in selectedSets" :key="s.id">
-                <div class="flex items-center justify-between gap-3 rounded-[var(--tracer-radius-surface)] border border-slate-200 bg-white px-3 py-2 shadow-sm dark:border-slate-800 dark:bg-slate-950">
-                  <p class="min-w-0 truncate text-sm font-medium text-slate-900 dark:text-slate-50">
-                    {{ s.title }}
-                  </p>
-                  <UButton color="primary" variant="soft"
-                    type="button"
-                    class="shrink-0 text-xs font-medium text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-slate-50"
-                    :disabled="busy || isWebPreview"
-                    @click="removeSelected(s.id)"
-                  >
-                    {{ t('common.remove') }}
-                  </UButton>
-                </div>
+            <ul v-else class="tracer-library-scroll grid max-h-72 gap-2 overflow-y-auto rounded-(--tracer-radius-control) p-1">
+              <li
+                v-for="set in selectedSets"
+                :key="set.id"
+                class="flex min-w-0 items-center justify-between gap-2 rounded-(--tracer-radius-control) bg-default ps-3 pe-1"
+              >
+                <span class="min-w-0 wrap-break-word text-sm font-medium">{{ set.title }}</span>
+                <AppButton
+                  ui
+                  color="neutral"
+                  variant="ghost"
+                  type="button"
+                  class="shrink-0 text-muted"
+                  :aria-label="`${t('common.remove')} ${set.title}`"
+                  :disabled="busy || isWebPreview"
+                  @click="removeSelected(set.id)"
+                >
+                  {{ t('common.remove') }}
+                </AppButton>
               </li>
             </ul>
-
-            <p v-if="formError" class="mt-4 text-sm text-red-700 dark:text-red-300">
-              {{ formError }}
-            </p>
+            <p v-if="formError" class="text-sm text-red-700 dark:text-red-300">{{ formError }}</p>
           </section>
         </aside>
       </div>
 
       <section
         v-if="rawOutput"
-        class="mt-6 rounded-[var(--tracer-radius-surface)] border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-950"
+        class="tracer-panel grid gap-3 p-4"
         aria-label="AI output"
       >
-        <div class="flex items-start justify-between gap-4">
-          <h2 class="text-xl font-semibold text-slate-900 dark:text-slate-50">{{ t('create.aiOutput') }}</h2>
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <h2 class="text-base font-semibold">{{ t('create.aiOutput') }}</h2>
 
           <div class="shrink-0 flex flex-wrap gap-2">
-            <UButton color="primary" variant="soft"
+            <AppButton ui
               type="button"
-              class="inline-flex items-center rounded-[var(--tracer-radius-control)] bg-slate-900 px-4 py-2.5 text-sm font-medium text-white shadow-sm hover:bg-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 focus-visible:ring-offset-2 disabled:opacity-60 dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-white dark:focus-visible:ring-slate-500 dark:focus-visible:ring-offset-slate-950"
+              class="inline-flex items-center bg-slate-900 px-4 py-2.5 text-sm font-medium text-white shadow-sm hover:bg-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 focus-visible:ring-offset-2 disabled:opacity-60 dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-white dark:focus-visible:ring-slate-500 dark:focus-visible:ring-offset-slate-950"
               :disabled="!rawOutput"
               @click="copyRaw"
             >
               <AppIcon name="copy" class="mr-1 inline-block align-middle" />{{ t('common.copy') }}
-            </UButton>
-            <UButton color="primary" variant="soft"
+            </AppButton>
+            <AppButton ui
               type="button"
 
               :disabled="!rawOutput"
               @click="selectAllRaw"
              size="md">
               {{ t('common.selectAll') }}
-            </UButton>
+            </AppButton>
           </div>
         </div>
 
-        <p v-if="rawMessage" class="mt-3 text-sm text-slate-700 dark:text-slate-200">
+        <p v-if="rawMessage" class="text-sm text-muted">
           {{ rawMessage }}
         </p>
 
-        <div class="mt-4">
+        <div>
           <label class="sr-only" for="ai-raw-output">{{ t('create.rawOutput') }}</label>
           <UTextarea
             id="ai-raw-output"
@@ -269,17 +233,6 @@ function showAiError(err: unknown) {
 
 function closeAiError() {
   aiErrorOpen.value = false
-}
-
-function isRecord(v: unknown): v is Record<string, unknown> {
-  return typeof v === 'object' && v !== null
-}
-
-function toErrorMessage(err: unknown, fallback: string) {
-  if (typeof err === 'string') return err
-  if (err instanceof Error && typeof err.message === 'string') return err.message
-  if (isRecord(err) && typeof err.message === 'string') return err.message
-  return fallback
 }
 
 const filteredSets = computed(() => {

@@ -21,8 +21,6 @@ export function isAiProviderId(v: string): v is AiProviderId {
 
 export type AiModelId = string
 
-export type AiQualifiedModelId = `${AiProviderId}:${AiModelId}`
-
 export function parseQualifiedModelId(raw: string): {
   providerId: AiProviderId
   modelId: AiModelId

@@ -104,6 +104,13 @@ export function generateLearnQuestions(terms: Term[], options: LearnGeneratorOpt
   const poolById = new Map<Uuid, { id: Uuid; front: string; back: string }>()
   for (const t of normalizedTerms) poolById.set(t.id as Uuid, t as any)
 
+  const validBacksByFront = new Map<string, Set<string>>()
+  for (const { front, back } of normalizedTerms) {
+    const validBacks = validBacksByFront.get(front) ?? new Set<string>()
+    validBacks.add(back)
+    validBacksByFront.set(front, validBacks)
+  }
+
   const uniqueBackTerms = uniqueBy(normalizedTerms, (t) => t.back)
 
   const questions: LearnQuestion[] = []
@@ -111,6 +118,9 @@ export function generateLearnQuestions(terms: Term[], options: LearnGeneratorOpt
   for (let termIndex = 0; termIndex < normalizedTerms.length; termIndex += 1) {
     const t = normalizedTerms[termIndex]!
     const termQuestions: LearnQuestion[] = []
+    const validBacks = validBacksByFront.get(t.front)!
+    const isWrongBack = (candidate: (typeof normalizedTerms)[number]) =>
+      candidate.id !== t.id && !validBacks.has(candidate.back)
     if (requestedTypes.has('true_false')) {
       const truth = rand() < 0.5
 
@@ -119,7 +129,7 @@ export function generateLearnQuestions(terms: Term[], options: LearnGeneratorOpt
       let answer = true
 
       if (!truth) {
-        const candidates = uniqueBackTerms.filter((x) => x.id !== t.id && x.back !== t.back)
+        const candidates = uniqueBackTerms.filter(isWrongBack)
         if (candidates.length > 0) {
           const wrong = candidates[Math.floor(rand() * candidates.length)]!
           shownBack = wrong.back
@@ -139,7 +149,7 @@ export function generateLearnQuestions(terms: Term[], options: LearnGeneratorOpt
 
     if (requestedTypes.has('multiple_choice')) {
       const distractorCandidates = uniqueBackTerms
-        .filter((x) => x.id !== t.id && x.back !== t.back)
+        .filter(isWrongBack)
         .map((x) => x.back)
 
       if (distractorCandidates.length >= 3) {

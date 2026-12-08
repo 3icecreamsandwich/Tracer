@@ -1,0 +1,141 @@
+@theme inline {
+  --color-tracer-nav-yellow: var(--tracer-nav-yellow);
+  --color-tracer-nav-yellow-text: var(--tracer-nav-yellow-text);
+  --color-tracer-nav-orange: var(--tracer-nav-orange);
+  --color-tracer-nav-orange-text: var(--tracer-nav-orange-text);
+  --color-tracer-nav-green: var(--tracer-nav-green);
+  --color-tracer-nav-green-text: var(--tracer-nav-green-text);
+  --color-tracer-nav-purple: var(--tracer-nav-purple);
+  --color-tracer-nav-purple-text: var(--tracer-nav-purple-text);
+  --color-tracer-avatar: var(--tracer-avatar);
+  --color-tracer-avatar-text: var(--tracer-avatar-text);
+  --color-tracer-button-primary: var(--tracer-button-primary);
+  --color-tracer-button-primary-text: var(--tracer-button-primary-text);
+  --color-tracer-button-primary-hover: var(--tracer-button-primary-hover);
+  --color-tracer-button-primary-active: var(--tracer-button-primary-active);
+  --color-tracer-button-secondary: var(--tracer-button-secondary);
+  --color-tracer-button-secondary-hover: var(--tracer-button-secondary-hover);
+  --color-tracer-button-secondary-active: var(--tracer-button-secondary-active);
+}
+
+.tracer-shell {
+  --ui-radius: 0.5rem;
+
+  /* Light-mode roles sampled from the desktop library artboard. */
+  --ui-bg: #fffefd;
+  --ui-bg-muted: #f7f8fa;
+  --ui-bg-elevated: #f3f5f7;
+  --ui-text: #111827;
+  --ui-text-muted: #64748b;
+  --ui-border: #e5e7eb;
+  --tracer-nav-yellow: #fff5c4;
+  --tracer-nav-yellow-text: #6b5000;
+  --tracer-nav-orange: #ffe8d7;
+  --tracer-nav-orange-text: #894100;
+  --tracer-nav-green: #e3f2db;
+  --tracer-nav-green-text: #2e6000;
+  --tracer-nav-purple: #e7eaff;
+  --tracer-nav-purple-text: #3f00a0;
+  --tracer-avatar: #ffe8d7;
+  --tracer-avatar-text: #475569;
+  --tracer-button-primary: #111827;
+  --tracer-button-primary-text: #ffffff;
+  --tracer-button-primary-hover: #293241;
+  --tracer-button-primary-active: #374151;
+  --tracer-button-secondary: #ffffff;
+  --tracer-button-secondary-hover: #f3f5f7;
+  --tracer-button-secondary-active: #e5e7eb;
+  --tracer-accuracy: #b64b2b;
+  --tracer-progress: #187a3a;
+  --tracer-library-yellow: #edc978;
+  --tracer-library-red: #f18c90;
+  --tracer-library-orange: #f4ac60;
+  --tracer-shortcut-yellow: #edc978;
+  --tracer-shortcut-red: #f18c90;
+  --tracer-shortcut-orange: #f4ac60;
+  --tracer-card-yellow: #b48700;
+  --tracer-card-red: #d43f32;
+  --tracer-card-orange: #bb5b0b;
+  --tracer-mode-active: #fffae6;
+  --tracer-mode-red: #fce5e0;
+  --tracer-mode-red-text: #a3493f;
+  --tracer-missed-bg: #fce7e5;
+  --tracer-missed-text: #9e3934;
+  --tracer-correct-bg: #ddf2e4;
+  --tracer-correct-text: #256942;
+  --tracer-learning-bg: #ffe1a9;
+  --tracer-learning-text: #715200;
+  --tracer-improving-bg: #afd3ff;
+  --tracer-improving-text: #164c86;
+  --tracer-mastered-bg: #a3ff9b;
+  --tracer-mastered-text: #005c1e;
+}
+
+.dark .tracer-shell {
+  --ui-bg: #050b1c;
+  --ui-bg-muted: #1c2940;
+  --ui-bg-elevated: #1c2940;
+  --ui-text: #f1f5f9;
+  --ui-text-muted: #a5b4c8;
+  --ui-border: #414957;
+  --tracer-nav-yellow: #554612;
+  --tracer-nav-yellow-text: #fff0a3;
+  --tracer-nav-orange: #603719;
+  --tracer-nav-orange-text: #ffd4ad;
+  --tracer-nav-green: #294522;
+  --tracer-nav-green-text: #c8ecb8;
+  --tracer-nav-purple: #393260;
+  --tracer-nav-purple-text: #ded6ff;
+  --tracer-avatar: #513b39;
+  --tracer-avatar-text: #f6dcd5;
+  --tracer-button-primary: #ffffff;
+  --tracer-button-primary-text: #111722;
+  --tracer-button-primary-hover: #e9eef5;
+  --tracer-button-primary-active: #d6dfea;
+  --tracer-button-secondary: #1c2940;
+  --tracer-button-secondary-hover: #293952;
+  --tracer-button-secondary-active: #354760;
+  --tracer-accuracy: #ffab90;
+  --tracer-progress: #81e6a0;
+  --tracer-library-yellow: #e8b64d;
+  --tracer-library-red: #ed6266;
+  --tracer-library-orange: #ff910c;
+  --tracer-shortcut-yellow: #ffdb5e;
+  --tracer-shortcut-red: #ff8377;
+  --tracer-shortcut-orange: #ffad69;
+  --tracer-card-yellow: #ffdb5e;
+  --tracer-card-red: #ff8377;
+  --tracer-card-orange: #ffad69;
+  --tracer-mode-active: #40391e;
+  --tracer-mode-red: #60332e;
+  --tracer-mode-red-text: #ffd3ca;
+  --tracer-missed-bg: #60332e;
+  --tracer-missed-text: #ffd3ca;
+  --tracer-correct-bg: #264b37;
+  --tracer-correct-text: #bceacb;
+  --tracer-learning-bg: #59421d;
+  --tracer-learning-text: #ffe1a9;
+  --tracer-improving-bg: #234567;
+  --tracer-improving-text: #c4e0ff;
+  --tracer-mastered-bg: #24503a;
+  --tracer-mastered-text: #bdf1c9;
+}
+
+.tracer-content {
+  width: 100%;
+  max-width: min(72rem, var(--tracer-content-max, 100%));
+  margin-inline: auto;
+  padding-block: 8px 40px;
+  color: var(--ui-text);
+}
+
+.tracer-content-form {
+  --tracer-content-max: 56rem;
+}
+
+.tracer-page-title {
+  font-size: 1.75rem;
+  font-weight: var(--font-weight-semibold);
+  line-height: 1.25;
+  letter-spacing: -0.03em;
+}

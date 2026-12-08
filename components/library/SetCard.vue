@@ -1,0 +1,72 @@
+<script setup lang="ts">
+import PlayingCardsFan from '@lucide/vue/dist/esm/icons/playing-cards-fan.mjs'
+import Dumbbell from '@lucide/vue/dist/esm/icons/dumbbell.mjs'
+import MessageSquare from '@lucide/vue/dist/esm/icons/message-square.mjs'
+import BookOpen from '@lucide/vue/dist/esm/icons/book-open.mjs'
+import { openStudyFromLibraryCard } from '~/src/composables/navigation/app-navigation'
+
+const props = defineProps<{
+  set: { id: string; title: string; description: string; author: string; to: string; kind: 'set' | 'study-guide'; published?: boolean }
+}>()
+
+const router = useRouter()
+const modes = [
+  { key: 'flashcards', label: 'Flashcards', icon: PlayingCardsFan, color: 'var(--tracer-card-yellow)' },
+  { key: 'learn', label: 'Practice', icon: Dumbbell, color: 'var(--tracer-card-red)' },
+  { key: 'chat', label: 'Chat', icon: MessageSquare, color: 'var(--tracer-card-orange)' },
+] as const
+const authorInitials = computed(() =>
+  props.set.author.trim().split(/\s+/).slice(0, 2).map((word) => word[0]).join('').toUpperCase(),
+)
+const modePath = (mode: typeof modes[number]['key']) => mode === 'chat'
+  ? `${props.set.to}?mode=chat`
+  : `/set/${props.set.id}-${mode}${props.set.published ? '?published=1' : ''}`
+</script>
+
+<template>
+  <article class="library-card relative min-h-[184px] min-w-0 justify-between p-4 max-[767px]:min-h-[145px] max-[767px]:p-3">
+    <div class="flex flex-col gap-2">
+      <h3 class="m-0 min-w-0 wrap-break-word text-[17px] leading-[23px] font-semibold text-default max-[767px]:text-[19px]">
+        <NuxtLink :to="set.to" class="after:absolute after:inset-0 after:rounded-xl">
+          {{ set.title }}
+        </NuxtLink>
+      </h3>
+      <p v-if="set.description" class="m-0 line-clamp-3 text-[13px] leading-[18px] font-[400] text-muted max-[767px]:text-[15px]">
+        {{ set.description }}
+      </p>
+    </div>
+    <footer class="flex min-h-7 items-center justify-between gap-2">
+      <div v-if="set.author" class="flex min-w-0 items-center gap-1.5 text-[13px] text-muted">
+        <span class="flex size-6.5 shrink-0 items-center justify-center rounded-full bg-tracer-avatar font-semibold text-tracer-avatar-text" aria-hidden="true">
+          {{ authorInitials }}
+        </span>
+        <span class="truncate">{{ set.author }}</span>
+      </div>
+      <div v-if="set.kind === 'set'" class="relative z-1 ml-auto flex shrink-0 items-center gap-2">
+        <NuxtLink
+          v-for="mode in modes"
+          :key="mode.key"
+          :to="modePath(mode.key)"
+          :aria-label="mode.label"
+          :title="mode.label"
+          class="inline-flex size-7 items-center justify-center rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2"
+          :style="{ color: mode.color }"
+          @click="mode.key !== 'chat' && openStudyFromLibraryCard($event, router, set.to, modePath(mode.key))"
+        >
+          <component :is="mode.icon" :size="24" aria-hidden="true" />
+        </NuxtLink>
+      </div>
+      <BookOpen v-else :size="24" class="ml-auto shrink-0 text-(--tracer-card-yellow)" role="img" aria-label="Study guide" />
+    </footer>
+  </article>
+</template>
+
+<style scoped>
+.library-card {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  border-radius: 12px;
+  background: var(--ui-bg-muted);
+}
+</style>

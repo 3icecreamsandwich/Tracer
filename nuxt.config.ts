@@ -1,6 +1,6 @@
 export default defineNuxtConfig({
   ssr: false,
-  buildDir: process.env.TRACER_BUILD_DIR || '.nuxt',
+  buildDir: process.env.TRACER_BUILD_DIR || '.build/nuxt/app',
   app: {
     // app.tracerquiz.com uses '/'; set NUXT_APP_BASE_URL for a subdirectory.
     baseURL: process.env.NUXT_APP_BASE_URL || '/',
@@ -27,6 +27,7 @@ export default defineNuxtConfig({
   ignore: ['src-tauri/**'],
 
   modules: ['@nuxt/ui'],
+  components: [{ path: '~/components', pathPrefix: false }],
   ui: { colorMode: false, fonts: false },
   css: ['~/assets/css/tailwind.css', 'katex/dist/katex.min.css'],
 

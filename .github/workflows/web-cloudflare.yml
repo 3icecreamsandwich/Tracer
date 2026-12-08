@@ -39,7 +39,7 @@ jobs:
       - run: bun x wrangler deploy --config .wrangler/tracer.json --dry-run
       - run: bun x playwright install --with-deps chromium
       - run: bun run test:e2e:cloudflare
-      - run: TRACER_BUILD_DIR=.nuxt-desktop-check bun --bun run generate
+      - run: TRACER_BUILD_DIR=.build/nuxt/desktop-check bun --bun run generate
       - uses: actions/upload-artifact@v7
         if: failure()
         with:
@@ -57,6 +57,7 @@ jobs:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
       VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.VITE_SUPABASE_PUBLISHABLE_KEY }}
+      VITE_TURNSTILE_SITE_KEY: ${{ vars.VITE_TURNSTILE_SITE_KEY }}
       VITE_GITHUB_OAUTH_CLIENT_ID: ${{ vars.VITE_GITHUB_OAUTH_CLIENT_ID }}
       NUXT_WEB_AI_COMPATIBLE_ORIGIN: ${{ vars.NUXT_WEB_AI_COMPATIBLE_ORIGIN }}
       RELEASE_TARGET: ${{ github.event_name == 'push' && 'production' || inputs.target }}

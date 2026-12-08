@@ -1,6 +1,6 @@
 <template>
   <main>
-    <div class="tracer-page mx-auto max-w-2xl px-5 py-10 sm:px-8">
+    <div class="tracer-content tracer-content-form">
       <div class="tracer-result-surface p-6 sm:p-8">
         <StudyResultOverview :mode="mode" :set-id="setId" :inline="true" :correct="correct" :attempted="attempted" :total="attempted"  :restart-to="restartHref" />
 

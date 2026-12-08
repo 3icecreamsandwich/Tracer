@@ -1,5 +1,5 @@
 <template>
-  <main class="auth-page relative isolate flex min-h-screen items-start justify-center overflow-hidden bg-white text-neutral-950 dark:bg-slate-950 dark:text-slate-50">
+  <main class="auth-page relative isolate flex min-h-screen items-start justify-center overflow-hidden text-default">
     <div class="auth-decorations" aria-hidden="true">
       <AppIcon name="cards" class="auth-decoration auth-decoration--one" :size="54" />
       <AppIcon name="practice" class="auth-decoration auth-decoration--two" :size="46" />
@@ -13,30 +13,19 @@
       <AppIcon name="test" class="auth-decoration auth-decoration--ten" :size="46" />
     </div>
     <div class="auth-content relative z-10 mx-auto w-full max-w-xl px-6 pb-12 pt-12 sm:px-8 sm:pt-20" :class="{ 'auth-content--signup': stage === 'account' && mode === 'signup' }">
-      <h1 v-if="stage !== 'finishing'" class="inline-block bg-gradient-to-r from-red-600 via-orange-500 to-orange-400
+      <h1 v-if="stage !== 'finishing' && stage !== 'account'" class="inline-block bg-gradient-to-r from-red-600 via-orange-500 to-orange-400
                bg-clip-text text-[36px] font-bold sm:text-[42px] leading-tight text-transparent">{{ t('auth.firstRunTitle') }}</h1>
 
       <template v-if="stage === 'account'">
 
-        <div
+        <HorizontalSwitcher
           v-if="mode === 'signup'"
-          class="auth-roles mt-6 grid h-12 grid-cols-2 rounded-[var(--tracer-radius-surface)] border border-neutral-300 bg-white p-0.5 shadow-sm dark:border-slate-700 dark:bg-slate-900"
-          role="group"
-          :aria-label="t('auth.accountType')"
-        >
-          <UButton color="primary" variant="soft"
-            v-for="option in roleOptions"
-            :key="option.value"
-            type="button"
-            class="rounded-[var(--tracer-radius-control)] text-base transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-slate-950"
-            :class="accountRole === option.value ? 'bg-neutral-800 text-white' : 'bg-transparent text-neutral-950 dark:text-slate-50'"
-            :aria-pressed="accountRole === option.value"
-            :disabled="busy"
-            @click="accountRole = option.value"
-          >
-            {{ t(option.label) }}
-          </UButton>
-        </div>
+          class="auth-roles mt-6 !w-full"
+          :label="t('auth.accountType')"
+          :options="roleOptions.map(option => ({ ...option, label: t(option.label), disabled: busy, grow: 1 }))"
+          :selected="accountRole"
+          @select="accountRole = $event"
+        />
 
         <label v-if="mode === 'signup'" class="mt-4 flex items-center gap-3 text-sm leading-[18px] text-neutral-800 dark:text-slate-200">
           <UCheckbox
@@ -52,9 +41,9 @@
           {{ t('auth.notConfigured') }}
         </div>
 
-        <UButton color="primary" variant="soft"
+        <AppButton ui
           type="button"
-          class="auth-google mt-5 flex h-12 w-full items-center justify-center rounded-[var(--tracer-radius-control)] border border-neutral-300 bg-white px-4 font-medium text-neutral-950 shadow-sm hover:bg-neutral-50 disabled:opacity-60 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-50 dark:hover:bg-slate-800"
+          class="auth-google mt-5 flex h-12 w-full items-center justify-center border border-neutral-300 bg-white px-4 font-medium text-neutral-950 shadow-sm hover:bg-neutral-50 disabled:opacity-60 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-50 dark:hover:bg-slate-800"
           :disabled="busy || !configured || (mode === 'signup' && !ageConfirmed)"
           @click="onGoogle"
         >
@@ -66,7 +55,7 @@
             <path fill="#EA4335" d="M12 5.95c1.47 0 2.79.51 3.83 1.5l2.87-2.88A9.64 9.64 0 0 0 12 2a10 10 0 0 0-8.96 5.46l3.35 2.62C7.18 7.71 9.39 5.95 12 5.95Z" />
           </svg>
           <span >{{ busyProvider === 'google' ? t('auth.openingBrowser') : t(mode === 'signup' ? 'auth.google' : 'auth.googleSignIn') }}</span>
-        </UButton>
+        </AppButton>
 
         <div class="my-[18px] flex items-center gap-3 text-sm uppercase text-neutral-400">
           <span class="h-px flex-1 bg-neutral-300 dark:bg-slate-700" />
@@ -76,15 +65,15 @@
 
         <form class="auth-form space-y-4" @submit.prevent="onEmail">
           <div v-if="mode === 'signup'">
-            <label class="block text-sm font-medium" for="account-name">{{ t('auth.name') }}</label>
+            <label class="block text-sm font-bold" for="account-name">{{ t('auth.name') }}</label>
             <UInput id="account-name" v-model="name" autocomplete="name" class="w-full" />
           </div>
           <div>
-            <label class="block text-sm font-medium" for="account-email">{{ t(mode === 'signin' ? 'auth.emailOrUsername' : 'auth.email') }}</label>
+            <label class="block text-sm font-bold" for="account-email">{{ t(mode === 'signin' ? 'auth.emailOrHandle' : 'auth.email') }}</label>
             <UInput id="account-email" v-model="email" :type="mode === 'signup' ? 'email' : 'text'" :autocomplete="mode === 'signup' ? 'email' : 'username'" class="w-full" />
           </div>
           <div>
-            <label class="block text-sm font-medium" for="account-password">{{ t('auth.accountPassword') }}</label>
+            <label class="block text-sm font-bold" for="account-password">{{ t('auth.accountPassword') }}</label>
             <div class="relative">
               <UInput
                 id="account-password"
@@ -93,9 +82,9 @@
                 :autocomplete="mode === 'signup' ? 'new-password' : 'current-password'"
                 class="w-full"
               />
-              <UButton color="primary" variant="soft"
+              <AppButton ui
                 type="button"
-                class="auth-password-toggle absolute bottom-0 right-0 !bg-transparent hover:!bg-transparent shadow-none flex h-10 w-11 items-center justify-center rounded-r-[10px] text-neutral-500 hover:text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-neutral-500 dark:text-slate-400 dark:hover:text-white"
+                class="auth-password-toggle absolute bottom-0 right-0 !bg-transparent hover:!bg-transparent shadow-none flex h-10 w-11 items-center justify-center text-neutral-500 hover:text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-neutral-500 dark:text-slate-400 dark:hover:text-white"
                 :aria-label="t(showAccountPassword ? 'auth.hidePassword' : 'auth.showPassword')"
                 :aria-pressed="showAccountPassword"
                 @click="showAccountPassword = !showAccountPassword"
@@ -110,7 +99,7 @@
                   <path d="M3 12s3.5-6 9-6 9 6 9 6-3.5 6-9 6-9-6-9-6Z" />
                   <circle cx="12" cy="12" r="2.5" />
                 </svg>
-              </UButton>
+              </AppButton>
             </div>
           </div>
           <label v-if="mode === 'signup'" class="flex items-center gap-5 px-4 pb-3 pt-2 text-sm leading-[18px] text-neutral-800 dark:text-slate-200">
@@ -128,31 +117,30 @@
             </span>
           </label>
           <TurnstileWidget
-            v-if="turnstileEnabled"
             :key="`account-${mode}`"
             ref="turnstileWidget"
             :site-key="turnstileSiteKey"
+            :disabled="busy"
             :action="mode === 'signup' ? 'email_signup' : 'email_signin'"
             @verified="onCaptchaVerified"
             @expired="onCaptchaExpired"
-            @error="onCaptchaError"
           />
-          <UButton color="primary" variant="solid" type="submit" class="auth-primary" :disabled="busy || !configured">
+          <AppButton ui variant="solid" type="submit" class="auth-primary" :disabled="busy || !configured || !captchaToken">
             <LoadingSpinner v-if="busyProvider === 'email'" size="sm" />
             <template v-else>{{ mode === 'signup' ? t('auth.letsGo') : t('auth.signInEmail') }}</template>
-          </UButton>
+          </AppButton>
         </form>
 
-        <UButton color="primary" variant="soft" type="button" class="mt-2 w-full !bg-transparent hover:!bg-transparent shadow-none justify-center text-sm text-neutral-700 underline underline-offset-2 hover:text-neutral-950 dark:text-slate-300 dark:hover:text-white" :disabled="busy" @click="toggleMode">
+        <AppButton ui type="button" class="mt-2 w-full !bg-transparent hover:!bg-transparent shadow-none justify-center text-sm text-neutral-700 underline underline-offset-2 hover:text-neutral-950 dark:text-slate-300 dark:hover:text-white" :disabled="busy" @click="toggleMode">
           {{ mode === 'signup' ? t('auth.haveAccount') : t('auth.needAccount') }}
-        </UButton>
+        </AppButton>
         <NuxtLink v-if="mode === 'signup'" to="/parent-consent-request" class="mt-3 block text-center text-sm text-neutral-700 underline underline-offset-2 hover:text-neutral-950 dark:text-slate-300 dark:hover:text-white">
           Need an account for someone under 13? Ask a parent for consent.
         </NuxtLink>
 
         <div v-if="authorizationUrl && errorCode === 'browser_open_failed'" class="mt-4 rounded-[var(--tracer-radius-surface)] border border-slate-300 p-3 text-sm dark:border-slate-700">
           <p>{{ t('auth.copyBrowserLink') }}</p>
-          <UButton color="primary" variant="soft" type="button" class="mt-2 font-medium text-blue-700 hover:underline dark:text-blue-300" @click="copyAuthorizationUrl"><AppIcon name="copy" class="mr-1 inline-block align-middle" />{{ t('common.copy') }}</UButton>
+          <AppButton ui type="button" class="mt-2 font-medium text-blue-700 hover:underline dark:text-blue-300" @click="copyAuthorizationUrl"><AppIcon name="copy" class="mr-1 inline-block align-middle" />{{ t('common.copy') }}</AppButton>
         </div>
       </template>
 
@@ -162,19 +150,19 @@
           {{ t('auth.waitingVerification') }}
         </div>
         <TurnstileWidget
-          v-if="turnstileEnabled"
+          key="email-resend"
           ref="turnstileWidget"
           class="mt-4"
           :site-key="turnstileSiteKey"
           action="email_resend"
+          :disabled="busy"
           @verified="onCaptchaVerified"
           @expired="onCaptchaExpired"
-          @error="onCaptchaError"
         />
-        <UButton color="primary" variant="soft" type="button" class="auth-primary mt-5" :disabled="busy || resendCooldown > 0 || (turnstileEnabled && !captchaToken)" @click="onResend">
+        <AppButton ui type="button" class="auth-primary mt-5" :disabled="busy || resendCooldown > 0 || !captchaToken" @click="onResend">
           {{ resendCooldown > 0 ? t('auth.resendIn', { seconds: resendCooldown }) : t('auth.resend') }}
-        </UButton>
-        <UButton color="primary" variant="soft" type="button" class="mt-4 w-full text-sm text-blue-700 hover:underline dark:text-blue-300" @click="returnToSignIn">{{ t('auth.returnToSignIn') }}</UButton>
+        </AppButton>
+        <AppButton ui type="button" class="mt-4 w-full text-sm text-blue-700 hover:underline dark:text-blue-300" @click="returnToSignIn">{{ t('auth.returnToSignIn') }}</AppButton>
       </template>
 
       <template v-else-if="stage === 'local'">
@@ -215,25 +203,25 @@
               <NuxtLink to="/privacy" class="underline underline-offset-2">{{ t('auth.privacyPolicy') }}</NuxtLink>
             </span>
           </label>
-          <UButton color="primary" variant="solid" type="submit" class="auth-primary" :disabled="busy">
+          <AppButton ui variant="solid" type="submit" class="auth-primary" :disabled="busy">
             <LoadingSpinner v-if="busy" size="sm" />
             <template v-else>{{ !hasTauriRuntime() ? t('common.continue') : usesGoogleDeviceKey ? t('auth.continueWithoutPassword') : t('auth.finishSetup') }}</template>
-          </UButton>
+          </AppButton>
         </form>
       </template>
 
       <LoadingSpinner v-else screen label="Finishing sign in…" />
 
       <p v-if="error" role="alert" class="mt-4 text-sm text-red-600 dark:text-red-400">{{ error }}</p>
-      <UButton color="primary" variant="soft"
+      <AppButton ui
         v-if="showsResetRecovery"
         type="button"
-        class="mt-3 w-full rounded-[var(--tracer-radius-control)] border border-red-300 px-4 py-2 text-sm font-medium text-red-700 hover:bg-red-50 dark:border-red-800 dark:text-red-300 dark:hover:bg-red-950"
+        class="mt-3 w-full border border-red-300 px-4 py-2 text-sm font-medium text-red-700 hover:bg-red-50 dark:border-red-800 dark:text-red-300 dark:hover:bg-red-950"
         :disabled="busy"
         @click="openResetConfirmation"
       >
         {{ t('settings.resetTracer') }}
-      </UButton>
+      </AppButton>
     </div>
 
     <ResetTracerDialog
@@ -312,7 +300,7 @@ const errorCode = ref<AuthErrorCode | null>(null)
 const busyProvider = ref<'google' | 'email' | 'resend' | 'local' | null>(null)
 const busy = computed(() => busyProvider.value !== null)
 const usesGoogleDeviceKey = computed(() => activeAuthProvider.value === 'google' && activeSession.value ? isGoogleUser(activeSession.value.user) : false)
-const usesEmailAccountPassword = computed(() => activeAuthProvider.value === 'email' && pendingEmailPassword.value.length >= 8)
+const usesEmailAccountPassword = computed(() => activeAuthProvider.value === 'email' && pendingEmailPassword.value.trim().length >= 8)
 const showsResetRecovery = computed(() => errorCode.value === 'account_mismatch' || errorCode.value === 'local_data_failed')
 const authorizationUrl = ref('')
 const showResetConfirmation = ref(false)
@@ -320,8 +308,7 @@ const resetError = ref<string | null>(null)
 const resendCooldown = ref(0)
 // Turnstile site keys are public identifiers. The environment variable allows
 // rotation without a code change while the fallback protects packaged builds.
-const turnstileSiteKey = String(import.meta.env.VITE_TURNSTILE_SITE_KEY ?? '0x4AAAAAAExofJewhFJG_KvZ').trim()
-const turnstileEnabled = turnstileSiteKey.length > 0
+const turnstileSiteKey = import.meta.env.VITE_TURNSTILE_SITE_KEY?.trim() || '0x4AAAAAAExofJewhFJG_KvZ'
 const captchaToken = ref('')
 const turnstileWidget = ref<{ reset: () => void } | null>(null)
 let cooldownTimer: ReturnType<typeof setInterval> | null = null
@@ -331,8 +318,10 @@ function translatedError(input: unknown) {
   errorCode.value = normalized.code
   const keys: Partial<Record<AuthErrorCode, string>> = {
     account_mismatch: 'auth.errorAccountMismatch', browser_open_failed: 'auth.errorBrowser',
+    captcha_failed: 'auth.captchaRejected',
     callback_timeout: 'auth.errorTimeout', device_key_failed: 'auth.errorDeviceKey', email_not_verified: 'auth.errorUnverified',
     email_rate_limited: 'auth.errorEmailRateLimit', invalid_credentials: 'auth.errorInvalidCredentials',
+    request_rate_limited: 'auth.errorRequestRateLimit',
     local_data_failed: 'auth.errorLocalData', missing_email: 'auth.errorMissingEmail', network: 'auth.errorNetwork',
     oauth_cancelled: 'auth.errorCancelled', profile_failed: 'auth.errorProfile',
     role_failed: 'auth.errorRole',
@@ -343,12 +332,8 @@ function translatedError(input: unknown) {
 
 function clearError() { error.value = null; errorCode.value = null }
 function clearCaptcha() { captchaToken.value = ''; turnstileWidget.value?.reset() }
-function onCaptchaVerified(token: string) { captchaToken.value = token; clearError() }
+function onCaptchaVerified(token: string) { captchaToken.value = token }
 function onCaptchaExpired() { captchaToken.value = '' }
-// Turnstile only protects email actions. A browser extension, network filter, or
-// privacy setting can prevent it from loading, but that must not show a red
-// error or interfere with the separate Google OAuth flow.
-function onCaptchaError() { captchaToken.value = '' }
 function toggleMode() { mode.value = mode.value === 'signup' ? 'signin' : 'signup'; accountPassword.value = ''; showAccountPassword.value = false; pendingEmailPassword.value = ''; acceptedTerms.value = false; ageConfirmed.value = false; clearCaptcha(); clearError() }
 function returnToSignIn() { void cancelPendingEmailVerification(pendingVerification.value); pendingVerification.value = null; pendingEmailPassword.value = ''; stage.value = 'account'; mode.value = 'signin'; accountPassword.value = ''; showAccountPassword.value = false; clearCaptcha(); clearError() }
 
@@ -395,12 +380,13 @@ async function onGoogle() {
 }
 
 async function onEmail() {
+  if (busy.value || !configured.value || !captchaToken.value) return
   clearError()
   if (mode.value === 'signup' && !ageConfirmed.value) { error.value = t('auth.errorAge'); return }
   if (mode.value === 'signup' && !name.value.trim()) { error.value = t('auth.errorName'); return }
-  if (!email.value.trim() || accountPassword.value.length < 8) { error.value = t('auth.errorEmailPassword'); return }
+  if (!email.value.trim() || !accountPassword.value) { error.value = t('auth.errorMissingCredentials'); return }
+  if (mode.value === 'signup' && accountPassword.value.length < 8) { error.value = t('auth.errorEmailPassword'); return }
   if (mode.value === 'signup' && !acceptedTerms.value) { error.value = t('auth.errorTerms'); return }
-  if (turnstileEnabled && !captchaToken.value) { error.value = t('auth.errorCaptcha'); return }
   busyProvider.value = 'email'
   const submittedPassword = accountPassword.value
   const submittedCaptcha = captchaToken.value || undefined
@@ -424,8 +410,18 @@ async function onEmail() {
     stage.value = 'verify'
     startCooldown()
     void watchForVerification(result)
-  } catch (input) { accountPassword.value = ''; showAccountPassword.value = false; translatedError(input) }
-  finally { captchaToken.value = ''; captchaWidget?.reset(); busyProvider.value = null }
+  } catch (input) {
+    translatedError(input)
+    if (errorCode.value !== 'captcha_failed') {
+      accountPassword.value = ''
+      showAccountPassword.value = false
+    }
+  }
+  finally {
+    captchaToken.value = ''
+    captchaWidget?.reset()
+    if (busyProvider.value === 'email') busyProvider.value = null
+  }
 }
 
 async function watchForVerification(pending: PendingEmailVerification) {
@@ -446,7 +442,7 @@ function startCooldown() {
 }
 
 async function onResend() {
-  if (turnstileEnabled && !captchaToken.value) { error.value = t('auth.errorCaptcha'); return }
+  if (busy.value || resendCooldown.value > 0 || !captchaToken.value) return
   clearError(); busyProvider.value = 'resend'
   const submittedCaptcha = captchaToken.value || undefined
   const captchaWidget = turnstileWidget.value
@@ -577,8 +573,10 @@ onMounted(async () => {
 <style scoped>
 @reference "~/assets/css/tailwind.css";
 .auth-content { max-width: 480px; }
-.auth-content--signup { padding-top: 1.5rem; padding-bottom: 1.5rem; }
+.auth-content--signup { padding-top: 1rem; padding-bottom: 1.5rem; }
+.auth-content:not(.auth-content--signup) { padding-top: 2.5rem; }
 .auth-content--signup .auth-roles { margin-top: .75rem; }
+.auth-content--signup .auth-roles :deep(.horizontal-switcher-option[data-slot="base"]) { font-weight: 700 !important; }
 .auth-content--signup .auth-google { margin-top: .75rem; }
 .auth-content--signup .auth-form { row-gap: .5rem; }
 .auth-content--signup .auth-form :deep(input[data-slot="base"]) { height: 40px; }
@@ -596,11 +594,10 @@ onMounted(async () => {
 .auth-decoration--eight { left: 25%; bottom: 24%; color: #ef4444; transform: rotate(-14deg); }
 .auth-decoration--nine { right: 24%; bottom: 29%; color: #f97316; transform: rotate(15deg); }
 .auth-decoration--ten { right: 7%; bottom: 39%; color: #ef4444; transform: rotate(-10deg); }
-.auth-form :deep(input[data-slot="base"]) { height: 48px; margin-top: 4px; background: var(--ui-bg); box-shadow: 0 2px 4px rgb(0 0 0 / 0.12), inset 0 0 0 1px var(--ui-border); }
-.auth-roles :deep(button[data-slot="base"]) { height: 100%; font-size: 1rem; }
+.auth-form :deep(input[data-slot="base"]) { height: 48px; margin-top: 4px; background: var(--tracer-field); }
 .auth-primary[data-slot="base"] { min-height: 54px; padding-block: 14px; }
 .auth-content--signup .auth-primary[data-slot="base"] { min-height: 46px; padding-block: 10px; }
-.auth-google[data-slot="base"] { min-height: 48px; font-size: 1rem; box-shadow: 0 2px 4px rgb(0 0 0 / 0.12); }
+.auth-google[data-slot="base"] { min-height: 48px; font-size: 1rem; }
 .auth-password-toggle[data-slot="base"] { height: 48px; }
 @media (max-width: 640px) { .auth-decoration { opacity: .1; } .auth-content:not(.auth-content--signup) { padding-bottom: 6rem; } }
 .auth-input { @apply mt-0.5 h-10 w-full rounded-[10px] border border-neutral-300 bg-white px-3 text-neutral-950 shadow-sm outline-none focus:border-neutral-500 focus:ring-1 focus:ring-neutral-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-50; }

@@ -20,7 +20,7 @@ describe('desktop authentication CAPTCHA hardening', () => {
       '.env.example',
       'README.md',
       'pages/first-run.vue',
-      'components/TurnstileWidget.vue',
+      'components/account/TurnstileWidget.vue',
       '.github/workflows/windows-build.yml',
       '.github/workflows/macos-build.yml',
       '.github/workflows/linux-build.yml',

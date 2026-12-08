@@ -1,48 +1,57 @@
 <template>
-  <main class="min-h-[calc(100vh-4rem)] bg-white text-slate-950 dark:bg-slate-950 dark:text-white">
-    <div class="tracer-page mx-auto max-w-[1180px] px-4 py-8 sm:px-8 sm:py-10">
+  <main class="min-h-[calc(100vh-4rem)] text-default">
+    <div class="tracer-content">
       <header class="flex flex-wrap items-end justify-between gap-4">
-        <div><h1 class="text-4xl font-semibold">Insights</h1></div>
+        <h1 class="tracer-page-title">Insights</h1>
         <AppButton variant="white" to="/library">Back to library</AppButton>
       </header>
-      <p v-if="error" class="mt-6 rounded-[var(--tracer-radius-control)] border border-red-200 bg-red-50 p-4 text-sm text-red-700 dark:border-red-900 dark:bg-red-950/30 dark:text-red-300" role="alert">{{ error }} <UButton color="primary" variant="soft" class="underline" @click="load">Retry</UButton></p>
+      <p v-if="error" class="mt-6 rounded-(--tracer-radius-control) border border-red-200 bg-red-50 p-4 text-sm text-red-700 dark:border-red-900 dark:bg-red-950/30 dark:text-red-300" role="alert">{{ error }} <AppButton ui class="underline" @click="load">Retry</AppButton></p>
       <LoadingSpinner v-if="loading" screen />
       <template v-else>
-        <section class="mt-8 grid grid-cols-2 gap-3 sm:flex sm:flex-wrap sm:items-end sm:gap-4" aria-label="Insight filters">
+        <section class="mt-5 grid grid-cols-2 gap-3 sm:flex sm:flex-wrap sm:items-end" aria-label="Insight filters">
           <label class="grid min-w-0 gap-1 text-sm font-medium">Topic (folder)
-            <TracerSelect v-model="folderId" class="w-full sm:min-w-48 rounded-[var(--tracer-radius-control)] border border-slate-300 bg-white px-3 py-2.5 dark:border-slate-700 dark:bg-slate-950"><option value="">All topics</option><option v-for="folder in folders" :key="folder.id" :value="folder.id">{{ folder.name }}</option></TracerSelect>
+            <TracerSelect v-model="folderId" class="w-full sm:min-w-48 rounded-(--tracer-radius-control) border border-slate-300 bg-white px-3 py-2.5 dark:border-slate-700 dark:bg-slate-950"><option value="">All topics</option><option v-for="folder in folders" :key="folder.id" :value="folder.id">{{ folder.name }}</option></TracerSelect>
           </label>
           <label class="grid min-w-0 gap-1 text-sm font-medium">Set
-            <TracerSelect v-model="setId" class="w-full sm:min-w-48 rounded-[var(--tracer-radius-control)] border border-slate-300 bg-white px-3 py-2.5 dark:border-slate-700 dark:bg-slate-950"><option value="">All sets</option><option v-for="set in filteredSets" :key="set.id" :value="set.id">{{ set.title }}</option></TracerSelect>
+            <TracerSelect v-model="setId" class="w-full sm:min-w-48 rounded-(--tracer-radius-control) border border-slate-300 bg-white px-3 py-2.5 dark:border-slate-700 dark:bg-slate-950"><option value="">All sets</option><option v-for="set in filteredSets" :key="set.id" :value="set.id">{{ set.title }}</option></TracerSelect>
           </label>
 
         </section>
-        <div class="mt-7 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <article v-for="metric in metrics" :key="metric.label" class="rounded-[var(--tracer-radius-surface)] border border-slate-200 bg-slate-50 p-5 dark:border-slate-800 dark:bg-slate-900"><p class="text-sm text-slate-500 dark:text-slate-400">{{ metric.label }}</p><p class="mt-2 text-3xl font-semibold">{{ metric.value }}</p></article>
+        <div class="mt-5 grid grid-cols-2 gap-1 rounded-(--tracer-radius-surface) bg-muted p-2 md:grid-cols-4">
+          <article v-for="metric in metrics" :key="metric.label" class="min-w-0 px-3 py-2"><p class="text-sm text-slate-500 dark:text-slate-400">{{ metric.label }}</p><p class="mt-2 text-2xl font-bold tabular-nums">{{ metric.value }}</p></article>
         </div>
-        <div class="mt-7 grid gap-6 lg:grid-cols-2">
-          <section class="rounded-[var(--tracer-radius-surface)] border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-950" aria-labelledby="time-title">
-            <h2 id="time-title" class="text-xl font-semibold">Study time · last 7 days</h2>
-
-            <div class="mt-6 flex h-44 items-end gap-2" role="img" :aria-label="timeDescription"><div v-for="day in days" :key="day.key" class="flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-2"><span class="text-xs">{{ day.minutes }}</span><div class="w-full max-w-12 rounded-t bg-[#C75F5F]" :style="{ height: `${Math.max(day.minutes ? 5 : 1, day.minutes / maxMinutes * 120)}px` }"/><span class="text-xs text-slate-500">{{ day.label }}</span></div></div>
-          </section>
-          <section class="rounded-[var(--tracer-radius-surface)] border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-950" aria-labelledby="accuracy-title">
-            <h2 id="accuracy-title" class="text-xl font-semibold">Accuracy · last 7 days</h2>
-
-            <div class="mt-6 flex h-44 items-end gap-2" role="img" :aria-label="accuracyDescription"><div v-for="day in days" :key="day.key" class="flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-2"><span class="text-xs">{{ day.attempted ? `${day.accuracy}%` : '—' }}</span><div class="w-full max-w-12 rounded-t bg-slate-700 dark:bg-slate-300" :style="{ height: `${day.attempted ? Math.max(5, day.accuracy / 100 * 120) : 1}px` }"/><span class="text-xs text-slate-500">{{ day.label }}</span></div></div>
+        <div class="mt-5 grid gap-3 lg:grid-cols-2">
+          <section
+            v-for="chart in charts"
+            :key="chart.id"
+            class="tracer-panel min-w-0 p-4"
+            :aria-labelledby="chart.id"
+          >
+            <h2 :id="chart.id" class="text-xl font-semibold">{{ chart.title }}</h2>
+            <div class="mt-4 flex h-44 items-end gap-2" role="img" :aria-label="chart.description">
+              <div
+                v-for="day in chart.days"
+                :key="day.key"
+                class="flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-2"
+              >
+                <span class="text-xs tabular-nums">{{ day.value }}</span>
+                <div class="w-full max-w-12 rounded-t" :class="chart.color" :style="{ height: day.height + 'px' }" />
+                <span class="text-xs text-muted">{{ day.label }}</span>
+              </div>
+            </div>
           </section>
         </div>
-        <section class="mt-7 rounded-[var(--tracer-radius-surface)] border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-950" aria-labelledby="tips-title">
+        <section class="tracer-panel p-4 mt-5" aria-labelledby="tips-title">
           <div class="flex flex-wrap items-center justify-between gap-3"><div><h2 id="tips-title" class="text-xl font-semibold">Study suggestions</h2></div><AppButton variant="white" :disabled="tipsBusy" @click="refreshTips(true)">{{ tipsBusy ? 'Generating…' : 'Refresh tips' }}</AppButton></div>
           <p v-if="tipsError" class="mt-3 text-sm text-amber-700 dark:text-amber-300">{{ tipsError }}</p>
           <p v-else-if="tipsStatus" class="mt-3 text-sm text-slate-500 dark:text-slate-400" role="status">{{ tipsStatus }}</p>
-          <ul class="mt-5 grid gap-3 sm:grid-cols-2"><li v-for="tip in tips" :key="tip" class="rounded-[var(--tracer-radius-surface)] border border-slate-200 bg-slate-50 p-4 text-sm leading-relaxed dark:border-slate-800 dark:bg-slate-900">{{ tip }}</li></ul>
+          <ul class="mt-3 grid gap-2"><li v-for="tip in tips" :key="tip" class="rounded-(--tracer-radius-control) bg-default p-3 text-sm leading-relaxed">{{ tip }}</li></ul>
           <p v-if="!selected.length" class="mt-4 text-sm text-slate-500">No recorded sessions for this selection yet. Study time and accuracy will appear after a session.</p>
         </section>
-        <section v-if="recentSessions.length" class="mt-7 rounded-[var(--tracer-radius-surface)] border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-950" aria-labelledby="recent-insights-title">
+        <section v-if="recentSessions.length" class="tracer-panel p-4 mt-5" aria-labelledby="recent-insights-title">
           <h2 id="recent-insights-title" class="text-xl font-semibold">Recent study</h2>
-          <ul class="mt-3 divide-y divide-slate-200 dark:divide-slate-800">
-            <li v-for="session in recentSessions" :key="session.id" class="flex flex-wrap items-center justify-between gap-3 py-3 text-sm">
+          <ul class="mt-3 grid gap-2">
+            <li v-for="session in recentSessions" :key="session.id" class="flex flex-wrap items-center justify-between gap-3 rounded-(--tracer-radius-control) bg-default p-3 text-sm">
               <div><NuxtLink v-if="sets.some(set => set.id === session.setId)" :to="`/set/${session.setId}`" class="font-medium hover:underline">{{ setTitle(session.setId) }}</NuxtLink><p v-else class="font-medium">{{ setTitle(session.setId) }}</p><p class="mt-1 capitalize text-slate-500 dark:text-slate-400">{{ session.mode === 'practice' ? 'Learn' : session.mode }} · {{ formatDate(session.endedAt) }}</p></div>
               <div class="text-right"><p class="font-semibold">{{ session.attempted ? `${Math.round(session.correct / session.attempted * 100)}% accuracy` : 'Unrated session' }}</p><p class="mt-1 text-slate-500 dark:text-slate-400">{{ formatDuration(session.durationSeconds) }}</p></div>
             </li>
@@ -78,16 +87,40 @@ const metrics = computed(() => [
   { label: 'Sessions', value: String(selected.value.length) },
   { label: 'Questions answered', value: String(total.value.attempted) },
 ])
-const days = computed(() => Array.from({ length: 7 }, (_, index) => {
-  const date = new Date(); date.setHours(0, 0, 0, 0); date.setDate(date.getDate() - (6 - index))
+const days = computed(() => streak.week.value.map(day => {
+  const date = new Date(day.date); date.setHours(0, 0, 0, 0)
   const next = new Date(date); next.setDate(next.getDate() + 1)
   const rows = selected.value.filter(s => { const time = new Date(s.endedAt).getTime(); return time >= date.getTime() && time < next.getTime() })
   const attempted = rows.reduce((n, s) => n + s.attempted, 0)
-  return { key: date.toISOString(), label: date.toLocaleDateString(undefined, { weekday: 'short' }), minutes: Number(((!setId.value && !folderId.value ? (streak.days.value[date.toLocaleDateString('en-CA')] ?? 0) : rows.reduce((n, s) => n + s.durationSeconds, 0)) / 60).toFixed(1)), attempted, accuracy: attempted ? Math.round(rows.reduce((n, s) => n + s.correct, 0) / attempted * 100) : 0 }
+  return { key: date.toISOString(), label: date.toLocaleDateString(undefined, { weekday: 'short' }), minutes: Number(((!setId.value && !folderId.value ? (day.seconds) : rows.reduce((n, s) => n + s.durationSeconds, 0)) / 60).toFixed(1)), attempted, accuracy: attempted ? Math.round(rows.reduce((n, s) => n + s.correct, 0) / attempted * 100) : 0 }
 }))
-const maxMinutes = computed(() => Math.max(1, ...days.value.map(d => d.minutes)))
-const timeDescription = computed(() => days.value.map(d => `${d.label}: ${d.minutes} minutes`).join(', '))
-const accuracyDescription = computed(() => days.value.map(d => `${d.label}: ${d.attempted ? `${d.accuracy}%` : 'no answers'}`).join(', '))
+const charts = computed(() => {
+  const maxMinutes = Math.max(1, ...days.value.map(day => day.minutes))
+  return [
+    {
+      id: 'time-title',
+      title: 'Study time · last 7 days',
+      color: 'bg-[#C75F5F]',
+      description: days.value.map(day => `${day.label}: ${day.minutes} minutes`).join(', '),
+      days: days.value.map(day => ({
+        ...day,
+        value: day.minutes,
+        height: Math.max(day.minutes ? 5 : 1, day.minutes / maxMinutes * 120),
+      })),
+    },
+    {
+      id: 'accuracy-title',
+      title: 'Accuracy · last 7 days',
+      color: 'bg-slate-700 dark:bg-slate-300',
+      description: days.value.map(day => `${day.label}: ${day.attempted ? `${day.accuracy}%` : 'no answers'}`).join(', '),
+      days: days.value.map(day => ({
+        ...day,
+        value: day.attempted ? `${day.accuracy}%` : '—',
+        height: day.attempted ? Math.max(5, day.accuracy / 100 * 120) : 1,
+      })),
+    },
+  ]
+})
 const tipsKey = computed(() => `tracer:insights:tips:v2:${tipsOwner.value}:${folderId.value}:${setId.value}:${selected.value.length}:${selected.value[0]?.endedAt ?? ''}`)
 watch(tipsKey, () => { if (!loading.value) void refreshTips(false) })
 onMounted(load)

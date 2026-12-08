@@ -1,0 +1,595 @@
+<template>
+  <section
+    aria-labelledby="flashcards-heading"
+    class="inline-flashcards flex flex-col"
+    :class="{ 'flashcards-fullscreen': fullscreen }"
+  >
+    <div
+      class="items-center justify-between gap-2.5"
+      :class="fullscreen ? 'contents' : 'flex min-h-13.75'"
+    >
+      <h2
+        id="flashcards-heading"
+        :class="{ 'sr-only': fullscreen }"
+        class="m-0 text-[21px] leading-7 font-semibold tracking-[-0.03em]"
+      >
+        {{ t("set.flashcards") }}
+      </h2>
+
+      <Teleport :to="headerTarget || 'body'" :disabled="!headerTarget">
+        <div
+          class="study-mode-tools flex items-center gap-2.5 text-base font-normal text-muted"
+        >
+          <span>{{ ratioText }}</span>
+          <div ref="flashcardSettingsMenuRoot" class="relative">
+            <AppButton
+              native
+              ref="flashcardSettingsButtonEl"
+              type="button"
+              class="flashcard-tool flex size-11 items-center justify-center bg-elevated text-default"
+              :aria-label="t('set.flashcardSettings')"
+              :title="t('set.flashcardSettings')"
+              :aria-expanded="flashcardSettingsOpen"
+              aria-haspopup="menu"
+              @click="flashcardSettingsOpen = !flashcardSettingsOpen"
+            >
+              <AppIcon name="settings" :size="20" :stroke-width="1.8" />
+            </AppButton>
+
+            <div
+              v-if="flashcardSettingsOpen"
+              class="flashcard-settings-menu absolute inset-e-0 top-full z-50 mt-2 w-52 overflow-hidden rounded-(--tracer-radius-surface) border border-slate-200 bg-white py-1 shadow-lg shadow-slate-900/10 dark:border-slate-800 dark:bg-slate-950 dark:shadow-black/30"
+              role="menu"
+              :aria-label="t('set.flashcardSettings')"
+            >
+              <FlashcardSettingsMenu
+                :shuffle="shuffleEnabled"
+                :starred="starredOnly"
+                :smart-review="smartReviewEnabled"
+                :selected="flashcardStudyFilter"
+                :empty="totalCount === 0"
+                :front-busy="flashcardFrontPreferenceBusy"
+                :star-disabled="starredStudyCount === 0 && !starredOnly"
+                :restart-disabled="allStudyTermIds.length === 0"
+                :shuffle-label="t('set.shuffle')"
+                :front-label="preferredFlashcardFrontOptionLabel"
+                :starred-label="t('set.starredOnly')"
+                :restart-label="t('common.restart')"
+                :filters="
+                  (['learning', 'mastered', 'all'] as const).map(
+                    (value) => ({
+                      value,
+                      label:
+                        value === 'all'
+                          ? t('set.filterAll')
+                          : t(`set.${value}`),
+                    }),
+                  )
+                "
+                @shuffle="shuffleFromFlashcardSettings"
+                @front="togglePreferredFlashcardFront"
+                @star="toggleStarredOnlyFromFlashcardSettings"
+                @smart="toggleSmartReview"
+                @filter="selectFlashcardStudyFilter"
+                @restart="restartFromFlashcardSettings"
+              />
+            </div>
+          </div>
+          <AppButton
+            v-if="!fullscreen && set"
+            color="secondary"
+            :to="fullscreenModePath('flashcards')"
+            class="size-11 shrink-0"
+            aria-label="Open Flashcards fullscreen"
+            :title="t('set.fullscreen')"
+          >
+            <AppIcon name="fullscreen" :size="20" :stroke-width="1.7" />
+          </AppButton>
+        </div>
+      </Teleport>
+    </div>
+
+    <div
+      v-if="smartReviewEnabled"
+      class="mt-3 flex flex-wrap gap-2 text-xs"
+    >
+      <HorizontalSwitcher
+        :label="t('settings.smartReview')"
+        :options="reviewFilters.map(filter => ({
+          value: filter.value,
+          label: `${filter.value === 'due' && filter.count > 0 ? t('set.reviewReadyNow') : filter.label} (${filter.count})`,
+        }))"
+        :selected="reviewFilter"
+        @select="setReviewFilter"
+      />
+      <p
+        v-if="dueCount === 0 && nextReviewText"
+        class="w-full pt-1 text-slate-500 dark:text-slate-400"
+      >
+        {{ t("set.nothingReady") }} ·
+        {{ t("set.nextReview") }}
+        {{ nextReviewText }}
+      </p>
+    </div>
+
+    <div v-if="isFinished" class="mt-4 select-none">
+      <StudyResultOverview
+        mode="flashcards"
+        :inline="!fullscreen"
+        :published="isPublicSet"
+        :set-id="set?.id"
+        :correct="
+          [...new Set(order)].filter(
+            (id) => answersByTermId[id] === 'correct',
+          ).length
+        "
+        :attempted="
+          [...new Set(order)].filter(
+            (id) => answersByTermId[id] !== undefined,
+          ).length
+        "
+        :total="totalCount"
+        :missed="
+          (set?.terms ?? []).filter(
+            (term) =>
+              order.includes(term.id) &&
+              answersByTermId[term.id] === 'incorrect',
+          )
+        "
+        @restart="restartAllFlashcards"
+        :resume="hasIncorrectCards"
+        @resume="resumeIncorrect"
+      />
+    </div>
+
+    <div
+      v-else-if="isStarredOnlyEmpty"
+      class="mt-4 rounded-(--tracer-radius-surface) border border-slate-200 bg-slate-50 p-4 text-sm text-slate-700 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200"
+    >
+      {{ t("set.noStarred") }}
+    </div>
+
+    <div
+      v-else-if="totalCount === 0"
+      class="mt-4 rounded-(--tracer-radius-surface) border border-orange-200 bg-orange-50 p-4 text-sm text-orange-900 dark:border-orange-900 dark:bg-orange-950/30 dark:text-orange-100"
+    >
+      <p>{{ t("set.noCards") }}</p>
+      <AppButton
+        ui
+        type="button"
+        class="mt-3 inline-flex items-center bg-slate-900 px-3 py-2 text-sm font-medium text-white shadow-sm hover:bg-slate-800 dark:bg-slate-100 dark:text-slate-900"
+        @click="restartAllFlashcards"
+      >
+        {{ t("common.restart") }}
+      </AppButton>
+    </div>
+
+    <div v-else class="mt-2" :class="{ 'flex flex-1 flex-col': fullscreen }">
+      <div
+        class="card-viewport overflow-hidden rounded-xl"
+        :class="{ 'flex flex-1 flex-col': fullscreen }"
+        @wheel="handleFlashcardWheel"
+      >
+        <div
+          class="flashcard-surface relative flex select-none items-center justify-between rounded-xl bg-muted"
+          :class="{
+            'flashcard-feedback-correct':
+              flashcardAnswerFeedback === 'correct',
+            'flashcard-feedback-incorrect':
+              flashcardAnswerFeedback === 'incorrect',
+            'animate-flip': isFlipping,
+            'animate-card-swipe-left': isNavigating === 'next',
+            'animate-card-swipe-right': isNavigating === 'prev',
+          }"
+        >
+          <AppButton
+            native
+            type="button"
+            class="card-arrow flashcard-previous"
+            :aria-label="t('set.previous')"
+            :disabled="cursorIndex === 0 || flashcardAnswerBusy"
+            @mousedown.prevent
+            @click="goPrev"
+          >
+            <ChevronLeft class="size-[1em]" aria-hidden="true" />
+          </AppButton>
+          <AppButton
+            native
+            ref="viewerButtonEl"
+            type="button"
+            class="card-face"
+            :aria-label="
+              showingDefinition
+                ? 'Show front of card'
+                : 'Show back of card'
+            "
+            :disabled="flashcardAnswerBusy"
+            @touchstart.passive="flashcardSwipe.onTouchStart"
+            @touchend.passive="flashcardSwipe.onTouchEnd"
+            @touchcancel="flashcardSwipe.onTouchCancel"
+            @click="flashcardSwipe.onClick"
+          >
+            <span class="text-sm leading-4.5 text-muted">
+              {{
+                showingDefinition
+                  ? t("create.definition")
+                  : t("create.term")
+              }}
+            </span>
+            <div
+              v-mobile-flashcard-fit="viewerText"
+              class="flashcard-content-row flex w-full items-center justify-center overflow-y-auto text-center"
+              :class="{
+                'flashcard-content-row--paired': viewerImage && viewerHasText,
+                'flashcard-content-row--definition': showingDefinition,
+              }"
+            >
+              <img
+                v-if="viewerImage"
+                class="flashcard-side-image shrink-0"
+                :src="viewerImage.dataUrl"
+                :alt="viewerImage.altText || viewerImage.filename"
+              />
+              <div
+                v-if="viewerHasText"
+                class="flashcard-side-text"
+                :class="{
+                  'flashcard-side-text--paired': viewerImage,
+                }"
+              >
+                <MarkdownRenderer
+                  :markdown="viewerText"
+                  variant="flashcard"
+                />
+              </div>
+            </div>
+          </AppButton>
+          <AppButton
+            native
+            type="button"
+            class="card-arrow flashcard-next"
+            :aria-label="t('set.next')"
+            :disabled="flashcardAnswerBusy"
+            @mousedown.prevent
+            @click="goNext"
+          >
+            <ChevronRight class="size-[1em]" aria-hidden="true" />
+          </AppButton>
+          <TermBookmark
+            class="absolute right-2.5 bottom-2.5 size-9.25"
+            :size="23"
+            :saved="isCurrentStarred"
+            :disabled="!currentTerm || starBusy"
+            @toggle="toggleStar"
+          />
+        </div>
+      </div>
+
+      <SmartReviewRating
+        v-if="smartReviewEnabled"
+        :disabled="!currentTerm || flashcardAnswerBusy"
+        @rate="markRating"
+      />
+      <div v-else class="flex justify-center gap-2 py-1.5">
+        <AppButton
+          native
+          type="button"
+          class="missed flex h-15 w-22 items-center justify-center"
+          :disabled="!currentTerm || flashcardAnswerBusy"
+          :aria-label="t('set.missed')"
+          @click="markIncorrect"
+        >
+          <X :size="36" aria-hidden="true" />
+        </AppButton>
+        <AppButton
+          native
+          type="button"
+          class="correct flex h-15 w-22 items-center justify-center"
+          :disabled="!currentTerm || flashcardAnswerBusy"
+          :aria-label="t('set.gotIt')"
+          @click="markCorrect"
+        >
+          <Check :size="36" aria-hidden="true" />
+        </AppButton>
+      </div>
+    </div>
+  </section>
+</template>
+
+<script setup lang="ts">
+import ChevronLeft from "@lucide/vue/dist/esm/icons/chevron-left.mjs"
+import ChevronRight from "@lucide/vue/dist/esm/icons/chevron-right.mjs"
+import Check from "@lucide/vue/dist/esm/icons/check.mjs"
+import X from "@lucide/vue/dist/esm/icons/x.mjs"
+import { vMobileFlashcardFit } from "~/src/directives/mobile-flashcard-fit"
+import MarkdownRenderer from "~/components/content/MarkdownRenderer.vue"
+import { useAppLanguage } from "~/src/composables/language"
+import type { useSetViewer } from "~/src/composables/use-set-viewer"
+
+const props = defineProps<{
+  view: ReturnType<typeof useSetViewer>["flashcardsView"]
+  fullscreen: boolean
+  headerTarget?: HTMLElement | null
+}>()
+const { t } = useAppLanguage()
+const {
+  allStudyTermIds,
+  answersByTermId,
+  currentTerm,
+  cursorIndex,
+  dueCount,
+  flashcardAnswerBusy,
+  flashcardAnswerFeedback,
+  flashcardFrontPreferenceBusy,
+  flashcardSettingsButtonEl,
+  flashcardSettingsMenuRoot,
+  flashcardSettingsOpen,
+  flashcardStudyFilter,
+  flashcardSwipe,
+  fullscreenModePath,
+  goNext,
+  goPrev,
+  handleFlashcardWheel,
+  hasIncorrectCards,
+  isCurrentStarred,
+  isFinished,
+  isFlipping,
+  isNavigating,
+  isPublicSet,
+  isStarredOnlyEmpty,
+  markCorrect,
+  markIncorrect,
+  markRating,
+  nextReviewText,
+  order,
+  preferredFlashcardFrontOptionLabel,
+  ratioText,
+  restartAllFlashcards,
+  restartFromFlashcardSettings,
+  resumeIncorrect,
+  reviewFilter,
+  reviewFilters,
+  selectFlashcardStudyFilter,
+  set,
+  setReviewFilter,
+  showingDefinition,
+  shuffleEnabled,
+  shuffleFromFlashcardSettings,
+  smartReviewEnabled,
+  starBusy,
+  starredOnly,
+  starredStudyCount,
+  togglePreferredFlashcardFront,
+  toggleSmartReview,
+  toggleStar,
+  toggleStarredOnlyFromFlashcardSettings,
+  totalCount,
+  viewerButtonEl,
+  viewerHasText,
+  viewerImage,
+  viewerText,
+} = props.view
+</script>
+
+<style scoped>
+@keyframes flip {
+  0% {
+    transform: scaleY(1);
+    opacity: 1;
+  }
+  50% {
+    transform: scaleY(0);
+    opacity: 0;
+  }
+  100% {
+    transform: scaleY(1);
+    opacity: 1;
+  }
+}
+
+.animate-flip {
+  animation: flip 0.32s ease-in-out;
+}
+
+@keyframes cardSwipeLeft {
+  0% {
+    transform: translateX(0);
+    opacity: 1;
+  }
+  45% {
+    transform: translateX(-12%);
+    opacity: 0.04;
+  }
+  55% {
+    transform: translateX(12%);
+    opacity: 0.04;
+  }
+  100% {
+    transform: translateX(0);
+    opacity: 1;
+  }
+}
+
+@keyframes cardSwipeRight {
+  0% {
+    transform: translateX(0);
+    opacity: 1;
+  }
+  45% {
+    transform: translateX(12%);
+    opacity: 0.04;
+  }
+  55% {
+    transform: translateX(-12%);
+    opacity: 0.04;
+  }
+  100% {
+    transform: translateX(0);
+    opacity: 1;
+  }
+}
+
+.animate-card-swipe-left {
+  animation: cardSwipeLeft 0.25s ease-in-out;
+}
+.animate-card-swipe-right {
+  animation: cardSwipeRight 0.25s ease-in-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-flip,
+  .animate-card-swipe-left,
+  .animate-card-swipe-right {
+    animation: none;
+  }
+}
+
+.flashcard-side-image {
+  display: block;
+  width: auto;
+  height: auto;
+  max-width: min(12rem, 27.5%);
+  max-height: 9rem;
+  object-fit: contain;
+  border-radius: 22%;
+  clip-path: inset(0 round 22%);
+}
+
+.flashcard-content-row {
+  gap: 0;
+}
+
+.flashcard-content-row--paired {
+  gap: clamp(1.5rem, 12.5%, 6rem);
+}
+
+.flashcard-side-text {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.flashcard-side-text--paired {
+  max-width: min(34rem, 60%);
+}
+.card-arrow {
+  display: flex;
+  flex: 0 0 55px;
+  background: var(--ui-bg-elevated);
+  color: var(--ui-text-muted);
+  cursor: pointer;
+}
+.card-arrow:hover:not(:disabled) {
+  background: var(--tracer-button-secondary-active);
+}
+.card-arrow.flashcard-previous {
+  border-radius: 0 55px 55px 0 !important;
+  padding-right: 6px;
+}
+.card-arrow.flashcard-next {
+  border-radius: 55px 0 0 55px !important;
+  padding-left: 6px;
+}
+.card-arrow:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.missed {
+  background: var(--tracer-missed-bg);
+  color: var(--tracer-missed-text);
+}
+.correct {
+  background: var(--tracer-correct-bg);
+  color: var(--tracer-correct-text);
+}
+button:where(.card-arrow, .card-face, .missed, .correct, .flashcard-tool),
+.mode {
+  cursor: pointer;
+}
+button:where(.card-arrow, .card-face, .missed, .correct):disabled {
+  cursor: default;
+  opacity: 0.45;
+}
+.card-arrow {
+  height: 110px;
+  align-items: center;
+  justify-content: center;
+  font-size: 45px;
+}
+.card-face {
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+  flex: 1;
+  align-self: stretch;
+  flex-direction: column;
+  align-items: center;
+  justify-content: safe center;
+  gap: 17px;
+  padding: 36px 12px;
+  touch-action: pan-y;
+}
+.card-face > span {
+  flex-shrink: 0;
+}
+.card-face:focus-visible {
+  outline: 2px solid var(--ui-text-muted);
+  outline-offset: -4px;
+}
+.card-face .flashcard-content-row {
+  min-height: 0;
+  max-height: 100%;
+  align-items: safe center;
+  font-size: clamp(20px, 2.5vw, 30px);
+  font-weight: 600;
+  line-height: 1.22;
+}
+.flashcard-surface {
+  height: 500px;
+}
+.flashcards-fullscreen {
+  flex: 1;
+}
+.flashcards-fullscreen .flashcard-surface {
+  height: var(--study-fullscreen-panel-height);
+  flex: none;
+}
+.flashcards-fullscreen .flashcard-content-row {
+  font-size: clamp(20px, 3vw, 36px);
+}
+.card-face .flashcard-content-row--definition {
+  font-weight: 400;
+}
+.flashcard-feedback-correct::after,
+.flashcard-feedback-incorrect::after {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border: 3px solid var(--flashcard-feedback-color);
+  border-radius: inherit;
+  pointer-events: none;
+  content: "";
+}
+.flashcard-feedback-correct {
+  --flashcard-feedback-color: #22c55e;
+}
+.flashcard-feedback-incorrect {
+  --flashcard-feedback-color: #f65b4c;
+}
+.flashcard-tool:hover {
+  background: var(--ui-bg-elevated);
+}
+
+@media (max-width: 600px) {
+  .card-arrow {
+    height: 80px;
+    flex-basis: 40px;
+    font-size: 32px;
+  }
+  .card-face .flashcard-content-row {
+    font-weight: 400;
+  }
+  .flashcard-surface {
+    height: 340px;
+  }
+}
+</style>

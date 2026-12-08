@@ -1,7 +1,7 @@
 <template>
-  <main class="mx-auto max-w-6xl px-5 py-10 font-medium sm:px-8">
+  <main class="tracer-content font-medium">
     <div class="mx-auto max-w-2xl text-center">
-      <h1 class="text-3xl font-bold tracking-tight">Subscriptions are coming to Tracer.</h1>
+      <h1 class="tracer-page-title">Subscriptions are coming to Tracer.</h1>
       <p class="mt-3 text-slate-600 dark:text-slate-300">Here is an early look at pricing and features.</p>
     </div>
 
@@ -20,7 +20,7 @@
           <li>Standard study diagnostics</li>
           <li>Basic sets only</li>
         </ul>
-        <UButton color="primary" variant="soft" class="mt-7 justify-center" disabled>Not available yet</UButton>
+        <AppButton ui class="mt-7 justify-center" disabled>Not available yet</AppButton>
       </article>
 
       <article class="tracer-panel relative flex flex-col border-orange-400 p-6 shadow-sm">
@@ -39,7 +39,7 @@
           <li>Expanded guides and problem sets</li>
           <li>Go badge, profile customization, and study-tips newsletter</li>
         </ul>
-        <UButton color="primary" variant="soft" class="mt-7 justify-center bg-orange-600 text-white hover:bg-orange-700" disabled>Not available yet</UButton>
+        <AppButton ui class="mt-7 justify-center bg-orange-600 text-white hover:bg-orange-700" disabled>Not available yet</AppButton>
       </article>
 
       <article class="tracer-panel flex flex-col p-6">
@@ -55,7 +55,7 @@
           <li>Full access to study materials</li>
           <li>Pro badge, themes, Pomodoro timer, profile customization, and study-tips newsletter</li>
         </ul>
-        <UButton color="primary" variant="soft" class="mt-7 justify-center" disabled>Not available yet</UButton>
+        <AppButton ui class="mt-7 justify-center" disabled>Not available yet</AppButton>
       </article>
     </section>
   </main>

@@ -17,7 +17,7 @@ import {
 } from '../../src/composables/classrooms'
 
 const appDialogSource = readFileSync(
-  fileURLToPath(new URL('../../components/AppDialog.vue', import.meta.url)),
+  fileURLToPath(new URL('../../components/ui/AppDialog.vue', import.meta.url)),
   'utf8',
 )
 const detailedClassPageUrl = new URL('../../pages/teacher/classes/[id]/index.vue', import.meta.url)
@@ -25,13 +25,14 @@ const manageClassPageUrl = new URL('../../pages/teacher/classes/[id]/manage.vue'
 const dashboardPageUrl = new URL('../../pages/teacher/index.vue', import.meta.url)
 const assignClassPageUrl = new URL('../../pages/teacher/classes/[id]/assign.vue', import.meta.url)
 const studentClassPageUrl = new URL('../../pages/student/classes/[id].vue', import.meta.url)
-const setPageUrl = new URL('../../pages/set/[id].vue', import.meta.url)
+const setViewerSource = readFileSync(new URL('../../components/study/SetViewer.vue', import.meta.url), 'utf8')
+const setViewerControllerSource = readFileSync(new URL('../../src/composables/use-set-viewer.ts', import.meta.url), 'utf8')
 const detailedClassPageSource = readFileSync(fileURLToPath(detailedClassPageUrl), 'utf8')
 const manageClassPageSource = readFileSync(fileURLToPath(manageClassPageUrl), 'utf8')
 const assignClassPageSource = readFileSync(fileURLToPath(assignClassPageUrl), 'utf8')
 const dashboardPageSource = readFileSync(fileURLToPath(dashboardPageUrl), 'utf8')
 const studentClassPageSource = readFileSync(fileURLToPath(studentClassPageUrl), 'utf8')
-const homePageSource = readFileSync(
+const libraryPageSource = readFileSync(
   fileURLToPath(new URL('../../pages/library.vue', import.meta.url)),
   'utf8',
 )
@@ -85,7 +86,7 @@ const hardenedExposedClassroomRpcsSql = readFileSync(
   'utf8',
 )
 const matchLeaderboardComponentSource = readFileSync(
-  fileURLToPath(new URL('../../components/MatchLeaderboard.vue', import.meta.url)),
+  fileURLToPath(new URL('../../components/study/MatchLeaderboard.vue', import.meta.url)),
   'utf8',
 )
 const testModeSource = readFileSync(
@@ -176,7 +177,7 @@ describe('classroom data mapping', () => {
 describe('shared app dialog', () => {
   it('uses the framework dialog for focus and dismissal while preserving the shared modal stack', () => {
     expect(appDialogSource).toContain('<BaseModal')
-    const modalSource = readFileSync(new URL('../../components/BaseModal.vue', import.meta.url), 'utf8')
+    const modalSource = readFileSync(new URL('../../components/ui/BaseModal.vue', import.meta.url), 'utf8')
     expect(modalSource).toContain('<UModal')
     expect(modalSource).toContain('registerModal(modalId)')
     expect(modalSource).toContain(':dismissible="!busy"')
@@ -239,15 +240,19 @@ describe('teacher classroom routes', () => {
   })
 
   it('records all four scored assigned modes while leaving Chat untracked', () => {
-    for (const source of studyModeSources) {
+    for (const source of studyModeSources.slice(0, 3)) {
+      expect(source).toContain('<SetViewer')
+    }
+    for (const source of [setViewerControllerSource, studyModeSources[3]]) {
       expect(source).toContain('completeAssignedAttempt')
       expect(source).toContain('assignedAssignmentId')
     }
-    expect(readFileSync(fileURLToPath(studentClassPageUrl), 'utf8')).not.toContain("value: 'chat'")
-    const setPageSource = readFileSync(fileURLToPath(setPageUrl), 'utf8')
-    expect(setPageSource).toContain('finishInlineAssignedMode')
-    expect(setPageSource).toContain('recordInlineAssignedAnswer')
-    expect(setPageSource).toContain("fullscreenModePath('flashcards')")
+    expect(studentClassPageSource).not.toContain("value: 'chat'")
+    expect(setViewerControllerSource).toContain('finishInlineAssignedMode')
+    expect(setViewerControllerSource).toContain('recordInlineAssignedAnswer')
+    expect(setViewerControllerSource).toContain('nextMode === "chat"')
+    expect(readFileSync(new URL('../../components/study/StudyFlashcards.vue', import.meta.url), 'utf8'))
+      .toContain("fullscreenModePath('flashcards')")
   })
 
   it('loads teacher routes through the optimized concurrent classroom pipeline', () => {
@@ -276,9 +281,9 @@ describe('teacher classroom routes', () => {
   it('removes existing assignment snapshot copies from the home library by cloud version id', () => {
     expect(classroomComposableSource).toContain('listClassroomAssignmentSetVersionIds')
     expect(classroomComposableSource).toContain(".select('set_version_id')")
-    expect(homePageSource).toContain('listClassroomAssignmentSetVersionIds()')
-    expect(homePageSource).toContain('hideManyFromLibrary(assignedSetVersionIds as Uuid[])')
-    expect(homePageSource).toContain('await Promise.all([localDashboardLoad, loadClassroomData()])')
+    expect(libraryPageSource).toContain('listClassroomAssignmentSetVersionIds()')
+    expect(libraryPageSource).toMatch(/hideManyFromLibrary\(\s*assignedSetVersionIds as Uuid\[\],?\s*\)/)
+    expect(libraryPageSource).toContain('await Promise.all([localDashboardLoad, loadClassroomData()])')
   })
 
   it('uses single-request nested reads for roster and assignment details', () => {
@@ -327,8 +332,9 @@ describe('classroom progress migration', () => {
   })
 
   it('shows assigned Match leaderboards on both result surfaces with avatar fallbacks', () => {
-    expect(studyModeSources[2]).toContain('<MatchLeaderboard')
-    expect(readFileSync(fileURLToPath(setPageUrl), 'utf8')).toContain('<MatchLeaderboard')
+    expect(studyModeSources[2]).toContain('fullscreen-mode="match"')
+    expect(setViewerSource).toContain('<StudyMatch')
+    expect(readFileSync(new URL('../../components/study/StudyMatch.vue', import.meta.url), 'utf8')).toContain('<MatchLeaderboard')
     expect(matchLeaderboardComponentSource).toContain('entries.slice(0, 6)')
     expect(matchLeaderboardComponentSource).toContain('initials(entry.displayName)')
     expect(matchLeaderboardComponentSource).toContain('formatMatchTime(entry.durationMs)')
@@ -340,8 +346,7 @@ describe('classroom progress migration', () => {
     expect(testModeSource).toContain('bg-slate-200')
     expect(testModeSource).toContain('bg-orange-500')
     expect(testModeSource).toContain('testProgressPercent')
-    expect(testModeSource).toContain('<span>0</span>')
-    expect(testModeSource).toContain('<span>{{ testQuestions.length }}</span>')
+    expect(testModeSource).toContain('<span>{{ answeredCount }}/{{ testQuestions.length }}</span>')
   })
 })
 

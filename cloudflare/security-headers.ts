@@ -6,7 +6,8 @@ const staticDirectives = [
   "form-action 'self'",
   // Nuxt SPA bootstrap emits an inline import map and runtime-config script.
   // It escapes serialized values, but requires inline script execution.
-  "script-src 'self' 'unsafe-inline'",
+  "script-src 'self' 'unsafe-inline' https://challenges.cloudflare.com",
+  "frame-src https://challenges.cloudflare.com",
   "style-src 'self' 'unsafe-inline'",
   "font-src 'self' data:",
   "worker-src 'self' blob:",

@@ -135,7 +135,7 @@ test('published sets open every fullscreen mode with their published cards', asy
 
   await page.goto(`/public-sets/${id}?mode=learn&seed=1`)
   await page.getByRole('button', { name: 'Practice settings' }).click()
-  await page.getByRole('button', { name: 'test', exact: true }).click()
+  await page.getByRole('button', { name: 'Test', exact: true }).click()
   await page.getByRole('button', { name: 'Restart test' }).click()
   await expect(page).toHaveURL(/-test\?.*published=1/)
   await expect(page.getByRole('region', { name: 'Test questions' }).locator('article')).toHaveCount(2)

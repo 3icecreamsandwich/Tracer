@@ -1,9 +1,9 @@
 <template>
   <main>
-    <div class="tracer-page mx-auto max-w-6xl p-8">
+    <div class="tracer-content">
       <div class="flex items-start justify-between gap-4 text-slate-950 dark:text-white">
         <div>
-          <h1 class="text-2xl font-semibold">{{ t('studyGuide.title') }}</h1>
+          <h1 class="tracer-page-title">{{ t('studyGuide.title') }}</h1>
           <div v-if="setTitle && setId" class="mt-2 flex flex-wrap items-center gap-1 text-sm text-slate-950 dark:text-white">
             <span>{{ linkedToLabel }}</span>
             <NuxtLink
@@ -51,7 +51,7 @@
         </div>
         <div
           v-else
-          class="rounded-[var(--tracer-radius-surface)] border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-950"
+          class="tracer-panel p-4"
         >
           <MarkdownRenderer :markdown="displayMarkdown" />
         </div>
@@ -67,7 +67,7 @@ import { lockGetStatus } from '~/src/composables/lock'
 import { useLockSession } from '~/src/composables/lock-session'
 import { createProfileRepo, createSettingsRepo, createSetsRepo, createStudyGuidesRepo, useTracerDb } from '~/src/composables/db'
 import type { Uuid } from '~/src/composables/db/types'
-import MarkdownRenderer from '~/components/MarkdownRenderer.vue'
+import MarkdownRenderer from '~/components/content/MarkdownRenderer.vue'
 import { useAppLanguage } from '~/src/composables/language'
 import { getPublishedSet } from '~/src/composables/published-sets'
 import { syncPrivateSets } from '~/src/composables/private-set-sync'

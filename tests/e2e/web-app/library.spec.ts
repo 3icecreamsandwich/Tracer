@@ -39,8 +39,8 @@ async function signInFixture(context: BrowserContext, page: Page, userId = owner
   await page.goto('first-run')
   await expect(page.getByRole('heading', { name: 'Home', exact: true })).toBeVisible()
   if ((page.viewportSize()?.width ?? 1280) < 768) await page.getByRole('button', { name: 'Open navigation' }).click()
-  await page.getByRole('link', { name: 'Sets & Guides', exact: true }).click()
-  await expect(page.getByRole('heading', { name: 'Sets & Guides', exact: true })).toBeVisible()
+  await page.getByRole('link', { name: 'Library', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'Library', exact: true })).toBeVisible()
   await page.mouse.move(800, 80)
   return cloud
 }
@@ -113,7 +113,7 @@ test('authentication defaults to sign in and skips browser profile editing', asy
   await expect(page.getByRole('button', { name: 'Need an account? Sign up', exact: true })).toBeVisible()
 
   await signInFixture(context, page)
-  await expect(page.getByRole('heading', { name: 'Sets & Guides', exact: true })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Library', exact: true })).toBeVisible()
   await expect(page.getByLabel('Name', { exact: true })).toHaveCount(0)
 })
 
@@ -126,7 +126,7 @@ test('creation pages stay open without a configured AI model', async ({ context,
     await expect(page.locator('main h1')).toBeVisible()
     await expect(page).toHaveURL(new RegExp(`/create/${path}$`))
     await page.goBack()
-    await expect(page.getByRole('heading', { name: 'Sets & Guides', exact: true })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Library', exact: true })).toBeVisible()
   }
 })
 
@@ -254,7 +254,7 @@ test('local practice settings open a generated fullscreen test', async ({ contex
 
   await page.goto(`${setPath}?mode=learn&seed=1`)
   await page.getByRole('button', { name: 'Practice settings' }).click()
-  await page.getByRole('button', { name: 'test', exact: true }).click()
+  await page.getByRole('button', { name: 'Test', exact: true }).click()
   await page.getByRole('button', { name: 'Restart test' }).click()
 
   await expect(page).toHaveURL(/\/set\/.+-test\?/)
@@ -360,7 +360,7 @@ test('switching accounts does not expose another browser library', async ({ cont
   await signInFixture(context, page, '00000000-0000-4000-8000-000000000002')
   await expect(page.getByText('Persistent web set', { exact: true })).toHaveCount(0)
   await page.reload()
-  await expect(page.getByRole('heading', { name: 'Sets & Guides', exact: true })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Library', exact: true })).toBeVisible()
   await expect(page.getByText('Persistent web set', { exact: true })).toHaveCount(0)
 })
 
@@ -587,7 +587,7 @@ test('dragging opens a folder after hovering and its edge returns to the library
   await expect(page).toHaveURL(/\/folder\/hover-folder$/)
   await expect(page.getByRole('status', { name: 'Moving 1 item' })).toBeVisible()
   await page.mouse.move(20, 300)
-  await expect(page.getByRole('heading', { name: 'Sets & Guides', exact: true })).toBeVisible({ timeout: 2000 })
+  await expect(page.getByRole('heading', { name: 'Library', exact: true })).toBeVisible({ timeout: 2000 })
   await page.mouse.up()
   await expect(page).toHaveURL(/\/library$/)
 })
@@ -665,7 +665,7 @@ for (const fullscreen of [false, true]) {
     await page.keyboard.press('ArrowRight')
     await expect(page.locator('.result-overview:visible')).toBeVisible()
     await page.goto('library')
-    await expect(page.getByRole('heading', { name: 'Sets & Guides', exact: true })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Library', exact: true })).toBeVisible()
     await page.goto(studyPath)
     await expect(page.getByRole('button', { name: 'Term Browser', exact: true }).filter({ visible: true })).toBeVisible()
     await expect(page.locator('.result-overview:visible')).toHaveCount(0)

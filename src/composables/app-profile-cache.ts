@@ -15,7 +15,3 @@ export function loadAppProfileOnce(): Promise<Profile | null> {
   }
   return profileRequest
 }
-
-export function clearAppProfileRequest() {
-  profileRequest = null
-}

@@ -1,6 +1,6 @@
 <template>
-  <main class="min-h-[calc(100vh-4rem)] bg-white text-slate-950 dark:bg-slate-950 dark:text-white">
-    <div class="tracer-page mx-auto max-w-[1180px] px-8 py-10">
+  <main class="min-h-[calc(100vh-4rem)] text-default">
+    <div class="tracer-content">
 
       <LoadingSpinner v-if="loading" screen />
       <div v-else-if="loadError" class="mt-6 rounded-[var(--tracer-radius-surface)] border border-red-200 bg-red-50 p-6 dark:border-red-900 dark:bg-red-950/30">
@@ -11,7 +11,7 @@
       <template v-else-if="classroom">
         <header class="mt-6 flex flex-wrap items-end justify-between gap-5">
           <div>
-            <h1 class="mt-1 text-4xl font-semibold">{{ classroom.name }}</h1>
+            <h1 class="tracer-page-title mt-1">{{ classroom.name }}</h1>
           </div>
           <AppButton @click="codeOpen = true">{{ t('classroom.addStudents') }}</AppButton>
         </header>
@@ -44,8 +44,8 @@
           </TracerSelect>
         </div>
 
-        <section class="mt-8 overflow-hidden rounded-[var(--tracer-radius-surface)] border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-950" aria-labelledby="roster-title">
-          <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-6 py-5 dark:border-slate-800">
+        <section class="mt-8 overflow-hidden tracer-panel p-4" aria-labelledby="roster-title">
+          <div class="mb-3 flex flex-wrap items-center justify-between gap-3">
             <h2 id="roster-title" class="text-xl font-semibold">{{ t('classroom.studentRoster') }}</h2>
             <span class="text-sm text-slate-500 dark:text-slate-400">{{ t('classroom.studentCount', { count: filteredMembers.length }) }}</span>
           </div>
@@ -53,7 +53,7 @@
           <div v-if="filteredMembers.length === 0" class="p-10 text-center text-sm text-slate-500 dark:text-slate-400">
             {{ members.length ? t('classroom.noMatchingStudents') : t('classroom.noStudents') }}
           </div>
-          <div v-else class="overflow-x-auto">
+          <div v-else class="overflow-x-auto rounded-(--tracer-radius-control) bg-default">
             <table class="w-full min-w-[720px] border-collapse text-left">
               <thead class="bg-orange-50 text-sm text-[#B94E38] dark:bg-orange-950/25 dark:text-orange-300">
                 <tr>
@@ -66,8 +66,8 @@
                 </tr>
               </thead>
               <tbody>
-                <tr v-for="member in filteredMembers" :key="member.userId" class="border-t border-slate-100 even:bg-slate-50 dark:border-slate-900 dark:even:bg-slate-900/60">
-                  <td class="px-6 py-4 font-semibold">{{ member.displayName }}</td>
+                <tr v-for="member in filteredMembers" :key="member.userId" class="even:bg-muted">
+                  <td class="px-6 py-4">{{ member.displayName }}</td>
                   <td class="px-6 py-4 text-sm text-slate-600 dark:text-slate-300">{{ formatJoined(member.joinedAt) }}</td>
                   <td class="px-6 py-4 font-medium">{{ formatPercent(progressFor(member.userId).averageAccuracy) }}</td>
                   <td class="px-6 py-4">{{ progressFor(member.userId).completedAssignments }}/{{ progressFor(member.userId).totalAssignments }}</td>

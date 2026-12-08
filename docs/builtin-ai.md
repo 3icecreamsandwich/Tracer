@@ -128,7 +128,7 @@ For native UI checks, keep the harness running and start these in separate
 terminals:
 
 ```sh
-VITE_SUPABASE_URL='' VITE_SUPABASE_PUBLISHABLE_KEY='' VITE_TRACER_AI_GATEWAY_URL=http://127.0.0.1:3101 TRACER_BUILD_DIR=.nuxt-native-builtin-test bun --bun node_modules/nuxt/bin/nuxt.mjs dev --extends ./tests/e2e/desktop/builtin-fixture --host 127.0.0.1 --port 3102
+VITE_SUPABASE_URL='' VITE_SUPABASE_PUBLISHABLE_KEY='' VITE_TRACER_AI_GATEWAY_URL=http://127.0.0.1:3101 TRACER_BUILD_DIR=.build/nuxt/native-builtin-test bun --bun node_modules/nuxt/bin/nuxt.mjs dev --extends ./tests/e2e/desktop/builtin-fixture --host 127.0.0.1 --port 3102
 bun --bun run tauri dev --no-watch --config tests/e2e/desktop/builtin-fixture/tauri.conf.json
 ```
 

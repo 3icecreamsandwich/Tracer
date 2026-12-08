@@ -7,7 +7,7 @@ import {
 } from '../../src/composables/test-session'
 
 const appShellSource = readFileSync(
-  fileURLToPath(new URL('../../components/AppShell.vue', import.meta.url)),
+  fileURLToPath(new URL('../../components/layout/AppShell.vue', import.meta.url)),
   'utf8',
 )
 const testModeSource = readFileSync(

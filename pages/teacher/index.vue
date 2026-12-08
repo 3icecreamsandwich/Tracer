@@ -1,6 +1,6 @@
 <template>
-  <main class="min-h-[calc(100vh-4rem)] bg-white text-slate-950 dark:bg-slate-950 dark:text-white">
-    <div class="tracer-page mx-auto max-w-[1180px] px-4 py-8 sm:px-8 sm:py-10">
+  <main class="min-h-[calc(100vh-4rem)] text-default">
+    <div class="tracer-content">
       <LoadingSpinner v-if="loading" screen />
 
       <div v-else-if="loadError" class="rounded-[var(--tracer-radius-surface)] border border-red-200 bg-red-50 p-6 dark:border-red-900 dark:bg-red-950/30">
@@ -19,7 +19,7 @@
       <section v-else-if="classes.length === 0" class="flex min-h-[calc(100vh-10rem)] items-center justify-center">
         <div class="w-full max-w-xl rounded-[var(--tracer-radius-surface)] border border-slate-200 bg-slate-50 p-10 text-center shadow-sm dark:border-slate-800 dark:bg-slate-900">
           <div class="mx-auto flex h-14 w-14 items-center justify-center rounded-[var(--tracer-radius-surface)] bg-slate-950 text-2xl text-white dark:bg-white dark:text-slate-950" aria-hidden="true">＋</div>
-          <h1 class="mt-5 text-4xl font-semibold">{{ t('classroom.noClassesTitle') }}</h1>
+          <h1 class="tracer-page-title mt-5">{{ t('classroom.noClassesTitle') }}</h1>
           <AppButton class="mt-6" size="lg" @click="createOpen = true">
             {{ t('classroom.createClass') }}
           </AppButton>
@@ -29,7 +29,7 @@
       <template v-else>
         <header class="flex flex-wrap items-end justify-between gap-5">
           <div>
-            <h1 class="mt-1 text-4xl font-semibold">{{ t('classroom.dashboardTitle') }}</h1>
+            <h1 class="tracer-page-title mt-1">{{ t('classroom.dashboardTitle') }}</h1>
           </div>
           <div class="flex flex-wrap gap-2">
             <AppButton variant="white" @click="createOpen = true">{{ t('classroom.createClass') }}</AppButton>
@@ -48,7 +48,7 @@
           </TracerSelect>
         </div>
 
-        <section class="mt-7 rounded-[var(--tracer-radius-surface)] border border-slate-200 bg-white p-7 shadow-sm dark:border-slate-800 dark:bg-slate-950" aria-labelledby="class-overview-title">
+        <section class="mt-7 tracer-panel p-4" aria-labelledby="class-overview-title">
           <div class="flex flex-wrap items-start justify-between gap-4">
             <div>
               <h2 id="class-overview-title" class="text-2xl font-semibold">{{ selectedClass?.name }}</h2>
@@ -59,32 +59,32 @@
             </div>
           </div>
 
-          <div class="mt-7 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            <article class="dashboard-metric rounded-[var(--tracer-radius-surface)] p-5">
+          <div class="mt-4 grid gap-1 rounded-(--tracer-radius-surface) bg-muted p-2 sm:grid-cols-3">
+            <article class="px-3 py-2">
               <p class="text-sm text-slate-500 dark:text-slate-400">{{ t('classroom.meanAccuracy') }}</p>
-              <p class="mt-2 text-3xl font-semibold">{{ formatPercent(progressSummary.meanAccuracy) }}</p>
+              <p class="mt-2 text-2xl font-bold tabular-nums">{{ formatPercent(progressSummary.meanAccuracy) }}</p>
             </article>
-            <article class="dashboard-metric rounded-[var(--tracer-radius-surface)] p-5">
+            <article class="px-3 py-2">
               <p class="text-sm text-slate-500 dark:text-slate-400">{{ t('classroom.scoreSpread') }}</p>
-              <p class="mt-2 text-3xl font-semibold">{{ formatPoints(progressSummary.spread) }}</p>
+              <p class="mt-2 text-2xl font-bold tabular-nums">{{ formatPoints(progressSummary.spread) }}</p>
             </article>
-            <article class="dashboard-metric rounded-[var(--tracer-radius-surface)] p-5">
+            <article class="px-3 py-2">
               <p class="text-sm text-slate-500 dark:text-slate-400">{{ t('classroom.participation') }}</p>
-              <p class="mt-2 text-3xl font-semibold">{{ progressSummary.completedCount }}/{{ progressSummary.expectedCount }}</p>
+              <p class="mt-2 text-2xl font-bold tabular-nums">{{ progressSummary.completedCount }}/{{ progressSummary.expectedCount }}</p>
             </article>
           </div>
         </section>
 
         <div class="mt-7 grid min-w-0 grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
-          <section class="rounded-[var(--tracer-radius-surface)] border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-950" aria-labelledby="activity-title">
+          <section class="tracer-panel p-4" aria-labelledby="activity-title">
             <h2 id="activity-title" class="text-xl font-semibold">{{ t('classroom.recentActivity') }}</h2>
-            <div v-if="recentProgress.length === 0" class="mt-5 rounded-[var(--tracer-radius-surface)] border border-dashed border-slate-300 p-8 text-center text-sm text-slate-500 dark:border-slate-700 dark:text-slate-400">
+            <div v-if="recentProgress.length === 0" class="mt-3 py-2 text-sm text-muted">
               {{ t('classroom.noActivity') }}
             </div>
-            <ul v-else class="mt-4 divide-y divide-slate-200 dark:divide-slate-800">
-              <li v-for="row in recentProgress" :key="row.attemptId" class="flex flex-wrap items-center justify-between gap-2 py-3">
+            <ul v-else class="mt-4 grid gap-2">
+              <li v-for="row in recentProgress" :key="row.attemptId" class="flex flex-wrap items-center justify-between gap-2 rounded-(--tracer-radius-control) bg-default p-3">
                 <div class="min-w-0">
-                  <p class="truncate font-medium">{{ row.displayName }}</p>
+                  <p class="truncate font-semibold">{{ row.displayName }}</p>
                   <p class="truncate text-sm text-slate-500 dark:text-slate-400">{{ row.assignmentTitle }} · {{ modeLabel(row.mode) }}</p>
                 </div>
                 <div class="shrink-0 text-right">
@@ -95,7 +95,7 @@
             </ul>
           </section>
 
-          <aside class="flex flex-col rounded-[var(--tracer-radius-surface)] bg-slate-50 p-5 dark:bg-slate-900" :aria-label="t('classroom.classActions')">
+          <aside class="flex flex-col tracer-panel p-4 self-start" :aria-label="t('classroom.classActions')">
             <h2 class="text-lg font-semibold">{{ t('classroom.classActions') }}</h2>
             <div class="mt-auto grid gap-3 pt-4">
               <AppButton v-if="selectedClass" block variant="white" :to="`/teacher/classes/${selectedClass.id}/assign`">{{ t('classroom.assignSet') }} <CreateChevron /></AppButton>
@@ -105,20 +105,20 @@
           </aside>
         </div>
 
-        <section class="mt-7 rounded-[var(--tracer-radius-surface)] border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-950" aria-labelledby="assigned-materials-title">
+        <section class="mt-7 tracer-panel p-4" aria-labelledby="assigned-materials-title">
           <h2 id="assigned-materials-title" class="text-xl font-semibold">{{ t('classroom.assignedMaterials') }}</h2>
-          <p v-if="assignments.length === 0" class="mt-5 rounded-[var(--tracer-radius-control)] border border-dashed border-slate-300 p-8 text-center text-sm text-slate-500 dark:border-slate-700 dark:text-slate-400">
+          <p v-if="assignments.length === 0" class="mt-3 py-2 text-sm text-muted">
             {{ t('classroom.noAssignedMaterials') }}
           </p>
           <ul v-else class="mt-5 grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2">
             <li v-for="assignment in assignments" :key="assignment.id" class="min-w-0">
-              <UButton color="primary" variant="soft"
+              <AppButton ui
                 type="button"
-                class="group flex min-h-[86px] w-full min-w-0 items-center gap-4 !text-left rounded-[var(--tracer-radius-control)] border border-slate-200 bg-white p-4 text-left shadow-sm transition hover:border-slate-300 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 disabled:cursor-wait disabled:opacity-70 dark:border-slate-800 dark:bg-slate-950 dark:hover:border-slate-700 dark:hover:bg-slate-900"
+                class="group flex min-h-[86px] w-full min-w-0 items-center gap-4 !text-left border border-slate-200 bg-white p-4 text-left shadow-sm transition hover:border-slate-300 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 disabled:cursor-wait disabled:opacity-70 dark:border-slate-800 dark:bg-slate-950 dark:hover:border-slate-700 dark:hover:bg-slate-900"
                 :disabled="openingAssignmentId !== null"
                 @click="openAssignedMaterial(assignment)"
               >
-                <SetIcon :name="assignment.iconKey" :tone="assignment.iconTone" class="h-12 w-12" />
+
                 <span class="min-w-0 flex-1">
                   <span class="block truncate font-semibold"><template v-if="assignment.kind === 'study-guide'">{{ t('home.studyGuide') }} · </template>{{ assignment.kind === 'study-guide' ? assignment.title.replace(/^Study guide\s*[·:]\s*/i, '') : assignment.title }}</span>
                   <span class="mt-1 block truncate text-sm text-slate-500 dark:text-slate-400">
@@ -126,8 +126,7 @@
                   </span>
                 </span>
                 <span v-if="openingAssignmentId === assignment.id" class="shrink-0 text-lg" aria-hidden="true">…</span>
-                <CreateChevron v-else />
-              </UButton>
+              </AppButton>
             </li>
           </ul>
           <p v-if="assignmentOpenError" class="mt-3 text-sm text-red-700 dark:text-red-300" role="alert">{{ assignmentOpenError }}</p>
@@ -345,7 +344,3 @@ function formatActivityDate(value: string | null) {
     : new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(date)
 }
 </script>
-
-<style scoped>
-.tracer-page .dashboard-metric { background: var(--ui-bg); }
-</style>

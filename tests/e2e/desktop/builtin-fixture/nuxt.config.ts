@@ -9,7 +9,7 @@ if(process.env.TRACER_AI_STAGING_SESSION_FILE) {
 }
 // Opt-in fixture only. The gateway request still uses the real native HTTP plugin.
 export default defineNuxtConfig({
-  vite:{cacheDir:fileURLToPath(new URL('../../../../.nuxt-native-builtin-test/vite',import.meta.url))},
+  vite:{cacheDir:fileURLToPath(new URL('../../../../.build/nuxt/native-builtin-test/vite',import.meta.url))},
   hooks:{'vite:extendConfig'(config){
     config.plugins ||= []
     config.plugins.push({name:'native-builtin-fixture',enforce:'pre',transform(source,id){

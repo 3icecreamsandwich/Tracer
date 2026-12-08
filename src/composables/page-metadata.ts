@@ -9,13 +9,14 @@ type PageRoute = {
 }
 
 const STATIC_PAGE_TITLES: Record<string, string> = {
-  '/': 'Library',
+  '/': 'Home',
   '/accessibility': 'Accessibility Statement',
   '/contact': 'Contact',
   '/create/basic': 'Create Set',
   '/create/generate': 'Generate',
   '/create/synthesize': 'Synthesize',
   '/first-run': 'Welcome',
+  '/library': 'Library',
   '/parent-consent': 'Parent Consent',
   '/parent-consent-request': 'Parent Consent Request',
   '/privacy': 'Privacy Policy',

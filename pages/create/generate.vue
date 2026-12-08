@@ -24,26 +24,26 @@
         </li>
       </ul>
       <div class="mt-4 flex flex-wrap justify-end gap-2">
-        <UButton color="primary" variant="soft"
+        <AppButton ui
           v-if="parseFailureCanContinue"
           type="button"
-          class="inline-flex items-center rounded-[var(--tracer-radius-control)] bg-slate-900 px-4 py-2.5 text-sm font-medium text-white shadow-sm transition hover:bg-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60 dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-white dark:focus-visible:ring-slate-500 dark:focus-visible:ring-offset-slate-950"
+          class="inline-flex items-center bg-slate-900 px-4 py-2.5 text-sm font-medium text-white shadow-sm transition hover:bg-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60 dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-white dark:focus-visible:ring-slate-500 dark:focus-visible:ring-offset-slate-950"
           :disabled="busy || parseBusy"
           @click="continueAfterParseFailures"
         >
           {{ t('common.continue') }}
-        </UButton>
+        </AppButton>
       </div>
     </BaseModal>
-    <div class="tracer-page mx-auto max-w-3xl px-5 pb-24 pt-4 sm:px-8">
-      <div class="tracer-page-toolbar sticky top-16 z-20 flex flex-wrap items-center justify-between gap-4 rounded-[var(--tracer-radius-surface)] bg-white/95 py-2 backdrop-blur dark:bg-slate-950/95">
+    <div class="tracer-content tracer-content-form">
+      <div class="tracer-page-toolbar sticky top-16 z-20 flex flex-wrap items-center justify-between gap-4 bg-default/95 py-2 backdrop-blur">
         <div class="flex min-w-0 items-center gap-4">
           <CreateModeIcon name="generate" class="h-10 w-10 shrink-0" />
-          <h1 class="text-2xl font-semibold">{{ t('home.generate') }}</h1>
+          <h1 class="tracer-page-title">{{ t('home.generate') }}</h1>
         </div>
 
         <div class="shrink-0 flex flex-wrap items-center justify-end gap-2">
-          <UButton color="primary" variant="solid"
+          <AppButton ui variant="solid"
             type="button"
 
             :disabled="generateDisabled"
@@ -51,7 +51,7 @@
            size="md">
             <LoadingSpinner v-if="busy || parseBusy" size="sm" :label="generateButtonLabel" :show-label="false" />
             {{ generateButtonLabel }}
-          </UButton>
+          </AppButton>
           <p
             v-if="generateProgressLabel"
             class="w-full text-right text-xs text-slate-500 dark:text-slate-400"
@@ -74,12 +74,12 @@
         Generate requires the desktop app (Tauri) for vault + database access.
       </div>
 
-      <div class="mt-6 space-y-6">
+      <div class="mt-5 space-y-5">
         <p class="rounded-[var(--tracer-radius-control)] border border-sky-200 bg-sky-50 px-4 py-3 text-sm text-sky-950 dark:border-sky-900/60 dark:bg-sky-950/30 dark:text-sky-100">
           Prompts and files are sent to your selected AI provider.
         </p>
         <section
-          class="rounded-[var(--tracer-radius-surface)] border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-950"
+          class="tracer-panel p-4"
           aria-label="Generate inputs"
         >
           <div class="grid gap-4">
@@ -119,7 +119,7 @@
                 </div>
 
                 <div class="shrink-0 flex flex-wrap gap-2">
-                  <UButton color="primary" variant="soft"
+                  <AppButton ui
                     type="button"
 
                     :disabled="operationBusy || isWebPreview || ingestBusy"
@@ -127,8 +127,8 @@
                    size="md">
                     <LoadingSpinner v-if="ingestBusy" size="sm" :label="t('create.checking')" />
                     <template v-else>{{ t('create.chooseFiles') }}</template>
-                  </UButton>
-                  <UButton color="primary" variant="soft"
+                  </AppButton>
+                  <AppButton ui
                     v-if="pickedAny"
                     type="button"
 
@@ -136,7 +136,7 @@
                     @click="clearPicked"
                    size="md">
                     {{ t('common.clear') }}
-                  </UButton>
+                  </AppButton>
                 </div>
               </div>
 
@@ -183,29 +183,29 @@
 
         <section
           v-if="rawOutput"
-          class="rounded-[var(--tracer-radius-surface)] border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-950"
+          class="tracer-panel p-4"
           aria-label="AI output"
         >
           <div class="flex items-start justify-between gap-4">
             <h2 class="text-xl font-semibold text-slate-900 dark:text-slate-50">{{ t('create.aiOutput') }}</h2>
 
             <div class="shrink-0 flex flex-wrap gap-2">
-              <UButton color="primary" variant="soft"
+              <AppButton ui
                 type="button"
-                class="inline-flex items-center rounded-[var(--tracer-radius-control)] bg-slate-900 px-4 py-2.5 text-sm font-medium text-white shadow-sm hover:bg-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 focus-visible:ring-offset-2 disabled:opacity-60 dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-white dark:focus-visible:ring-slate-500 dark:focus-visible:ring-offset-slate-950"
+                class="inline-flex items-center bg-slate-900 px-4 py-2.5 text-sm font-medium text-white shadow-sm hover:bg-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 focus-visible:ring-offset-2 disabled:opacity-60 dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-white dark:focus-visible:ring-slate-500 dark:focus-visible:ring-offset-slate-950"
                 :disabled="!rawOutput"
                 @click="copyRaw"
               >
                 <AppIcon name="copy" class="mr-1 inline-block align-middle" />{{ t('common.copy') }}
-              </UButton>
-              <UButton color="primary" variant="soft"
+              </AppButton>
+              <AppButton ui
                 type="button"
 
                 :disabled="!rawOutput"
                 @click="selectAllRaw"
                size="md">
                 {{ t('common.selectAll') }}
-              </UButton>
+              </AppButton>
             </div>
           </div>
 
@@ -232,6 +232,7 @@
 </template>
 
 <script setup lang="ts">
+import { toErrorMessage } from '~/src/utils/error-message'
 import { isWebPreviewRuntime } from "~/src/composables/platform/web";
 import { lockGetStatus } from '~/src/composables/lock'
 import {
@@ -315,17 +316,6 @@ function showAiError(err: unknown) {
 
 function closeAiError() {
   aiErrorOpen.value = false
-}
-
-function isRecord(v: unknown): v is Record<string, unknown> {
-  return typeof v === 'object' && v !== null
-}
-
-function toErrorMessage(err: unknown, fallback: string) {
-  if (typeof err === 'string') return err
-  if (err instanceof Error && typeof err.message === 'string') return err.message
-  if (isRecord(err) && typeof err.message === 'string') return err.message
-  return fallback
 }
 
 function selectAllRaw() {

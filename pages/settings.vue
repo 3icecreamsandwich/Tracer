@@ -1,7 +1,7 @@
 <template>
     <main>
-        <div class="tracer-page settings-page mx-auto max-w-3xl p-8">
-            <h1 class="text-2xl font-semibold">{{ t("settings.title") }}</h1>
+        <div class="tracer-content tracer-content-form">
+            <h1 class="tracer-page-title">{{ t("settings.title") }}</h1>
 
             <div
                 v-if="gateMessage"
@@ -18,416 +18,199 @@
                     </p>
                 </div>
 
-                <UButton color="primary" variant="soft"
+                <AppButton ui
                     type="button"
-                    class="shrink-0 rounded-[var(--tracer-radius-control)] border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-950 shadow-sm hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 focus-visible:ring-offset-2 dark:border-slate-700 dark:bg-slate-950 dark:text-white dark:hover:bg-slate-900 dark:focus-visible:ring-offset-slate-950"
+                    class="shrink-0 border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-950 shadow-sm hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 focus-visible:ring-offset-2 dark:border-slate-700 dark:bg-slate-950 dark:text-white dark:hover:bg-slate-900 dark:focus-visible:ring-offset-slate-950"
                     @click="dismissGateMessage"
                 >
                     {{ t("common.dismiss") }}
-                </UButton>
+                </AppButton>
             </div>
 
-            <section
-                class="tracer-panel mt-6 p-5"
-                :aria-label="t('settings.profile')"
-            >
-                <div class="flex items-center gap-4">
-                    <div
-                        class="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-slate-900 text-sm font-semibold text-white dark:bg-slate-100 dark:text-slate-900"
-                        aria-hidden="true"
-                    >
-                        {{ avatarText }}
-                    </div>
-
-                    <LoadingSpinner v-if="localSettingsPending" size="sm" />
-                    <div v-else class="min-w-0 flex-1">
-                        <div class="flex flex-wrap items-center gap-2">
-                            <p
-                                class="truncate text-sm font-medium text-slate-900 dark:text-slate-50"
-                            >
-                                {{ profile?.name ?? t("common.user") }}
-                            </p>
-                            <span
-                                v-if="superAccount"
-                                class="relative top-0.5 inline-flex items-center gap-1.5 rounded-full border border-amber-300 bg-amber-100 px-2.5 py-1 text-xs font-bold text-amber-900 dark:border-amber-500/50 dark:bg-amber-400/20 dark:text-amber-200"
-                                title="Tracer developer"
-                            >
-                                <AppIcon
-                                    name="crown"
-                                    :size="15"
-                                    :stroke-width="2.4"
-                                />
-                                DEV
-                            </span>
-                        </div>
-                        <p
-                            class="truncate text-sm text-slate-600 dark:text-slate-300"
-                        >
-                            {{ profile?.email ?? "" }}
-                        </p>
-                        <p
-                            v-if="savedUsername"
-                            class="truncate text-sm text-slate-500 dark:text-slate-400"
-                        >
-                            @{{ savedUsername }}
-                        </p>
-                    </div>
-                    <UButton color="primary" variant="soft"
-                        v-if="!isWebPreview && accountOnline && profileIdentityReady"
-                        type="button"
-                        class="ms-auto inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-[var(--tracer-radius-control)] border border-slate-200 text-slate-700 shadow-sm hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-900"
-                        aria-label="Edit profile"
-                        title="Edit profile"
-                        :aria-expanded="profileEditing"
-                        aria-controls="profile-details-form"
-                        :disabled="profileIdentityPending"
-                        @click="profileEditing ? cancelProfileEditing() : startProfileEditing()"
-                    >
-                        <AppIcon name="edit" :size="17" />
-                    </UButton>
-                </div>
-
-                <form
-                    v-if="
-                        !isWebPreview && accountOnline && profileIdentityReady && profileEditing
-                    "
-                    id="profile-details-form"
-                    class="mt-5 grid gap-4 border-t border-slate-200 pt-5 dark:border-slate-800 sm:grid-cols-2"
-                    @submit.prevent="onSaveProfileIdentity"
+            <div class="tracer-panel mt-4 grid gap-5 p-4 sm:p-5">
+                <section
+                    :aria-label="t('settings.profile')"
                 >
-                    <div
-                        class="flex items-center justify-between sm:col-span-2"
-                    >
-                        <p class="text-sm font-semibold">Profile details</p>
-                    </div>
-                    <label class="text-sm font-medium">
-                        Display name
-                        <UInput
-                            v-model="displayNameDraft"
-                            maxlength="80"
-                            autocomplete="name"
-                            :readonly="!profileEditing"
-                            class="w-full mt-1"
-                        />
-                        <span
-                            class="mt-1 block text-xs font-normal text-slate-500"
-                            >Shown to other people. It does not have to be
-                            unique.</span
-                        >
-                    </label>
-                    <label class="text-sm font-medium">
-                        Username
+                    <div class="flex items-center gap-4">
                         <div
-                            class="mt-1 flex rounded-[var(--tracer-radius-surface)] border border-slate-300 shadow-sm focus-within:ring-2 focus-within:ring-orange-500"
-                            :class="
-                                profileEditing
-                                    ? 'bg-white dark:bg-slate-950'
-                                    : 'bg-slate-50 text-slate-600 dark:bg-slate-900 dark:text-slate-300'
-                            "
+                            class="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-slate-900 text-sm font-semibold text-white dark:bg-slate-100 dark:text-slate-900"
+                            aria-hidden="true"
                         >
-                            <span class="px-3 py-2 text-slate-500">@</span>
-                            <UInput
-                                v-model="usernameDraft"
-                                maxlength="30"
-                                autocomplete="username"
-                                autocapitalize="none"
-                                spellcheck="false"
-                                :readonly="!profileEditing"
-                                class="w-full min-w-0 flex-1"
-                                @input="
-                                    usernameDraft =
-                                        normalizeUsername(usernameDraft)
-                                "
-                            />
+                            {{ avatarText }}
                         </div>
-                        <span
-                            class="mt-1 block text-xs font-normal text-slate-500"
-                            >Unique, lowercase, 3–30 characters. Letters,
-                            numbers, and underscores only.</span
-                        >
-                    </label>
-                    <div
-                        class="sm:col-span-2 flex flex-wrap items-center gap-3"
-                    >
-                        <UButton color="primary" variant="soft"
-                            type="submit"
-                            class="rounded-[var(--tracer-radius-control)] px-4 py-2 text-sm font-semibold transition-colors"
-                            :class="
-                                profileCanSave
-                                    ? 'bg-slate-950 text-white shadow-sm hover:bg-slate-800 dark:bg-white dark:text-slate-950 dark:hover:bg-slate-200'
-                                    : 'cursor-not-allowed bg-slate-200 text-slate-400 dark:bg-slate-800 dark:text-slate-500'
-                            "
-                            :disabled="!profileCanSave"
-                        >
-                            {{
-                                profileIdentityPending
-                                    ? "Saving…"
-                                    : t("common.save")
-                            }}
-                        </UButton>
-                        <UButton color="primary" variant="soft"
-                            type="button"
-                            class="rounded-[var(--tracer-radius-control)] border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-900"
-                            :disabled="profileIdentityPending"
-                            @click="cancelProfileEditing"
-                        >
-                            {{ t('common.cancel') }}
-                        </UButton>
-                        <p
-                            v-if="profileIdentityError"
-                            role="alert"
-                            class="text-sm text-red-600 dark:text-red-300"
-                        >
-                            {{ profileIdentityError }}
-                        </p>
-                    </div>
-                </form>
-                <div
-                    v-else-if="!isWebPreview && accountOnline && !profileIdentityReady"
-                    class="mt-5 flex items-center gap-2 border-t border-slate-200 pt-5 text-sm text-slate-500 dark:border-slate-800 dark:text-slate-400"
-                >
-                    <LoadingSpinner size="sm" />
-                    <span>Loading profile…</span>
-                </div>
-                <p v-if="profileIdentityError && !profileEditing" role="alert" class="mt-3 text-sm text-red-600 dark:text-red-300">
-                    {{ profileIdentityError }}
-                    <UButton color="primary" variant="soft" type="button" class="ml-2 underline" :disabled="profileIdentityPending" @click="refreshProfileIdentity">Retry</UButton>
-                </p>
-            </section>
 
-            <section
-                class="tracer-panel mt-6 p-5"
-                :aria-label="t('settings.account')"
-            >
-                <div class="flex flex-wrap items-center justify-between gap-4">
-                    <div>
-                        <p v-if="accountRole" class="mt-1 text-sm font-medium">
-                            {{ t("settings.accountType") }}:
-                            {{ accountRoleLabel }}
-                        </p>
-                        <p
-                            class="mt-1 text-sm text-slate-600 dark:text-slate-300"
-                        >
-                            {{ accountEmail || profile?.email }}
-                        </p>
-                        <LoadingSpinner
-                            v-if="accountConnectionPending"
-                            class="mt-1"
-                            size="sm"
-                            :show-label="false"
-                        />
-                        <p
-                            v-else
-                            class="mt-1 text-xs"
-                            :class="
-                                accountOnline
-                                    ? 'text-emerald-700 dark:text-emerald-300'
-                                    : 'text-slate-500 dark:text-slate-400'
-                            "
-                        >
-                            {{
-                                accountSignedOut
-                                    ? t("settings.accountSignedOut")
-                                    : accountOnline
-                                      ? t("settings.accountOnline")
-                                      : t("settings.accountOffline")
-                            }}
-                        </p>
-                    </div>
-                    <div class="flex gap-2">
-                        <UButton color="primary" variant="soft"
-                            type="button"
-                            class="rounded-[var(--tracer-radius-control)] px-3 py-2 text-sm font-medium hover:bg-slate-50 disabled:opacity-60 dark:hover:bg-slate-900"
-                            :disabled="
-                                busy || accountConnectionPending || isWebPreview
-                            "
-                            @click="onReconnectAccount"
-                        >
-                            {{ t("settings.reconnect") }}
-                        </UButton>
-                        <UButton color="primary" variant="soft"
-                            type="button"
-                            class="rounded-[var(--tracer-radius-control)] px-3 py-2 text-sm font-medium hover:bg-slate-50 disabled:opacity-60 dark:hover:bg-slate-900"
-                            :disabled="
-                                busy ||
-                                accountConnectionPending ||
-                                isWebPreview ||
-                                accountSignedOut
-                            "
-                            @click="onAccountSignOut"
-                        >
-                            {{ t("common.signOut") }}
-                        </UButton>
-                    </div>
-                </div>
-            </section>
-
-            <section class="tracer-panel mt-6 p-5" aria-label="Billing">
-                <div class="flex flex-wrap items-center justify-between gap-4">
-                    <div>
-                        <h2 class="text-sm font-medium">Plan & billing</h2>
-                        <p class="mt-1 text-sm text-slate-600 dark:text-slate-300">
-                            Upgrade your study plan, or manage an existing subscription.
-                        </p>
-                    </div>
-                    <div class="flex flex-wrap gap-2">
-                        <NuxtLink
-                            to="/pricing"
-                            class="inline-flex items-center justify-center rounded-[var(--tracer-radius-control)] border border-slate-200 px-3 py-2 text-sm font-medium hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-900"
-                        >
-                            View plans
-                        </NuxtLink>
-                        <UButton color="primary" variant="soft"
-                            type="button"
-                            :disabled="billingBusy || !accountOnline"
-                            class="rounded-[var(--tracer-radius-control)] px-3 py-2 text-sm font-medium disabled:opacity-60"
-                            @click="onManageBilling"
-                        >
-                            {{ billingBusy ? 'Opening…' : 'Manage billing' }}
-                        </UButton>
-                    </div>
-                </div>
-                <p v-if="billingError" role="alert" class="mt-3 text-sm text-red-600 dark:text-red-300">{{ billingError }}</p>
-            </section>
-
-            <AppUpdateSettings v-if="hasTauriInternals" />
-
-            <section
-                class="tracer-panel mt-6 p-5"
-                :aria-label="t('settings.theme')"
-            >
-                <div class="flex items-center justify-between gap-4">
-                    <div>
-                        <h2 class="text-sm font-medium">
-                            {{ t("settings.darkMode") }}
-                        </h2>
-                    </div>
-
-                    <USwitch :model-value="darkMode" :aria-label="t('settings.darkMode')" :disabled="preferenceSaving.darkMode || localSettingsPending" @update:model-value="onToggleDarkMode" />
-                </div>
-            </section>
-
-            <section
-                class="tracer-panel mt-6 p-5"
-                :aria-label="t('settings.language')"
-            >
-                <div class="flex items-center justify-between gap-4">
-                    <h2 class="text-sm font-medium">
-                        {{ t("settings.language") }}
-                    </h2>
-
-                    <div ref="languageMenuRoot" class="relative shrink-0">
-                        <UButton color="primary" variant="soft"
-                            type="button"
-                            class="settings-language-trigger min-w-40 gap-3"
-                            :aria-expanded="languageMenuOpen"
-                            aria-haspopup="menu"
-                            @click="languageMenuOpen = !languageMenuOpen"
-                        >
-                            <span dir="auto">{{
-                                currentLanguageOption.nativeName
-                            }}</span>
-                            <AppIcon name="chevron-down" :size="20" />
-                        </UButton>
-
-                        <div
-                            v-if="languageMenuOpen"
-                            class="absolute end-0 top-full z-50 mt-2 w-64 overflow-hidden rounded-[var(--tracer-radius-surface)] border border-slate-200 bg-white py-1 shadow-lg shadow-slate-900/10 dark:border-slate-800 dark:bg-slate-950 dark:shadow-black/30"
-                            role="menu"
-                            :aria-label="t('settings.chooseLanguage')"
-                        >
-                            <button
-                                v-for="option in languageOptions"
-                                :key="option.code"
-                                type="button"
-                                role="menuitemradio"
-                                :aria-checked="language === option.code"
-                                class="flex w-full items-center justify-between gap-3 px-3 py-2 text-start text-sm text-slate-900 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-slate-400 dark:text-slate-50 dark:hover:bg-slate-900 dark:focus-visible:ring-slate-500"
-                                @click="onLanguageSelect(option.code)"
-                            >
-                                <span dir="auto">
-                                    {{ option.englishName
-                                    }}<template
-                                        v-if="
-                                            option.nativeName !==
-                                            option.englishName
-                                        "
-                                    >
-                                        · {{ option.nativeName }}</template
-                                    >
-                                </span>
-                                <span
-                                    v-if="language === option.code"
-                                    aria-hidden="true"
-                                    >✓</span
-                                >
-                            </button>
-                        </div>
-                    </div>
-                </div>
-            </section>
-
-            <BuiltinAiSettings @changed="applyAiServiceSettings">
-                <div class="flex items-start justify-between gap-4">
-                    <div>
-                        <h2 class="text-sm font-medium">AI models</h2>
-                        <p
-                            class="mt-1 text-sm text-slate-600 dark:text-slate-300"
-                        >
-                            Models are tried from top to bottom when a provider
-                            is unavailable.
-                        </p>
-                        <p
-                            class="mt-2 text-sm text-slate-600 dark:text-slate-300"
-                        >
-                            Study content, files, and chat messages used with an
-                            AI feature are sent to the provider you choose. Do
-                            not send sensitive information unless you accept
-                            that provider’s handling of it.
-                        </p>
-                    </div>
-
-                    <UButton color="primary" variant="soft"
-                        type="button"
-                        class="inline-flex shrink-0 items-center rounded-[var(--tracer-radius-control)] bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 focus-visible:ring-offset-2 disabled:opacity-60 dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-white"
-                        :disabled="busy"
-                        @click="openModelPicker"
-                    >
-                        Add model
-                    </UButton>
-                </div>
-
-                <div
-                    v-if="modelRouteIds.length"
-                    role="list"
-                    aria-label="Model priority"
-                    class="mt-4 overflow-hidden rounded-[var(--tracer-radius-surface)] border border-slate-200 dark:border-slate-800"
-                >
-                    <div
-                        v-for="(modelId, index) in modelRouteIds"
-                        :key="modelId"
-                        role="listitem"
-                        class="flex items-center justify-between gap-3 border-b border-slate-200 px-3 py-3 last:border-b-0 dark:border-slate-800"
-                    >
-                        <div class="min-w-0">
+                        <LoadingSpinner v-if="localSettingsPending" size="sm" />
+                        <div v-else class="min-w-0 flex-1">
                             <div class="flex flex-wrap items-center gap-2">
                                 <p
-                                    class="truncate text-sm font-medium text-slate-900 dark:text-slate-50"
+                                    class="truncate text-sm font-semibold text-slate-900 dark:text-slate-50"
                                 >
-                                    {{ modelLabel(modelId) }}
+                                    {{ profile?.name ?? t("common.user") }}
                                 </p>
                                 <span
-                                    class="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-600 dark:bg-slate-900 dark:text-slate-300"
+                                    v-if="superAccount"
+                                    class="relative top-0.5 inline-flex items-center gap-1.5 rounded-full border border-amber-300 bg-amber-100 px-2.5 py-1 text-xs font-bold text-amber-900 dark:border-amber-500/50 dark:bg-amber-400/20 dark:text-amber-200"
+                                    title="Tracer developer"
                                 >
-                                    {{
-                                        index === 0
-                                            ? "Primary"
-                                            : `Fallback ${index}`
-                                    }}
+                                    <AppIcon
+                                        name="crown"
+                                        :size="15"
+                                        :stroke-width="2.4"
+                                    />
+                                    DEV
                                 </span>
                             </div>
+                            <p
+                                class="truncate text-sm text-slate-600 dark:text-slate-300"
+                            >
+                                {{ profile?.email ?? "" }}
+                            </p>
+                            <p
+                                v-if="savedUsername"
+                                class="truncate text-sm text-slate-500 dark:text-slate-400"
+                            >
+                                @{{ savedUsername }}
+                            </p>
+                        </div>
+                        <AppButton ui
+                            v-if="!isWebPreview && accountOnline && profileIdentityReady"
+                            type="button"
+                            class="ms-auto inline-flex h-9 w-9 shrink-0 items-center justify-center border border-slate-200 text-slate-700 shadow-sm hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-900"
+                            aria-label="Edit profile"
+                            title="Edit profile"
+                            :aria-expanded="profileEditing"
+                            aria-controls="profile-details-form"
+                            :disabled="profileIdentityPending"
+                            @click="profileEditing ? cancelProfileEditing() : startProfileEditing()"
+                        >
+                            <AppIcon name="edit" :size="17" />
+                        </AppButton>
+                    </div>
+
+                    <form
+                        v-if="
+                            !isWebPreview && accountOnline && profileIdentityReady && profileEditing
+                        "
+                        id="profile-details-form"
+                        class="mt-4 grid gap-4 rounded-(--tracer-radius-surface) bg-default p-4 sm:grid-cols-2"
+                        @submit.prevent="onSaveProfileIdentity"
+                    >
+                        <div
+                            class="flex items-center justify-between sm:col-span-2"
+                        >
+                            <p class="text-sm font-semibold">Profile details</p>
+                        </div>
+                        <label class="text-sm font-medium">
+                            Display name
+                            <UInput
+                                v-model="displayNameDraft"
+                                maxlength="80"
+                                autocomplete="name"
+                                :readonly="!profileEditing"
+                                class="w-full mt-1"
+                            />
+                            <span
+                                class="mt-1 block text-xs font-normal text-slate-500"
+                                >Shown to other people. It does not have to be
+                                unique.</span
+                            >
+                        </label>
+                        <label class="text-sm font-medium">
+                            Username
+                            <div
+                                class="mt-1 flex rounded-[var(--tracer-radius-surface)] border border-slate-300 shadow-sm focus-within:ring-2 focus-within:ring-orange-500"
+                                :class="
+                                    profileEditing
+                                        ? 'bg-white dark:bg-slate-950'
+                                        : 'bg-slate-50 text-slate-600 dark:bg-slate-900 dark:text-slate-300'
+                                "
+                            >
+                                <span class="px-3 py-2 text-slate-500">@</span>
+                                <UInput
+                                    v-model="usernameDraft"
+                                    maxlength="30"
+                                    autocomplete="username"
+                                    autocapitalize="none"
+                                    spellcheck="false"
+                                    :readonly="!profileEditing"
+                                    class="w-full min-w-0 flex-1"
+                                    @input="
+                                        usernameDraft =
+                                            normalizeUsername(usernameDraft)
+                                    "
+                                />
+                            </div>
+                            <span
+                                class="mt-1 block text-xs font-normal text-slate-500"
+                                >Unique, lowercase, 3–30 characters. Letters,
+                                numbers, and underscores only.</span
+                            >
+                        </label>
+                        <div
+                            class="sm:col-span-2 flex flex-wrap items-center gap-3"
+                        >
+                            <AppButton ui
+                                type="submit"
+                                class="px-4 py-2 text-sm font-semibold transition-colors"
+                                :class="
+                                    profileCanSave
+                                        ? 'bg-slate-950 text-white shadow-sm hover:bg-slate-800 dark:bg-white dark:text-slate-950 dark:hover:bg-slate-200'
+                                        : 'cursor-not-allowed bg-slate-200 text-slate-400 dark:bg-slate-800 dark:text-slate-500'
+                                "
+                                :disabled="!profileCanSave"
+                            >
+                                {{
+                                    profileIdentityPending
+                                        ? "Saving…"
+                                        : t("common.save")
+                                }}
+                            </AppButton>
+                            <AppButton ui
+                                type="button"
+                                class="border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-900"
+                                :disabled="profileIdentityPending"
+                                @click="cancelProfileEditing"
+                            >
+                                {{ t('common.cancel') }}
+                            </AppButton>
+                            <p
+                                v-if="profileIdentityError"
+                                role="alert"
+                                class="text-sm text-red-600 dark:text-red-300"
+                            >
+                                {{ profileIdentityError }}
+                            </p>
+                        </div>
+                    </form>
+                    <div
+                        v-else-if="!isWebPreview && accountOnline && !profileIdentityReady"
+                        class="mt-4 flex items-center gap-2 text-sm text-muted"
+                    >
+                        <LoadingSpinner size="sm" />
+                        <span>Loading profile…</span>
+                    </div>
+                    <p v-if="profileIdentityError && !profileEditing" role="alert" class="mt-3 text-sm text-red-600 dark:text-red-300">
+                        {{ profileIdentityError }}
+                        <AppButton ui type="button" class="ml-2 underline" :disabled="profileIdentityPending" @click="refreshProfileIdentity">Retry</AppButton>
+                    </p>
+                </section>
+
+                <section
+                    :aria-label="t('settings.account')"
+                >
+                    <div class="flex flex-wrap items-center justify-between gap-4">
+                        <div>
+                            <p v-if="accountRole" class="mt-1 text-sm font-medium">
+                                {{ t("settings.accountType") }}:
+                                {{ accountRoleLabel }}
+                            </p>
+                            <p
+                                class="mt-1 text-sm text-slate-600 dark:text-slate-300"
+                            >
+                                {{ accountEmail || profile?.email }}
+                            </p>
                             <LoadingSpinner
-                                v-if="modelConnectionPending(modelId)"
+                                v-if="accountConnectionPending"
                                 class="mt-1"
                                 size="sm"
                                 :show-label="false"
@@ -436,666 +219,541 @@
                                 v-else
                                 class="mt-1 text-xs"
                                 :class="
-                                    modelConnectionReady(modelId)
+                                    accountOnline
                                         ? 'text-emerald-700 dark:text-emerald-300'
-                                        : 'text-amber-700 dark:text-amber-300'
+                                        : 'text-slate-500 dark:text-slate-400'
                                 "
                             >
                                 {{
-                                    modelConnectionReady(modelId)
-                                        ? "Configured"
-                                        : "Connection required"
+                                    accountSignedOut
+                                        ? t("settings.accountSignedOut")
+                                        : accountOnline
+                                          ? t("settings.accountOnline")
+                                          : t("settings.accountOffline")
                                 }}
                             </p>
-                            <AiModelConnectionTest
-                                :model-id="modelId"
-                                :label="modelLabel(modelId)"
-                                :configured="modelConnectionReady(modelId) && !modelConnectionPending(modelId)"
-                            />
                         </div>
-                        <div class="flex shrink-0 items-center gap-1">
-                            <UButton color="primary" variant="soft"
+                        <div class="flex gap-2">
+                            <AppButton ui
                                 type="button"
-                                class="rounded-[var(--tracer-radius-control)] border border-slate-200 px-2 py-1 text-xs disabled:opacity-40 dark:border-slate-800"
-                                :disabled="busy || index === 0"
-                                aria-label="Move model up"
-                                @click="moveModelRoute(index, -1)"
-                            >
-                                ↑
-                            </UButton>
-                            <UButton color="primary" variant="soft"
-                                type="button"
-                                class="rounded-[var(--tracer-radius-control)] border border-slate-200 px-2 py-1 text-xs disabled:opacity-40 dark:border-slate-800"
+                                class="px-3 py-2 text-sm font-medium hover:bg-slate-50 disabled:opacity-60 dark:hover:bg-slate-900"
                                 :disabled="
-                                    busy || index === modelRouteIds.length - 1
+                                    busy || accountConnectionPending || isWebPreview
                                 "
-                                aria-label="Move model down"
-                                @click="moveModelRoute(index, 1)"
+                                @click="onReconnectAccount"
                             >
-                                ↓
-                            </UButton>
-                            <UButton color="primary" variant="soft"
+                                {{ t("settings.reconnect") }}
+                            </AppButton>
+                            <AppButton ui
                                 type="button"
-                                class="rounded-[var(--tracer-radius-control)] border border-red-200 px-2 py-1 text-xs text-red-700 dark:border-red-900 dark:text-red-300"
-                                :disabled="busy"
-                                @click="removeModelRoute(index)"
+                                class="px-3 py-2 text-sm font-medium hover:bg-slate-50 disabled:opacity-60 dark:hover:bg-slate-900"
+                                :disabled="
+                                    busy ||
+                                    accountConnectionPending ||
+                                    isWebPreview ||
+                                    accountSignedOut
+                                "
+                                @click="onAccountSignOut"
                             >
-                                {{ t("common.remove") }}
-                            </UButton>
+                                {{ t("common.signOut") }}
+                            </AppButton>
                         </div>
                     </div>
-                </div>
-                <div
-                    v-else
-                    class="mt-4 rounded-[var(--tracer-radius-surface)] border border-dashed border-slate-300 px-4 py-5 text-sm text-slate-600 dark:border-slate-700 dark:text-slate-300"
-                >
-                    Add a model to enable Generate, Synthesize, Chat, and
-                    AI-assisted learning.
-                </div>
+                </section>
 
-                <details
-                    class="mt-4 rounded-[var(--tracer-radius-control)] border border-slate-200 dark:border-slate-800"
+                <section aria-label="Billing">
+                    <div class="flex flex-wrap items-center justify-between gap-4">
+                        <div>
+                            <h2 class="text-sm font-semibold">Plan & billing</h2>
+                            <p class="mt-1 text-sm text-slate-600 dark:text-slate-300">
+                                Upgrade your study plan, or manage an existing subscription.
+                            </p>
+                        </div>
+                        <div class="flex flex-wrap gap-2">
+                            <NuxtLink
+                                to="/pricing"
+                                class="inline-flex items-center justify-center rounded-[var(--tracer-radius-control)] border border-slate-200 px-3 py-2 text-sm font-medium hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-900"
+                            >
+                                View plans
+                            </NuxtLink>
+                            <AppButton ui
+                                type="button"
+                                :disabled="billingBusy || !accountOnline"
+                                class="px-3 py-2 text-sm font-medium disabled:opacity-60"
+                                @click="onManageBilling"
+                            >
+                                {{ billingBusy ? 'Opening…' : 'Manage billing' }}
+                            </AppButton>
+                        </div>
+                    </div>
+                    <p v-if="billingError" role="alert" class="mt-3 text-sm text-red-600 dark:text-red-300">{{ billingError }}</p>
+                </section>
+
+                <AppUpdateSettings v-if="hasTauriInternals" />
+
+                <section
+                    :aria-label="t('settings.theme')"
                 >
-                    <summary
-                        class="cursor-pointer px-3 py-3 text-sm font-medium"
-                    >
-                        Manage connections
-                    </summary>
+                    <div class="flex items-center justify-between gap-4">
+                        <div>
+                            <h2 class="text-sm font-medium">
+                                {{ t("settings.darkMode") }}
+                            </h2>
+                        </div>
+
+                        <USwitch :model-value="darkMode" :aria-label="t('settings.darkMode')" :disabled="preferenceSaving.darkMode || localSettingsPending" @update:model-value="onToggleDarkMode" />
+                    </div>
+                </section>
+
+                <section
+                    :aria-label="t('settings.language')"
+                >
+                    <div class="flex items-center justify-between gap-4">
+                        <h2 class="text-sm font-medium">
+                            {{ t("settings.language") }}
+                        </h2>
+
+                        <div ref="languageMenuRoot" class="relative shrink-0">
+                            <AppButton ui
+                                type="button"
+                                class="settings-language-trigger min-w-40 gap-3"
+                                :aria-expanded="languageMenuOpen"
+                                aria-haspopup="menu"
+                                @click="languageMenuOpen = !languageMenuOpen"
+                            >
+                                <span dir="auto">{{
+                                    currentLanguageOption.nativeName
+                                }}</span>
+                                <AppIcon name="chevron-down" :size="20" />
+                            </AppButton>
+
+                            <div
+                                v-if="languageMenuOpen"
+                                class="absolute end-0 top-full z-50 mt-2 w-64 overflow-hidden rounded-[var(--tracer-radius-surface)] border border-slate-200 bg-white py-1 shadow-lg shadow-slate-900/10 dark:border-slate-800 dark:bg-slate-950 dark:shadow-black/30"
+                                role="menu"
+                                :aria-label="t('settings.chooseLanguage')"
+                            >
+                                <AppButton native
+                                    v-for="option in languageOptions"
+                                    :key="option.code"
+                                    type="button"
+                                    role="menuitemradio"
+                                    :aria-checked="language === option.code"
+                                    class="flex w-full items-center justify-between gap-3 px-3 py-2 text-start text-sm text-slate-900 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-slate-400 dark:text-slate-50 dark:hover:bg-slate-900 dark:focus-visible:ring-slate-500"
+                                    @click="onLanguageSelect(option.code)"
+                                >
+                                    <span dir="auto">
+                                        {{ option.englishName
+                                        }}<template
+                                            v-if="
+                                                option.nativeName !==
+                                                option.englishName
+                                            "
+                                        >
+                                            · {{ option.nativeName }}</template
+                                        >
+                                    </span>
+                                    <AppIcon v-if="language === option.code" name="check" :size="16" aria-hidden="true" />
+                                </AppButton>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <BuiltinAiSettings @changed="applyAiServiceSettings">
+                    <div class="flex items-start justify-between gap-4">
+                        <div>
+                            <h2 class="text-sm font-medium">AI models</h2>
+                            <p
+                                class="mt-1 text-sm text-slate-600 dark:text-slate-300"
+                            >
+                                Models are tried from top to bottom when a provider
+                                is unavailable.
+                            </p>
+                            <p
+                                class="mt-2 text-sm text-slate-600 dark:text-slate-300"
+                            >
+                                Study content, files, and chat messages used with an
+                                AI feature are sent to the provider you choose. Do
+                                not send sensitive information unless you accept
+                                that provider’s handling of it.
+                            </p>
+                        </div>
+
+                        <AppButton ui
+                            type="button"
+                            class="inline-flex shrink-0 items-center bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 focus-visible:ring-offset-2 disabled:opacity-60 dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-white"
+                            :disabled="busy"
+                            @click="openModelPicker"
+                        >
+                            Add model
+                        </AppButton>
+                    </div>
+
                     <div
-                        class="grid gap-3 border-t border-slate-200 p-3 dark:border-slate-800"
+                        v-if="modelRouteIds.length"
+                        role="list"
+                        aria-label="Model priority"
+                        class="mt-4 grid gap-2"
                     >
                         <div
-                            v-for="provider in apiKeyProviderOptions"
-                            :key="provider.id"
-                            class="rounded-[var(--tracer-radius-surface)] border border-slate-200 p-3 dark:border-slate-800"
+                            v-for="(modelId, index) in modelRouteIds"
+                            :key="modelId"
+                            role="listitem"
+                            class="flex items-center justify-between gap-3 rounded-(--tracer-radius-surface) bg-muted p-3"
                         >
-                            <div
-                                class="flex items-center justify-between gap-3"
-                            >
-                                <p class="text-sm font-medium">
-                                    {{ provider.label }}
-                                </p>
-                                <span
-                                    class="text-xs"
+                            <div class="min-w-0">
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <p
+                                        class="truncate text-sm font-medium text-slate-900 dark:text-slate-50"
+                                    >
+                                        {{ modelLabel(modelId) }}
+                                    </p>
+                                    <span
+                                        class="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-600 dark:bg-slate-900 dark:text-slate-300"
+                                    >
+                                        {{
+                                            index === 0
+                                                ? "Primary"
+                                                : `Fallback ${index}`
+                                        }}
+                                    </span>
+                                </div>
+                                <LoadingSpinner
+                                    v-if="modelConnectionPending(modelId)"
+                                    class="mt-1"
+                                    size="sm"
+                                    :show-label="false"
+                                />
+                                <p
+                                    v-else
+                                    class="mt-1 text-xs"
                                     :class="
-                                        providerApiKeyPresence[provider.id]
+                                        modelConnectionReady(modelId)
                                             ? 'text-emerald-700 dark:text-emerald-300'
-                                            : 'text-slate-500 dark:text-slate-400'
+                                            : 'text-amber-700 dark:text-amber-300'
                                     "
                                 >
                                     {{
-                                        providerApiKeyPresence[provider.id]
-                                            ? "Connected"
-                                            : "Not connected"
+                                        modelConnectionReady(modelId)
+                                            ? "Configured"
+                                            : "Connection required"
                                     }}
-                                </span>
-                            </div>
-                            <div class="mt-2 flex flex-wrap gap-2">
-                                <UInput
-                                    :value="
-                                        providerApiKeyDraftValue(provider.id)
-                                    "
-                                    type="password"
-                                    autocomplete="off"
-                                    :placeholder="
-                                        providerApiKeyPlaceholder(
-                                            provider.id,
-                                            provider.placeholder,
-                                        )
-                                    "
-                                    class="w-full min-w-[240px] flex-1"
-                                    @input="
-                                        setProviderApiKeyDraft(
-                                            provider.id,
-                                            $event,
-                                        )
-                                    "
+                                </p>
+                                <AiModelConnectionTest
+                                    :model-id="modelId"
+                                    :label="modelLabel(modelId)"
+                                    :configured="modelConnectionReady(modelId) && !modelConnectionPending(modelId)"
                                 />
-                                <UButton color="primary" variant="soft"
+                            </div>
+                            <div class="flex shrink-0 items-center gap-1">
+                                <AppButton ui
                                     type="button"
-                                    :class="
-                                        providerApiKeyActionClass(provider.id)
-                                    "
-                                    :disabled="
-                                        providerApiKeyActionDisabled(
-                                            provider.id,
-                                        )
-                                    "
-                                    @click="onProviderApiKeyAction(provider.id)"
+                                    class="border border-slate-200 px-2 py-1 text-xs disabled:opacity-40 dark:border-slate-800"
+                                    :disabled="busy || index === 0"
+                                    aria-label="Move model up"
+                                    @click="moveModelRoute(index, -1)"
                                 >
-                                    {{ providerApiKeyActionText(provider.id) }}
-                                </UButton>
+                                    ↑
+                                </AppButton>
+                                <AppButton ui
+                                    type="button"
+                                    class="border border-slate-200 px-2 py-1 text-xs disabled:opacity-40 dark:border-slate-800"
+                                    :disabled="
+                                        busy || index === modelRouteIds.length - 1
+                                    "
+                                    aria-label="Move model down"
+                                    @click="moveModelRoute(index, 1)"
+                                >
+                                    ↓
+                                </AppButton>
+                                <AppButton ui
+                                    type="button"
+                                    class="border border-red-200 px-2 py-1 text-xs text-red-700 dark:border-red-900 dark:text-red-300"
+                                    :disabled="busy"
+                                    @click="removeModelRoute(index)"
+                                >
+                                    {{ t("common.remove") }}
+                                </AppButton>
                             </div>
                         </div>
+                    </div>
+                    <div
+                        v-else
+                        class="mt-4 rounded-[var(--tracer-radius-surface)] border border-dashed border-slate-300 px-4 py-5 text-sm text-slate-600 dark:border-slate-700 dark:text-slate-300"
+                    >
+                        Add a model to enable Generate, Synthesize, Chat, and
+                        AI-assisted learning.
+                    </div>
 
+                    <details
+                        class="mt-4 rounded-[var(--tracer-radius-control)] border border-slate-200 dark:border-slate-800"
+                    >
+                        <summary
+                            class="cursor-pointer px-3 py-3 text-sm font-medium"
+                        >
+                            Manage connections
+                        </summary>
                         <div
-                            class="rounded-[var(--tracer-radius-surface)] border border-slate-200 p-3 dark:border-slate-800"
+                            class="grid gap-3 px-3 pb-3"
                         >
                             <div
-                                class="flex items-center justify-between gap-3"
+                                v-for="provider in apiKeyProviderOptions"
+                                :key="provider.id"
+                                class="rounded-[var(--tracer-radius-surface)] border border-slate-200 p-3 dark:border-slate-800"
                             >
-                                <p class="text-sm font-medium">GitHub Models</p>
-                                <span
-                                    class="text-xs text-slate-500 dark:text-slate-400"
-                                    >OAuth</span
+                                <div
+                                    class="flex items-center justify-between gap-3"
                                 >
-                            </div>
-                            <UButton color="primary" variant="soft"
-                                type="button"
-                                class="mt-2 rounded-[var(--tracer-radius-control)] border border-slate-200 px-3 py-2 text-sm font-medium dark:border-slate-800"
-                                :disabled="busy"
-                                @click="openGithubAuth"
-                            >
-                                {{
-                                    githubModelsAuthState.status ===
-                                    "authenticated"
-                                        ? "Reconnect"
-                                        : t("common.authenticate")
-                                }}
-                            </UButton>
-                        </div>
-
-                        <details
-                            class="rounded-[var(--tracer-radius-control)] border border-slate-200 p-3 dark:border-slate-800"
-                        >
-                            <summary class="cursor-pointer text-sm font-medium">
-                                OpenAI Compatible · Advanced
-                            </summary>
-                            <div class="mt-3 grid gap-2">
-                                <UInput
-                                    v-model="openAiCompatBaseURL"
-                                    type="url"
-                                    autocomplete="off"
-                                    placeholder="https://api.example.com/v1"
-                                    class="w-full"
-                                />
-                                <UInput
-                                    v-model="openAiCompatModelId"
-                                    type="text"
-                                    autocomplete="off"
-                                    placeholder="model-id"
-                                    class="w-full"
-                                />
-                                <div class="flex flex-wrap gap-2">
-                                    <UInput
-                                        v-model="openAiCompatKey"
-                                        type="password"
-                                        autocomplete="off"
-                                        :placeholder="
-                                            providerApiKeyPlaceholder(
-                                                'openai_compat',
-                                                'api-key',
-                                            )
-                                        "
-                                        class="w-full min-w-[240px] flex-1"
-                                    /><UButton color="primary" variant="soft"
-                                        type="button"
+                                    <p class="text-sm font-medium">
+                                        {{ provider.label }}
+                                    </p>
+                                    <span
+                                        class="text-xs"
                                         :class="
-                                            providerApiKeyActionClass(
-                                                'openai_compat',
-                                            )
-                                        "
-                                        :disabled="
-                                            providerApiKeyActionDisabled(
-                                                'openai_compat',
-                                            )
-                                        "
-                                        @click="
-                                            onProviderApiKeyAction(
-                                                'openai_compat',
-                                            )
+                                            providerApiKeyPresence[provider.id]
+                                                ? 'text-emerald-700 dark:text-emerald-300'
+                                                : 'text-slate-500 dark:text-slate-400'
                                         "
                                     >
                                         {{
-                                            providerApiKeyActionText(
-                                                "openai_compat",
-                                            )
+                                            providerApiKeyPresence[provider.id]
+                                                ? "Connected"
+                                                : "Not connected"
                                         }}
-                                    </UButton>
+                                    </span>
                                 </div>
-                            </div>
-                        </details>
-                    </div>
-                </details>
-                <template #options>
-            <section
-                class="tracer-panel mt-6 p-5"
-                :aria-label="t('set.learn')"
-            >
-                <div class="flex items-start justify-between gap-4">
-                    <div>
-                        <h2 class="text-sm font-medium">
-                            {{ t("settings.learnHybrid") }}
-                        </h2>
-                        <p
-                            class="mt-1 text-sm text-slate-600 dark:text-slate-300"
-                        >
-                            Adds AI-generated questions when you start practice. Built-in AI uses one action per run.
-                        </p>
-                        <p
-                            v-if="!defaultModelId"
-                            class="mt-2 text-sm text-slate-600 dark:text-slate-300"
-                        >
-                            {{ t("settings.chooseModelFirst") }}
-                        </p>
-                    </div>
-
-                    <USwitch :model-value="learnHybridEnabled" :aria-label="t('settings.learnHybrid')" :disabled="preferenceSaving.learnHybrid || localSettingsPending || !defaultModelId" @update:model-value="onToggleLearnHybrid" />
-                </div>
-            </section>
-
-            <section
-                class="tracer-panel mt-6 p-5"
-                aria-label="Page chat button"
-            >
-                <div class="flex items-start justify-between gap-4">
-                    <div>
-                        <h2 class="text-sm font-medium">Page chat button</h2>
-
-                    </div>
-
-                    <USwitch :model-value="floatingChatEnabled" aria-label="Page chat button" :disabled="preferenceSaving.floatingChat || localSettingsPending" @update:model-value="onToggleFloatingChat" />
-                </div>
-            </section>
-                </template>
-            </BuiltinAiSettings>
-
-
-
-            <section
-                class="tracer-panel mt-6 p-5"
-                :aria-label="t('settings.smartReview')"
-            >
-                <div class="flex items-start justify-between gap-4">
-                    <div>
-                        <h2 class="text-sm font-medium">
-                            {{ t("settings.smartReview") }}
-                        </h2>
-
-                    </div>
-                    <USwitch :model-value="smartReviewEnabled" :aria-label="t('settings.smartReview')" :disabled="preferenceSaving.smartReview || localSettingsPending" @update:model-value="onToggleSmartReview" />
-                </div>
-            </section>
-
-
-
-            <section
-                v-if="false"
-                class="tracer-panel mt-6 p-5"
-                :aria-label="t('settings.providers')"
-            >
-                <h2 class="text-sm font-medium">
-                    {{ t("settings.providers") }}
-                </h2>
-
-
-                <div class="mt-4 grid gap-4">
-                    <div
-                        class="rounded-[var(--tracer-radius-surface)] border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-950"
-                    >
-                        <p
-                            class="text-sm font-medium text-slate-900 dark:text-slate-50"
-                        >
-                            OpenAI (BYOK)
-                        </p>
-                        <p
-                            class="mt-1 text-sm text-slate-600 dark:text-slate-300"
-                        >
-                            {{ t("settings.apiKey") }}
-                        </p>
-                        <div class="mt-3 flex flex-wrap items-center gap-2">
-                            <UInput
-                                v-model="openAiKey"
-                                type="password"
-                                autocomplete="off"
-                                :placeholder="
-                                    providerApiKeyPlaceholder(
-                                        'openai',
-                                        'sk-...',
-                                    )
-                                "
-                                class="w-full min-w-[240px] flex-1"
-                            />
-                            <UButton color="primary" variant="soft"
-                                type="button"
-                                :class="providerApiKeyActionClass('openai')"
-                                :disabled="
-                                    providerApiKeyActionDisabled('openai')
-                                "
-                                @click="onProviderApiKeyAction('openai')"
-                            >
-                                {{ providerApiKeyActionText("openai") }}
-                            </UButton>
-                        </div>
-                    </div>
-
-                    <div
-                        class="rounded-[var(--tracer-radius-surface)] border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-950"
-                    >
-                        <p
-                            class="text-sm font-medium text-slate-900 dark:text-slate-50"
-                        >
-                            Anthropic (BYOK)
-                        </p>
-                        <p
-                            class="mt-1 text-sm text-slate-600 dark:text-slate-300"
-                        >
-                            {{ t("settings.apiKey") }}
-                        </p>
-                        <div class="mt-3 flex flex-wrap items-center gap-2">
-                            <UInput
-                                v-model="anthropicKey"
-                                type="password"
-                                autocomplete="off"
-                                :placeholder="
-                                    providerApiKeyPlaceholder(
-                                        'anthropic',
-                                        'sk-ant-...',
-                                    )
-                                "
-                                class="w-full min-w-[240px] flex-1"
-                            />
-                            <UButton color="primary" variant="soft"
-                                type="button"
-                                :class="providerApiKeyActionClass('anthropic')"
-                                :disabled="
-                                    providerApiKeyActionDisabled('anthropic')
-                                "
-                                @click="onProviderApiKeyAction('anthropic')"
-                            >
-                                {{ providerApiKeyActionText("anthropic") }}
-                            </UButton>
-                        </div>
-                    </div>
-
-                    <div
-                        class="rounded-[var(--tracer-radius-surface)] border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-950"
-                    >
-                        <p
-                            class="text-sm font-medium text-slate-900 dark:text-slate-50"
-                        >
-                            Gemini (BYOK)
-                        </p>
-                        <p
-                            class="mt-1 text-sm text-slate-600 dark:text-slate-300"
-                        >
-                            {{ t("settings.apiKey") }}
-                        </p>
-                        <div class="mt-3 flex flex-wrap items-center gap-2">
-                            <UInput
-                                v-model="geminiKey"
-                                type="password"
-                                autocomplete="off"
-                                :placeholder="
-                                    providerApiKeyPlaceholder(
-                                        'gemini',
-                                        'AIza...',
-                                    )
-                                "
-                                class="w-full min-w-[240px] flex-1"
-                            />
-                            <UButton color="primary" variant="soft"
-                                type="button"
-                                :class="providerApiKeyActionClass('gemini')"
-                                :disabled="
-                                    providerApiKeyActionDisabled('gemini')
-                                "
-                                @click="onProviderApiKeyAction('gemini')"
-                            >
-                                {{ providerApiKeyActionText("gemini") }}
-                            </UButton>
-                        </div>
-                    </div>
-
-                    <div
-                        class="rounded-[var(--tracer-radius-surface)] border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-950"
-                    >
-                        <p
-                            class="text-sm font-medium text-slate-900 dark:text-slate-50"
-                        >
-                            OpenAI {{ t("settings.compatible") }} ({{
-                                t("settings.advanced")
-                            }})
-                        </p>
-                        <p
-                            class="mt-1 text-sm text-slate-600 dark:text-slate-300"
-                        >
-                            {{ t("settings.baseUrl") }},
-                            {{ t("settings.defaultModel") }},
-                            {{ t("settings.apiKey") }}
-                        </p>
-                        <div class="mt-3 grid gap-2">
-                            <UInput
-                                v-model="openAiCompatBaseURL"
-                                type="url"
-                                autocomplete="off"
-                                placeholder="https://api.example.com/v1"
-                                class="w-full"
-                            />
-                            <UInput
-                                v-model="openAiCompatModelId"
-                                type="text"
-                                autocomplete="off"
-                                placeholder="model-id"
-                                class="w-full"
-                            />
-                            <div class="flex flex-wrap items-center gap-2">
-                                <UInput
-                                    v-model="openAiCompatKey"
-                                    type="password"
-                                    autocomplete="off"
-                                    :placeholder="
-                                        providerApiKeyPlaceholder(
-                                            'openai_compat',
-                                            'api-key',
-                                        )
-                                    "
-                                    class="w-full min-w-[240px] flex-1"
+                                <ProviderApiKeyField class="mt-2"
+                                    v-model="providerApiKeyDrafts[provider.id]"
+                                    :placeholder="providerApiKeyPlaceholder(provider.id, provider.placeholder)"
+                                    :action="providerApiKeyAction(provider.id)"
+                                    :disabled="providerApiKeyActionDisabled(provider.id)"
+                                    @activate="onProviderApiKeyAction(provider.id)"
                                 />
-                                <UButton color="primary" variant="soft"
+                            </div>
+
+                            <div
+                                class="rounded-[var(--tracer-radius-surface)] border border-slate-200 p-3 dark:border-slate-800"
+                            >
+                                <div
+                                    class="flex items-center justify-between gap-3"
+                                >
+                                    <p class="text-sm font-medium">GitHub Models</p>
+                                    <span
+                                        class="text-xs text-slate-500 dark:text-slate-400"
+                                        >OAuth</span
+                                    >
+                                </div>
+                                <AppButton ui
                                     type="button"
-                                    :class="
-                                        providerApiKeyActionClass(
-                                            'openai_compat',
-                                        )
-                                    "
-                                    :disabled="
-                                        providerApiKeyActionDisabled(
-                                            'openai_compat',
-                                        )
-                                    "
-                                    @click="
-                                        onProviderApiKeyAction('openai_compat')
-                                    "
+                                    class="mt-2 border border-slate-200 px-3 py-2 text-sm font-medium dark:border-slate-800"
+                                    :disabled="busy"
+                                    @click="openGithubAuth"
                                 >
                                     {{
-                                        providerApiKeyActionText(
-                                            "openai_compat",
-                                        )
+                                        githubModelsAuthState.status ===
+                                        "authenticated"
+                                            ? "Reconnect"
+                                            : t("common.authenticate")
                                     }}
-                                </UButton>
+                                </AppButton>
                             </div>
+
+                            <details
+                                class="rounded-[var(--tracer-radius-control)] border border-slate-200 p-3 dark:border-slate-800"
+                            >
+                                <summary class="cursor-pointer text-sm font-medium">
+                                    OpenAI Compatible · Advanced
+                                </summary>
+                                <div class="mt-3 grid gap-2">
+                                    <UInput
+                                        v-model="openAiCompatBaseURL"
+                                        type="url"
+                                        autocomplete="off"
+                                        placeholder="https://api.example.com/v1"
+                                        class="w-full"
+                                    />
+                                    <UInput
+                                        v-model="openAiCompatModelId"
+                                        type="text"
+                                        autocomplete="off"
+                                        placeholder="model-id"
+                                        class="w-full"
+                                    />
+                                    <ProviderApiKeyField
+                                        v-model="providerApiKeyDrafts['openai_compat']"
+                                        :placeholder="providerApiKeyPlaceholder('openai_compat', 'api-key')"
+                                        :action="providerApiKeyAction('openai_compat')"
+                                        :disabled="providerApiKeyActionDisabled('openai_compat')"
+                                        @activate="onProviderApiKeyAction('openai_compat')"
+                                    />
+                                </div>
+                            </details>
                         </div>
+                    </details>
+                    <template #options>
+                        <div class="mt-3 space-y-4">
+                            <section class="flex items-start justify-between gap-4" :aria-label="t('set.learn')">
+                                <div>
+                                    <h2 class="text-sm font-medium">{{ t("settings.learnHybrid") }}</h2>
+                                    <p class="mt-1 text-sm text-muted">
+                                        Adds AI-generated questions when you start practice. Built-in AI uses one action per run.
+                                    </p>
+                                    <p v-if="!defaultModelId" class="mt-2 text-sm text-muted">
+                                        {{ t("settings.chooseModelFirst") }}
+                                    </p>
+                                </div>
+                                <USwitch
+                                    :model-value="learnHybridEnabled"
+                                    :aria-label="t('settings.learnHybrid')"
+                                    :disabled="preferenceSaving.learnHybrid || localSettingsPending || !defaultModelId"
+                                    @update:model-value="onToggleLearnHybrid"
+                                />
+                            </section>
+
+                            <section class="flex items-center justify-between gap-4" aria-label="Page chat button">
+                                <h2 class="text-sm font-medium">Page chat button</h2>
+                                <USwitch
+                                    :model-value="floatingChatEnabled"
+                                    aria-label="Page chat button"
+                                    :disabled="preferenceSaving.floatingChat || localSettingsPending"
+                                    @update:model-value="onToggleFloatingChat"
+                                />
+                            </section>
+                        </div>
+                    </template>
+                </BuiltinAiSettings>
+
+                <section
+                    :aria-label="t('settings.smartReview')"
+                >
+                    <div class="flex items-start justify-between gap-4">
+                        <div>
+                            <h2 class="text-sm font-medium">
+                                {{ t("settings.smartReview") }}
+                            </h2>
+
+                        </div>
+                        <USwitch :model-value="smartReviewEnabled" :aria-label="t('settings.smartReview')" :disabled="preferenceSaving.smartReview || localSettingsPending" @update:model-value="onToggleSmartReview" />
+                    </div>
+                </section>
+
+                <section
+                    :aria-label="t('settings.startupLock')"
+                    v-if="hasTauriInternals"
+                >
+                    <div class="flex items-center justify-between gap-4">
+                        <div>
+                            <h2 class="text-sm font-medium">
+                                {{ t("settings.startupLock") }}
+                            </h2>
+
+                        </div>
+
+                        <USwitch :model-value="startupLockEnabled" :aria-label="t('settings.startupLock')" :disabled="busy || vaultStatusPending || vaultMode === 'device_key'" @update:model-value="onToggleStartupLock" />
                     </div>
 
-                    <div
-                        class="rounded-[var(--tracer-radius-surface)] border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-950"
-                    >
-                        <p
-                            class="text-sm font-medium text-slate-900 dark:text-slate-50"
+                    <div v-if="showPasswordPrompt" class="mt-4 space-y-3">
+                        <label
+                            class="block text-sm font-medium"
+                            for="confirm-disable-lock"
                         >
-                            GitHub Models (OAuth)
-                        </p>
+                            {{ t("auth.confirmPassword") }}
+                        </label>
+                        <UInput
+                            id="confirm-disable-lock"
+                            v-model="password"
+                            type="password"
+                            autocomplete="current-password"
+                            class="w-full"
+                        />
+
                         <p
-                            class="mt-1 text-sm text-slate-600 dark:text-slate-300"
+                            v-if="error"
+                            class="text-sm text-red-700 dark:text-red-300"
                         >
-                            {{ t("settings.githubAuthenticate") }}
+                            {{ error }}
                         </p>
-                        <div class="mt-3">
-                            <UButton color="primary" variant="soft"
+
+                        <div class="flex gap-2">
+                            <AppButton ui
                                 type="button"
-                                class="inline-flex items-center rounded-[var(--tracer-radius-control)] bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 focus-visible:ring-offset-2 disabled:opacity-60 dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-white dark:focus-visible:ring-slate-500 dark:focus-visible:ring-offset-slate-950"
+                                class="bg-slate-900 px-3 py-2 text-sm text-white hover:bg-slate-800 disabled:opacity-60 dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-white"
                                 :disabled="busy"
-                                @click="openGithubAuth"
+                                @click="onConfirmDisable"
                             >
-                                {{ t("common.authenticate") }}
-                            </UButton>
-                        </div>
-
-                        <div
-                            class="mt-3 text-xs text-slate-600 dark:text-slate-300"
-                        >
-                            <span class="font-medium">{{
-                                t("common.status")
-                            }}</span>
-                            <span
-                                v-if="
-                                    githubModelsAuthState.status ===
-                                    'authenticated'
-                                "
-                                class="ml-1"
-                                >{{ t("common.authenticated") }}</span
+                                {{ t("common.confirm") }}
+                            </AppButton>
+                            <AppButton ui
+                                type="button"
+                                class="border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-900 shadow-sm hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 focus-visible:ring-offset-2 disabled:opacity-60 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-50 dark:hover:bg-slate-900 dark:focus-visible:ring-slate-500 dark:focus-visible:ring-offset-slate-950"
+                                :disabled="busy"
+                                @click="onCancelDisable"
                             >
-                            <span
-                                v-else-if="
-                                    githubModelsAuthState.status === 'invalid'
-                                "
-                                class="ml-1"
-                                >{{ t("common.invalid") }}</span
-                            >
-                            <span
-                                v-else-if="
-                                    githubModelsAuthState.status ===
-                                    'vault_locked'
-                                "
-                                class="ml-1"
-                                >{{ t("common.locked") }}</span
-                            >
-                            <span v-else class="ml-1">{{
-                                t("common.notAuthenticated")
-                            }}</span>
+                                {{ t("common.cancel") }}
+                            </AppButton>
                         </div>
                     </div>
-                </div>
-            </section>
+                </section>
 
-            <section
-                class="tracer-panel mt-6 p-5"
-                :aria-label="t('settings.startupLock')"
-                v-if="hasTauriInternals"
-            >
-                <div class="flex items-center justify-between gap-4">
-                    <div>
-                        <h2 class="text-sm font-medium">
-                            {{ t("settings.startupLock") }}
-                        </h2>
-
-                    </div>
-
-                    <USwitch :model-value="startupLockEnabled" :aria-label="t('settings.startupLock')" :disabled="busy || vaultStatusPending || vaultMode === 'device_key'" @update:model-value="onToggleStartupLock" />
-                </div>
-
-                <div v-if="showPasswordPrompt" class="mt-4 space-y-3">
-                    <label
-                        class="block text-sm font-medium"
-                        for="confirm-disable-lock"
-                    >
-                        {{ t("auth.confirmPassword") }}
-                    </label>
-                    <UInput
-                        id="confirm-disable-lock"
-                        v-model="password"
-                        type="password"
-                        autocomplete="current-password"
-                        class="w-full"
-                    />
-
+                <section
+                    aria-label="Reset and account controls"
+                >
                     <p
                         v-if="error"
-                        class="text-sm text-red-700 dark:text-red-300"
+                        class="mt-3 text-sm text-red-700 dark:text-red-300"
                     >
                         {{ error }}
                     </p>
 
-                    <div class="flex gap-2">
-                        <UButton color="primary" variant="soft"
-                            type="button"
-                            class="rounded-[var(--tracer-radius-control)] bg-slate-900 px-3 py-2 text-sm text-white hover:bg-slate-800 disabled:opacity-60 dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-white"
-                            :disabled="busy"
-                            @click="onConfirmDisable"
-                        >
-                            {{ t("common.confirm") }}
-                        </UButton>
-                        <UButton color="primary" variant="soft"
-                            type="button"
-                            class="rounded-[var(--tracer-radius-control)] border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-900 shadow-sm hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 focus-visible:ring-offset-2 disabled:opacity-60 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-50 dark:hover:bg-slate-900 dark:focus-visible:ring-slate-500 dark:focus-visible:ring-offset-slate-950"
-                            :disabled="busy"
-                            @click="onCancelDisable"
-                        >
-                            {{ t("common.cancel") }}
-                        </UButton>
-                    </div>
-                </div>
-            </section>
+                    <div
+                        class="flex flex-col items-start justify-between gap-3 sm:flex-row sm:items-center"
+                    >
+                        <div>
+                            <p
+                                class="text-sm font-medium text-slate-900 dark:text-slate-100"
+                            >
+                                {{ t("settings.resetTracer") }}
+                            </p>
 
-            <section
-                class="tracer-panel mt-6 p-5"
-                aria-label="Reset and account controls"
-            >
-                <p
-                    v-if="error"
-                    class="mt-3 text-sm text-red-700 dark:text-red-300"
-                >
-                    {{ error }}
-                </p>
-
-                <div
-                    class="flex flex-col items-start justify-between gap-3 sm:flex-row sm:items-center"
-                >
-                    <div>
-                        <p
-                            class="text-sm font-medium text-slate-900 dark:text-slate-100"
+                        </div>
+                        <AppButton ui
+                            type="button"
+                            class="inline-flex shrink-0 items-center border border-red-300 bg-white px-4 py-2.5 text-sm font-semibold text-red-700 shadow-sm hover:bg-red-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-400 focus-visible:ring-offset-2 disabled:opacity-60 dark:border-red-800 dark:bg-slate-950 dark:text-red-300 dark:hover:bg-red-950 dark:focus-visible:ring-red-600 dark:focus-visible:ring-offset-slate-950"
+                            :disabled="busy"
+                            @click="openResetConfirmation"
                         >
                             {{ t("settings.resetTracer") }}
-                        </p>
-
+                        </AppButton>
                     </div>
-                    <UButton color="primary" variant="soft"
-                        type="button"
-                        class="inline-flex shrink-0 items-center rounded-[var(--tracer-radius-control)] border border-red-300 bg-white px-4 py-2.5 text-sm font-semibold text-red-700 shadow-sm hover:bg-red-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-400 focus-visible:ring-offset-2 disabled:opacity-60 dark:border-red-800 dark:bg-slate-950 dark:text-red-300 dark:hover:bg-red-950 dark:focus-visible:ring-red-600 dark:focus-visible:ring-offset-slate-950"
-                        :disabled="busy"
-                        @click="openResetConfirmation"
-                    >
-                        {{ t("settings.resetTracer") }}
-                    </UButton>
-                </div>
 
-                <div
-                    class="mt-3 flex flex-col items-start justify-between gap-3 border-t border-red-100 pt-3 sm:flex-row sm:items-center dark:border-red-950"
-                >
-                    <div>
-                        <p
-                            class="text-sm font-medium text-slate-900 dark:text-slate-100"
+                    <div
+                        class="mt-3 flex flex-col items-start justify-between gap-3 border-t border-red-100 pt-3 sm:flex-row sm:items-center dark:border-red-950"
+                    >
+                        <div>
+                            <p
+                                class="text-sm font-medium text-slate-900 dark:text-slate-100"
+                            >
+                                {{ t("settings.deleteAccount") }}
+                            </p>
+
+                        </div>
+                        <AppButton ui
+                            type="button"
+                            class="inline-flex shrink-0 items-center bg-red-700 px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-red-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60 dark:bg-red-700 dark:hover:bg-red-600 dark:focus-visible:ring-offset-slate-950"
+                            :disabled="
+                                busy ||
+                                accountConnectionPending ||
+                                !accountOnline ||
+                                isWebPreview
+                            "
+                            @click="openDeleteAccountConfirmation"
                         >
                             {{ t("settings.deleteAccount") }}
-                        </p>
-
+                        </AppButton>
                     </div>
-                    <UButton color="primary" variant="soft"
-                        type="button"
-                        class="inline-flex shrink-0 items-center rounded-[var(--tracer-radius-control)] bg-red-700 px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-red-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60 dark:bg-red-700 dark:hover:bg-red-600 dark:focus-visible:ring-offset-slate-950"
-                        :disabled="
-                            busy ||
-                            accountConnectionPending ||
-                            !accountOnline ||
-                            isWebPreview
-                        "
-                        @click="openDeleteAccountConfirmation"
-                    >
-                        {{ t("settings.deleteAccount") }}
-                    </UButton>
-                </div>
-            </section>
+                </section>
+            </div>
 
             <ResetTracerDialog
                 :open="showResetConfirmation"
@@ -1135,21 +793,21 @@
                         </p>
                     </div>
                     <div class="shrink-0 flex gap-2">
-                        <UButton color="primary" variant="soft"
+                        <AppButton ui
                             type="button"
 
                             @click="closeModelPicker"
                          size="md">
                             {{ t("common.cancel") }}
-                        </UButton>
-                        <UButton color="primary" variant="soft"
+                        </AppButton>
+                        <AppButton ui
                             type="button"
-                            class="inline-flex items-center rounded-[var(--tracer-radius-control)] bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 focus-visible:ring-offset-2 disabled:opacity-60 dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-white dark:focus-visible:ring-slate-500 dark:focus-visible:ring-offset-slate-950"
+                            class="inline-flex items-center bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 focus-visible:ring-offset-2 disabled:opacity-60 dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-white dark:focus-visible:ring-slate-500 dark:focus-visible:ring-offset-slate-950"
                             :disabled="modelPickerEnterDisabled"
                             @click="onModelPickerEnter"
                         >
                             {{ t("common.enter") }}
-                        </UButton>
+                        </AppButton>
                     </div>
                 </div>
                 <div class="mt-4">
@@ -1181,14 +839,14 @@
                                 {{ activeProviderLabel }}</span
                             >
                         </p>
-                        <UButton color="primary" variant="soft"
+                        <AppButton ui
                             v-if="modelPickerStep === 'models'"
                             type="button"
                             class="text-xs font-medium text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-slate-50"
                             @click="backToProviders"
                         >
                             ← {{ t("settings.backToProviders") }}
-                        </UButton>
+                        </AppButton>
                     </div>
                     <ul
                         class="mt-3 max-h-72 overflow-auto rounded-[var(--tracer-radius-surface)] border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-950"
@@ -1202,7 +860,7 @@
                             v-for="(item, idx) in modelPickerItems"
                             :key="item.key"
                         >
-                            <UButton color="primary" variant="soft"
+                            <AppButton ui
                                 type="button"
                                 class="flex w-full items-center justify-between gap-3 px-3 py-2 text-left text-sm hover:bg-slate-50 focus-visible:outline-none dark:hover:bg-slate-900"
                                 :class="
@@ -1231,7 +889,7 @@
                                 >
                                     {{ item.actionLabel }}
                                 </span>
-                            </UButton>
+                            </AppButton>
                         </li>
                         <li
                             v-if="modelPickerItems.length === 0"
@@ -1257,22 +915,22 @@
                     </p>
                 </div>
                 <div class="mt-4 flex flex-wrap justify-end gap-2">
-                    <UButton color="primary" variant="soft"
+                    <AppButton ui
                         type="button"
 
                         :disabled="busy"
                         @click="closeProviderApiKeyClear"
                      size="md">
                         {{ t("common.cancel") }}
-                    </UButton>
-                    <UButton color="primary" variant="soft"
+                    </AppButton>
+                    <AppButton ui
                         type="button"
-                        class="inline-flex items-center rounded-[var(--tracer-radius-control)] border border-red-600 bg-white px-4 py-2.5 text-sm font-semibold text-red-700 shadow-sm transition hover:bg-red-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60 dark:border-red-500 dark:bg-slate-950 dark:text-red-300 dark:hover:bg-red-950/30 dark:focus-visible:ring-offset-slate-950"
+                        class="inline-flex items-center border border-red-600 bg-white px-4 py-2.5 text-sm font-semibold text-red-700 shadow-sm transition hover:bg-red-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60 dark:border-red-500 dark:bg-slate-950 dark:text-red-300 dark:hover:bg-red-950/30 dark:focus-visible:ring-offset-slate-950"
                         :disabled="busy"
                         @click="onConfirmProviderApiKeyClear"
                     >
                         {{ t("common.clear") }} {{ t("settings.apiKey") }}
-                    </UButton>
+                    </AppButton>
                 </div>
             </BaseModal>
 
@@ -1309,20 +967,20 @@
                         {{ githubModelsAvailableModelIds.length }}
                     </p>
                     <div class="mt-3 flex gap-2">
-                        <UButton color="primary" variant="soft"
+                        <AppButton ui
                             type="button"
-                            class="inline-flex items-center rounded-[var(--tracer-radius-control)] border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-950 shadow-sm hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60 dark:border-slate-700 dark:bg-slate-950 dark:text-white dark:hover:bg-slate-900 dark:focus-visible:ring-offset-slate-950"
+                            class="inline-flex items-center border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-950 shadow-sm hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60 dark:border-slate-700 dark:bg-slate-950 dark:text-white dark:hover:bg-slate-900 dark:focus-visible:ring-offset-slate-950"
                             :disabled="githubAuthBusy"
                             @click="onGithubAuthSignOut"
                         >
                             {{ t("common.signOut") }}
-                        </UButton>
+                        </AppButton>
                     </div>
                 </div>
                 <div v-else class="mt-4 space-y-3">
-                    <UButton color="primary" variant="soft"
+                    <AppButton ui
                         type="button"
-                        class="inline-flex items-center rounded-[var(--tracer-radius-control)] bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 focus-visible:ring-offset-2 disabled:opacity-60 dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-white dark:focus-visible:ring-slate-500 dark:focus-visible:ring-offset-slate-950"
+                        class="inline-flex items-center bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 focus-visible:ring-offset-2 disabled:opacity-60 dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-white dark:focus-visible:ring-slate-500 dark:focus-visible:ring-offset-slate-950"
                         :disabled="githubAuthBusy"
                         @click="onGithubAuthStart"
                     >
@@ -1330,7 +988,7 @@
                         <template v-else>{{
                             t("common.authenticate")
                         }}</template>
-                    </UButton>
+                    </AppButton>
                     <div
                         v-if="
                             githubAuthStep === 'device_pending' &&
@@ -1351,19 +1009,19 @@
                             {{ githubAuthUserCode }}
                         </p>
                         <div class="mt-3 flex flex-wrap gap-2">
-                            <UButton color="primary" variant="soft"
+                            <AppButton ui
                                 type="button"
-                                class="inline-flex items-center rounded-[var(--tracer-radius-control)] border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-900 shadow-sm hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 focus-visible:ring-offset-2 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-50 dark:hover:bg-slate-900 dark:focus-visible:ring-slate-500 dark:focus-visible:ring-offset-slate-950"
+                                class="inline-flex items-center border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-900 shadow-sm hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 focus-visible:ring-offset-2 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-50 dark:hover:bg-slate-900 dark:focus-visible:ring-slate-500 dark:focus-visible:ring-offset-slate-950"
                                 @click="onGithubAuthCopyUrl"
                             >
                                 <AppIcon
                                     name="copy"
                                     class="mr-1 inline-block align-middle"
                                 />{{ t("common.copy") }} URL
-                            </UButton>
-                            <UButton color="primary" variant="soft"
+                            </AppButton>
+                            <AppButton ui
                                 type="button"
-                                class="inline-flex items-center rounded-[var(--tracer-radius-control)] border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-900 shadow-sm hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 focus-visible:ring-offset-2 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-50 dark:hover:bg-slate-900 dark:focus-visible:ring-slate-500 dark:focus-visible:ring-offset-slate-950"
+                                class="inline-flex items-center border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-900 shadow-sm hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 focus-visible:ring-offset-2 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-50 dark:hover:bg-slate-900 dark:focus-visible:ring-slate-500 dark:focus-visible:ring-offset-slate-950"
                                 @click="onGithubAuthCopyCode"
                             >
                                 <AppIcon
@@ -1371,7 +1029,7 @@
                                     class="mr-1 inline-block align-middle"
                                 />{{ t("common.copy") }}
                                 {{ t("settings.deviceCode") }}
-                            </UButton>
+                            </AppButton>
                         </div>
                     </div>
                     <LoadingSpinner
@@ -1385,6 +1043,7 @@
 </template>
 
 <script setup lang="ts">
+import { toErrorMessage } from '~/src/utils/error-message'
 import { getAccountRole } from '../src/composables/classrooms'
 import type { AccountRole } from '../src/composables/auth/account'
 import {
@@ -1443,7 +1102,7 @@ import {
   floatingChatSetEnabled,
   useFloatingChatPreference
 } from '../src/composables/floating-chat'
-import AppUpdateSettings from '../components/AppUpdateSettings.vue'
+import AppUpdateSettings from '../components/account/AppUpdateSettings.vue'
 import { openBillingPortal } from '../src/composables/billing'
 
 
@@ -1594,16 +1253,16 @@ const deleteAccountError = ref<string | null>(null)
 const deleteAccountConfirmation = ref('')
 const showDeleteAccountConfirmation = ref(false)
 
-// BYOK fields are intentionally not persisted yet.
-// We avoid storing plaintext secrets in SQLite/localStorage.
-const openAiKey = ref('')
-const anthropicKey = ref('')
-const geminiKey = ref('')
-const ollamaCloudKey = ref('')
+const providerApiKeyDrafts = reactive<Record<ProviderApiKeyId, string>>({
+  openai: '',
+  anthropic: '',
+  gemini: '',
+  ollama_cloud: '',
+  openai_compat: '',
+})
 
 const openAiCompatBaseURL = ref('')
 const openAiCompatModelId = ref('')
-const openAiCompatKey = ref('')
 const providerApiKeyClearTarget = ref<ProviderApiKeyId | null>(null)
 let openAiCompatDraftInitialized = false
 
@@ -1690,17 +1349,6 @@ const modelPickerQuery = ref('')
 const activeProviderId = ref<ProviderId | null>(null)
 const modelPickerHighlightedIndex = ref(0)
 
-function isRecord(v: unknown): v is Record<string, unknown> {
-  return typeof v === 'object' && v !== null
-}
-
-function toErrorMessage(err: unknown, fallback: string) {
-  if (typeof err === 'string') return err
-  if (err instanceof Error && typeof err.message === 'string') return err.message
-  if (isRecord(err) && typeof err.message === 'string') return err.message
-  return fallback
-}
-
 function toSafeErrorMessage(err: unknown, fallback: string) {
   return redactSensitiveText(toErrorMessage(err, fallback))
 }
@@ -1721,57 +1369,16 @@ function providerApiKeyClearDisabled(id: ProviderApiKeyId) {
   return busy.value || !providerApiKeyPresence.value[id]
 }
 
-function providerApiKeyDraftValue(id: ProviderApiKeyId) {
-  if (id === 'openai') return openAiKey.value
-  if (id === 'anthropic') return anthropicKey.value
-  if (id === 'gemini') return geminiKey.value
-  if (id === 'ollama_cloud') return ollamaCloudKey.value
-  return openAiCompatKey.value
-}
-
-function setProviderApiKeyDraft(id: ProviderApiKeyId, event: Event) {
-  const value = event.target instanceof HTMLInputElement ? event.target.value : ''
-  if (id === 'openai') openAiKey.value = value
-  else if (id === 'anthropic') anthropicKey.value = value
-  else if (id === 'gemini') geminiKey.value = value
-  else if (id === 'ollama_cloud') ollamaCloudKey.value = value
-  else openAiCompatKey.value = value
-}
-
-function providerApiKeyHasDraft(id: ProviderApiKeyId) {
-  return providerApiKeyDraftValue(id).trim().length > 0
-}
-
 function providerApiKeyHasPendingSave(id: ProviderApiKeyId) {
-  if (providerApiKeyHasDraft(id)) return true
-  return id === 'openai_compat' && openAiCompatConfigChanged()
+  return !!providerApiKeyDrafts[id].trim() || (id === 'openai_compat' && openAiCompatConfigChanged())
 }
 
-function providerApiKeyActionLabel(id: ProviderApiKeyId) {
-  if (providerApiKeyHasPendingSave(id)) return 'Save'
-  if (providerApiKeyPresence.value[id]) return 'Clear'
-  return 'Save'
-}
-
-function providerApiKeyActionText(id: ProviderApiKeyId) {
-  return providerApiKeyActionLabel(id) === 'Clear' ? t('common.clear') : t('common.save')
+function providerApiKeyAction(id: ProviderApiKeyId) {
+  return !providerApiKeyHasPendingSave(id) && providerApiKeyPresence.value[id] ? 'clear' : 'save'
 }
 
 function providerApiKeyActionDisabled(id: ProviderApiKeyId) {
-  if (busy.value) return true
-  if (providerApiKeyActionLabel(id) === 'Save') return !providerApiKeyHasPendingSave(id)
-  return !providerApiKeyPresence.value[id]
-}
-
-function providerApiKeyActionClass(id: ProviderApiKeyId) {
-  if (providerApiKeyActionLabel(id) === 'Clear') {
-    return 'inline-flex items-center rounded-md border border-red-200 bg-white px-3 py-2 text-sm font-medium text-red-700 shadow-sm hover:bg-red-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-400 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60 dark:border-red-900/40 dark:bg-slate-950 dark:text-red-200 dark:hover:bg-red-950/40 dark:focus-visible:ring-red-500 dark:focus-visible:ring-offset-slate-950'
-  }
-  return 'inline-flex items-center rounded-md border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-900 shadow-sm hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-50 dark:hover:bg-slate-900 dark:focus-visible:ring-slate-500 dark:focus-visible:ring-offset-slate-950'
-}
-
-function providerApiKeyDraft(id: ProviderApiKeyId): ProviderApiKeyDrafts {
-  return { [id]: providerApiKeyDraftValue(id) }
+  return busy.value || (!providerApiKeyPresence.value[id] && !providerApiKeyHasPendingSave(id))
 }
 
 function normalizedOpenAiCompatConfig(config?: OpenAiCompatConfig | null): OpenAiCompatConfig {
@@ -1792,22 +1399,6 @@ function openAiCompatConfigChanged() {
   const current = currentOpenAiCompatConfig()
   const saved = savedOpenAiCompatConfig.value
   return current.baseURL !== saved.baseURL || current.modelId !== saved.modelId
-}
-
-function markProviderApiKeysPresent(ids: ProviderApiKeyId[]) {
-  for (const id of ids) setProviderApiKeyPresence(id, true)
-}
-
-function markProviderApiKeyAbsent(id: ProviderApiKeyId) {
-  setProviderApiKeyPresence(id, false)
-}
-
-function clearProviderApiKeyDraft(id?: ProviderApiKeyId) {
-  if (!id || id === 'openai') openAiKey.value = ''
-  if (!id || id === 'anthropic') anthropicKey.value = ''
-  if (!id || id === 'gemini') geminiKey.value = ''
-  if (!id || id === 'ollama_cloud') ollamaCloudKey.value = ''
-  if (!id || id === 'openai_compat') openAiCompatKey.value = ''
 }
 
 function openProviderApiKeyClear(id: ProviderApiKeyId) {
@@ -2121,12 +1712,12 @@ async function onSaveProviderSecret(id: ProviderApiKeyId) {
     const shouldSaveOpenAiCompatConfig =
       id === 'openai_compat' && openAiCompatConfigChanged()
     const { saveProviderApiKeyDrafts } = await import('../src/composables/ai/provider-settings')
-    const result = await saveProviderApiKeyDrafts(providerApiKeyDraft(id), {
+    const result = await saveProviderApiKeyDrafts({ [id]: providerApiKeyDrafts[id] }, {
       openAiCompatConfig: shouldSaveOpenAiCompatConfig
         ? nextOpenAiCompatConfig
         : undefined
     })
-    markProviderApiKeysPresent(result.savedApiKeyIds)
+    for (const savedId of result.savedApiKeyIds) setProviderApiKeyPresence(savedId, true)
     if (result.savedApiKeyIds.length > 0) {
       const settings = await createSettingsRepo(await useTracerDb()).get()
       defaultModelId.value = settings.defaultModelId
@@ -2135,7 +1726,7 @@ async function onSaveProviderSecret(id: ProviderApiKeyId) {
     if (result.savedOpenAiCompatConfig) {
       setOpenAiCompatConnectionConfig(nextOpenAiCompatConfig)
     }
-    clearProviderApiKeyDraft(id)
+    providerApiKeyDrafts[id] = ''
   } catch (e: any) {
     error.value = toSafeErrorMessage(e, 'Failed to save provider secrets')
   } finally {
@@ -2164,8 +1755,8 @@ async function onConfirmProviderApiKeyClear() {
   try {
     const { clearProviderApiKey } = await import('../src/composables/ai/provider-settings')
     await clearProviderApiKey(target)
-    clearProviderApiKeyDraft(target)
-    markProviderApiKeyAbsent(target)
+    providerApiKeyDrafts[target] = ''
+    setProviderApiKeyPresence(target, false)
     providerApiKeyClearTarget.value = null
   } catch (e: any) {
     error.value = toSafeErrorMessage(e, 'Failed to clear provider API key')
@@ -2544,13 +2135,3 @@ async function onAccountSignOut() {
   }
 }
 </script>
-
-<style scoped>
-.tracer-page > section:not(#app-updates) {
-    padding-block: 17px;
-}
-
-.tracer-page > #app-updates {
-    padding-top: 10px;
-}
-</style>

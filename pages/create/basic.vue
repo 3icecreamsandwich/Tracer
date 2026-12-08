@@ -9,18 +9,18 @@
       @close="closeFactCheckAiError"
       @retry="retryFactCheck"
     />
-    <div class="tracer-page mx-auto max-w-3xl px-5 pb-24 pt-4 sm:px-8">
-      <div class="flex flex-wrap items-center justify-between gap-4">
-        <div class="flex min-w-0 items-center gap-4">
+    <div class="tracer-content tracer-content-form grid gap-4">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div class="flex min-w-0 items-center gap-3">
           <CreateModeIcon name="basic" class="h-10 w-10 shrink-0" />
-          <h1 class="text-2xl font-semibold">{{ t('home.basic') }}</h1>
+          <h1 class="tracer-page-title">{{ t('home.basic') }}</h1>
         </div>
 
-        <div class="flex shrink-0 flex-wrap items-center gap-2">
-          <UButton color="primary" variant="soft" aria-label="Delete all inputs" :disabled="busy || factCheckBusy" @click="clearInputsOpen = true"><AppIcon name="trash" /></UButton>
-          <UButton color="primary" variant="soft" aria-label="Import" :disabled="busy || factCheckBusy" @click="openImport"><AppIcon name="file-input" /></UButton>
-          <UButton color="primary" variant="soft" :disabled="busy || factCheckBusy" @click="onFactCheck"><LoadingSpinner v-if="factCheckBusy" size="sm" :label="t('factCheck.loading')" /><template v-else>{{ t('factCheck.title') }}</template></UButton>
-          <UButton color="primary" variant="solid"
+        <div class="flex flex-wrap items-center gap-1.5">
+          <AppButton ui aria-label="Delete all inputs" :disabled="busy || factCheckBusy" @click="clearInputsOpen = true"><AppIcon name="trash" /></AppButton>
+          <AppButton ui aria-label="Import" :disabled="busy || factCheckBusy" @click="openImport"><AppIcon name="file-input" /></AppButton>
+          <AppButton ui :disabled="busy || factCheckBusy" @click="onFactCheck"><LoadingSpinner v-if="factCheckBusy" size="sm" :label="t('factCheck.loading')" /><template v-else>{{ t('factCheck.title') }}</template></AppButton>
+          <AppButton ui variant="solid"
             type="button"
 
             :disabled="busy || factCheckBusy"
@@ -28,13 +28,13 @@
            size="md">
             <LoadingSpinner v-if="busy" size="sm" />
             <template v-else>{{ t('common.create') }}</template>
-          </UButton>
+          </AppButton>
         </div>
       </div>
 
-      <div class="basic-metadata mt-4 space-y-3 p-4">
+      <div class="basic-metadata tracer-panel grid gap-3 p-3">
         <div>
-          <label class="block text-sm font-medium" for="set-title">{{ t('create.title') }}</label>
+          <label class="mb-1.5 block text-sm font-bold" for="set-title">{{ t('create.title') }}</label>
           <UInput
             id="set-title"
             ref="titleEl"
@@ -46,161 +46,72 @@
         </div>
 
         <div>
-          <label class="block text-sm font-medium" for="set-description">{{ t('create.description') }}</label>
+          <label class="mb-1.5 block text-sm font-bold" for="set-description">{{ t('create.description') }}</label>
           <UTextarea
             id="set-description"
             v-model="description"
             :rows="2"
-            class="w-full mt-1 resize-y"
+            class="w-full resize-y"
           />
         </div>
       </div>
 
-      <AppDialog :open="clearInputsOpen" title="Delete all inputs?" close-label="Cancel" @close="clearInputsOpen = false"><p>Your current Basic draft will be cleared.</p><div class="mt-4 flex gap-2"><UButton color="error" @click="clearInputs">Delete all inputs</UButton><UButton variant="ghost" @click="clearInputsOpen = false">Cancel</UButton></div></AppDialog>
+      <AppDialog :open="clearInputsOpen" title="Delete all inputs?" close-label="Cancel" @close="clearInputsOpen = false"><p>Your current Basic draft will be cleared.</p><div class="mt-4 flex gap-2"><AppButton ui variant="solid" color="error" @click="clearInputs">Delete all inputs</AppButton><AppButton ui variant="ghost" @click="clearInputsOpen = false">Cancel</AppButton></div></AppDialog>
 
       <LazyFactCheckPanel
         v-if="factCheckBusy || factCheckResponse"
-        class="mt-4"
         :busy="factCheckBusy"
         :response="factCheckResponse"
       />
 
-      <div class="mt-4 space-y-3">
-        <h2 class="text-sm font-medium text-slate-700 dark:text-slate-200">{{ t('create.cards') }}</h2>
+      <section class="grid gap-3" aria-labelledby="basic-cards-heading">
+        <h2 id="basic-cards-heading" class="text-base font-semibold">{{ t('create.cards') }}</h2>
 
         <p v-if="formError" class="text-sm text-red-700 dark:text-red-300">
           {{ formError }}
         </p>
 
-        <div
+        <article
           v-for="(card, idx) in cards"
           :key="card.key"
-          class="basic-card p-4"
+          class="basic-card tracer-panel grid gap-2.5 p-3"
         >
-          <div class="flex items-start justify-between gap-3">
-            <p class="text-xs font-medium text-slate-500 dark:text-slate-400">{{ t('create.card', { number: idx + 1 }) }}</p>
-
-            <UButton color="primary" variant="soft"
+          <div class="flex items-center justify-between gap-2">
+            <h3 class="text-sm text-muted">{{ t('create.card', { number: idx + 1 }) }}</h3>
+            <AppButton
               v-if="cards.length > 1"
+              ui
+              variant="ghost"
               type="button"
-              class="rounded-[var(--tracer-radius-control)] border border-slate-200 bg-white px-2 py-1 text-xs font-medium text-slate-700 shadow-sm hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 focus-visible:ring-offset-2 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-200 dark:hover:bg-slate-900 dark:focus-visible:ring-slate-500 dark:focus-visible:ring-offset-slate-950"
+              class="text-muted"
               :disabled="busy"
               @click="removeCard(idx)"
             >
               {{ t('common.remove') }}
-            </UButton>
+            </AppButton>
           </div>
 
-          <div class="basic-card-fields mt-3 grid gap-4 sm:grid-cols-2">
-            <div>
-              <label class="block text-sm font-medium" :for="`term-${card.key}`">{{ t('create.term') }}</label>
-              <div class="mt-1 flex min-h-9 items-center gap-2">
-                <UButton color="primary" variant="soft"
-                  v-if="!card.frontImage"
-                  type="button"
+          <DraftCardFields
+            v-model="cards[idx]"
+            :card-number="idx + 1"
+            :busy="busy"
+            @insert-card="appendCardAndFocus(idx + 1)"
+            @open-image-picker="openImagePicker"
+            @image-picked="onImagePicked"
+          />
+        </article>
 
-                  :disabled="busy"
-                  :aria-label="`Add image to term for card ${idx + 1}`"
-                  @click="openImagePicker(card.key, 'frontImage')"
-                 size="md">
-                  <AppIcon name="image-plus" />
-                </UButton>
-                <p
-                  v-else
-                  class="truncate text-xs font-medium text-slate-600 dark:text-slate-300"
-                  :title="card.frontImage.filename"
-                >
-                  {{ card.frontImage.filename }}
-                </p>
-                <label v-if="card.frontImage" class="text-xs font-medium text-slate-600 dark:text-slate-300" :for="`term-image-alt-${card.key}`">Image description</label>
-                <UInput
-                  v-if="card.frontImage"
-                  :id="`term-image-alt-${card.key}`"
-                  v-model="card.frontImage.altText"
-                  type="text"
-                  maxlength="500"
-                  placeholder="Describe this image for screen readers"
-                  class="w-full max-w-sm"
-                />
-                <input
-                  :id="imageInputId(card.key, 'frontImage')"
-                  class="sr-only"
-                  type="file"
-                  :accept="imageAccept"
-                  @change="onImagePicked($event, card.key, 'frontImage')"
-                />
-              </div>
-              <UInput
-                :id="`term-${card.key}`"
-                v-model="card.front"
-                type="text"
-                autocomplete="off"
-                class="w-full mt-2"
-                @keydown="onCardKeydown($event, idx)"
-              />
-            </div>
-
-            <div>
-              <label class="block text-sm font-medium" :for="`definition-${card.key}`">{{ t('create.definition') }}</label>
-              <div class="mt-1 flex min-h-9 items-center gap-2">
-                <UButton color="primary" variant="soft"
-                  v-if="!card.backImage"
-                  type="button"
-
-                  :disabled="busy"
-                  :aria-label="`Add image to definition for card ${idx + 1}`"
-                  @click="openImagePicker(card.key, 'backImage')"
-                 size="md">
-                  <AppIcon name="image-plus" />
-                </UButton>
-                <p
-                  v-else
-                  class="truncate text-xs font-medium text-slate-600 dark:text-slate-300"
-                  :title="card.backImage.filename"
-                >
-                  {{ card.backImage.filename }}
-                </p>
-                <label v-if="card.backImage" class="text-xs font-medium text-slate-600 dark:text-slate-300" :for="`definition-image-alt-${card.key}`">Image description</label>
-                <UInput
-                  v-if="card.backImage"
-                  :id="`definition-image-alt-${card.key}`"
-                  v-model="card.backImage.altText"
-                  type="text"
-                  maxlength="500"
-                  placeholder="Describe this image for screen readers"
-                  class="w-full max-w-sm"
-                />
-                <input
-                  :id="imageInputId(card.key, 'backImage')"
-                  class="sr-only"
-                  type="file"
-                  :accept="imageAccept"
-                  @change="onImagePicked($event, card.key, 'backImage')"
-                />
-              </div>
-              <UTextarea
-                :id="`definition-${card.key}`"
-                v-model="card.back"
-                :rows="2"
-                class="w-full mt-2 resize-y"
-                @keydown="onCardKeydown($event, idx)"
-              />
-            </div>
-          </div>
-        </div>
-
-        <div class="pt-2">
-          <UButton color="primary" variant="soft"
-            type="button"
-            class="inline-flex items-center justify-center rounded-[var(--tracer-radius-control)] border border-slate-200 bg-white px-4 py-2.5 text-sm font-medium text-slate-900 shadow-sm hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 focus-visible:ring-offset-2 disabled:opacity-60 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-50 dark:hover:bg-slate-900 dark:focus-visible:ring-slate-500 dark:focus-visible:ring-offset-slate-950"
-            :disabled="busy"
-            aria-label="Add card"
-            @click="appendCardAndFocus(cards.length)"
-          >
-            +
-          </UButton>
-        </div>
-      </div>
+        <AppButton
+          ui
+          type="button"
+          class="justify-self-start"
+          :disabled="busy"
+          @click="appendCardAndFocus(cards.length)"
+        >
+          <AppIcon name="plus" />
+          {{ t('create.addCard') }}
+        </AppButton>
+      </section>
     </div>
 
     <BaseModal
@@ -234,14 +145,14 @@
         </ul>
       </div>
       <div class="mt-4 flex flex-wrap gap-2">
-        <UButton color="primary" variant="soft"
+        <AppButton ui
           type="button"
-          class="inline-flex items-center rounded-[var(--tracer-radius-control)] bg-slate-900 px-4 py-2.5 text-sm font-medium text-white shadow-sm hover:bg-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 focus-visible:ring-offset-2 disabled:opacity-60 dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-white dark:focus-visible:ring-slate-500 dark:focus-visible:ring-offset-slate-950"
+          class="inline-flex items-center bg-slate-900 px-4 py-2.5 text-sm font-medium text-white shadow-sm hover:bg-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 focus-visible:ring-offset-2 disabled:opacity-60 dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-white dark:focus-visible:ring-slate-500 dark:focus-visible:ring-offset-slate-950"
           :disabled="busy || !importText.trim()"
           @click="importFromText"
         >
           {{ t('common.import') }} {{ t('create.cards') }}
-        </UButton>
+        </AppButton>
       </div>
     </BaseModal>
 
@@ -255,31 +166,17 @@
 </template>
 
 <script setup lang="ts">
+import { toErrorMessage } from '~/src/utils/error-message'
 import { lockGetStatus } from '~/src/composables/lock'
 import { useLockSession } from '~/src/composables/lock-session'
 import { createProfileRepo, createSettingsRepo, createSetsRepo, useTracerDb } from '~/src/composables/db'
 import { syncPrivateSets } from '~/src/composables/private-set-sync'
 import { useAppLanguage } from '~/src/composables/language'
 import { normalizeTerms, parseTermsDelimited, type TermInput, TermsValidationError } from '~/src/composables/db/validators'
-import type { TermImage } from '~/src/composables/db/types'
-import { optimizeTermImage } from '~/src/composables/images/optimize-term-image'
-import {
-  findDuplicateCardIssues,
-  type DuplicateCardIssue
-} from '~/src/composables/cards/duplicates'
+import { createBlankDraftCard, useDraftCards } from '~/src/composables/cards/draft-cards'
 import { useFactCheck } from '~/src/composables/ai/use-fact-check'
 
 const { language, t } = useAppLanguage()
-
-type DraftCardRow = {
-  key: string
-  front: string
-  back: string
-  frontImage?: TermImage | null
-  backImage?: TermImage | null
-}
-
-type CardImageSide = 'frontImage' | 'backImage'
 
 const router = useRouter()
 const { unlockedThisSession, markLocked, markUnlocked } = useLockSession()
@@ -287,24 +184,31 @@ const { unlockedThisSession, markLocked, markUnlocked } = useLockSession()
 const clearInputsOpen = ref(false)
 function clearInputs() {
   title.value = ''; description.value = ''
-  cards.value = [{ key: crypto.randomUUID(), front: '', back: '' }]
+  cards.value = [createBlankDraftCard()]
   formError.value = null; clearInputsOpen.value = false
 }
 const title = ref('')
 const description = ref('')
-const cards = ref<DraftCardRow[]>([{ key: crypto.randomUUID(), front: '', back: '' }])
-const imageAccept = 'image/png,image/jpeg,image/svg+xml,.png,.jpg,.jpeg,.svg'
 
 const busy = ref(false)
 const defaultModelId = ref<string | null>(null)
 const fallbackModelIds = ref<string[]>([])
 const formError = ref<string | null>(null)
+const {
+  cards,
+  appendCardAndFocus,
+  removeCard,
+  duplicateReviewOpen,
+  duplicateIssues,
+  requestDuplicateReview,
+  closeDuplicateReview,
+  confirmDuplicateReview,
+  openImagePicker,
+  onImagePicked,
+} = useDraftCards(formError)
 const isImportOpen = ref(false)
 const importText = ref('')
 const importError = ref<string | null>(null)
-const duplicateReviewOpen = ref(false)
-const duplicateIssues = ref<DuplicateCardIssue[]>([])
-let duplicateReviewContinuation: (() => void) | null = null
 
 const titleEl = ref<{ inputRef: HTMLInputElement } | null>(null)
 const importTextareaEl = ref<{ textareaRef: HTMLTextAreaElement } | null>(null)
@@ -319,41 +223,12 @@ const {
   closeAiError: closeFactCheckAiError
 } = useFactCheck({ language, defaultModelId, fallbackModelIds })
 
-function isRecord(v: unknown): v is Record<string, unknown> {
-  return typeof v === 'object' && v !== null
-}
-
-function toErrorMessage(err: unknown, fallback: string) {
-  if (typeof err === 'string') return err
-  if (err instanceof Error && typeof err.message === 'string') return err.message
-  if (isRecord(err) && typeof err.message === 'string') return err.message
-  return fallback
-}
-
 async function onFactCheck() {
   await runFactCheck({
     title: title.value,
     description: description.value,
     cards: cards.value.map((card) => ({ front: card.front, back: card.back }))
   })
-}
-
-function appendBlankCard() {
-  cards.value = [...cards.value, { key: crypto.randomUUID(), front: '', back: '' }]
-}
-
-async function appendCardAndFocus(nextIndex: number) {
-  appendBlankCard()
-  await nextTick()
-  const next = cards.value[nextIndex]
-  const el = document.getElementById(`term-${next.key}`)
-  if (el instanceof HTMLInputElement) el.focus()
-}
-
-function removeCard(index: number) {
-  const next = cards.value.slice()
-  next.splice(index, 1)
-  cards.value = next.length ? next : [{ key: crypto.randomUUID(), front: '', back: '' }]
 }
 
 function appendImportedCards(termInputs: TermInput[]) {
@@ -370,106 +245,6 @@ function appendImportedCards(termInputs: TermInput[]) {
       backImage: term.backImage ?? null
     }))
   ]
-}
-
-function ensureOneDraftCard() {
-  if (cards.value.length > 0) return
-  cards.value = [{ key: crypto.randomUUID(), front: '', back: '' }]
-}
-
-function currentDuplicateIssues() {
-  return findDuplicateCardIssues(cards.value)
-}
-
-function requestDuplicateReview(continuation?: () => void) {
-  const issues = currentDuplicateIssues()
-  if (issues.length === 0) return false
-  duplicateIssues.value = issues
-  duplicateReviewContinuation = continuation ?? null
-  duplicateReviewOpen.value = true
-  return true
-}
-
-function closeDuplicateReview() {
-  duplicateReviewOpen.value = false
-  duplicateReviewContinuation = null
-}
-
-function confirmDuplicateReview(decisions: Record<string, 'keep' | 'remove'>) {
-  const removeIndexes = new Set(
-    duplicateIssues.value
-      .filter((issue) => decisions[issue.id] === 'remove')
-      .map((issue) => issue.cardIndex)
-  )
-
-  if (removeIndexes.size > 0) {
-    cards.value = cards.value.filter((_, index) => !removeIndexes.has(index))
-    ensureOneDraftCard()
-  }
-
-  const next = duplicateReviewContinuation
-  duplicateReviewOpen.value = false
-  duplicateReviewContinuation = null
-  duplicateIssues.value = []
-  next?.()
-}
-
-function imageInputId(cardKey: string, side: CardImageSide) {
-  return `${side}-${cardKey}`
-}
-
-function openImagePicker(cardKey: string, side: CardImageSide) {
-  formError.value = null
-  const el = document.getElementById(imageInputId(cardKey, side))
-  if (el instanceof HTMLInputElement) el.click()
-}
-
-function detectImageMimeType(file: File): string | null {
-  const declared = file.type.toLowerCase()
-  if (declared === 'image/jpg') return 'image/jpeg'
-  if (declared === 'image/png' || declared === 'image/jpeg' || declared === 'image/svg+xml') {
-    return declared
-  }
-
-  const name = file.name.toLowerCase()
-  if (name.endsWith('.png')) return 'image/png'
-  if (name.endsWith('.jpg') || name.endsWith('.jpeg')) return 'image/jpeg'
-  if (name.endsWith('.svg')) return 'image/svg+xml'
-  return null
-}
-
-async function onImagePicked(e: Event, cardKey: string, side: CardImageSide) {
-  formError.value = null
-  const input = e.target
-  if (!(input instanceof HTMLInputElement)) return
-  const file = input.files?.[0]
-  input.value = ''
-  if (!file) return
-
-  const mimeType = detectImageMimeType(file)
-  if (!mimeType) {
-    formError.value = 'Choose a PNG, JPEG, or SVG image.'
-    return
-  }
-
-  try {
-    const optimized = await optimizeTermImage(file, mimeType)
-    const next = cards.value.slice()
-    const index = next.findIndex((card) => card.key === cardKey)
-    const card = next[index]
-    if (!card) return
-    next[index] = {
-      ...card,
-      [side]: {
-        filename: file.name,
-        mimeType: optimized.mimeType,
-        dataUrl: optimized.dataUrl
-      }
-    }
-    cards.value = next
-  } catch (err) {
-    formError.value = toErrorMessage(err, 'Failed to add image.')
-  }
 }
 
 function openImport() {
@@ -508,16 +283,6 @@ function importFromText() {
   } catch (e) {
     importError.value = toErrorMessage(e, 'Failed to import cards.')
   }
-}
-
-function isCtrlOrMetaEnter(e: KeyboardEvent) {
-  return e.key === 'Enter' && (e.metaKey || e.ctrlKey)
-}
-
-async function onCardKeydown(e: KeyboardEvent, index: number) {
-  if (!isCtrlOrMetaEnter(e)) return
-  e.preventDefault()
-  await appendCardAndFocus(index + 1)
 }
 
 function validateInputs(): { title: string; description: string | null; termInputs: TermInput[] } {
@@ -618,14 +383,3 @@ onMounted(async () => {
   }
 })
 </script>
-
-<style scoped>
-.basic-card-fields > div { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:8px; align-content:start; }
-.basic-card-fields > div > label { grid-column:1 / -1; }
-.basic-card-fields > div > .mt-1 { grid-column:2; grid-row:2; margin-top:0; }
-.basic-card-fields > div > .mt-2 { grid-column:1; grid-row:2; margin-top:0; }
-.basic-metadata,.basic-card { border-radius:var(--tracer-radius-surface); background:var(--ui-bg-muted); }
-.basic-metadata :deep(input),.basic-metadata :deep(textarea),.basic-card :deep(input:not([type=file])),.basic-card :deep(textarea) { background:var(--tracer-field); box-shadow:inset 0 0 0 1px var(--ui-border-muted); }
-.basic-card-fields :deep(input:not([type=file])) { height:64px; }
-.basic-card-fields > div > .mt-1 { align-self:center; }
-</style>

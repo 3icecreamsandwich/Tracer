@@ -5,7 +5,7 @@ const migration = readFileSync(
   new URL('../../supabase/migrations/20260916045145_preserve_publications_on_account_delete.sql', import.meta.url),
   'utf8',
 )
-const dialog = readFileSync(new URL('../../components/DeleteAccountDialog.vue', import.meta.url), 'utf8')
+const dialog = readFileSync(new URL('../../components/account/DeleteAccountDialog.vue', import.meta.url), 'utf8')
 
 describe('account deletion', () => {
   it('preserves and anonymizes published sets before deleting only the authenticated user', () => {

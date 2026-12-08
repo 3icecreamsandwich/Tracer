@@ -1,0 +1,116 @@
+<template>
+  <BaseModal
+    :open="Boolean(open)"
+    :title="(t('duplicates.title'))"
+    title-class="text-3xl font-semibold"
+    panel-class="max-w-3xl"
+    :close-label="t('common.close')"
+    @close="emit('cancel')"
+  >
+    <div class="mt-3 grid max-h-[55vh] gap-2 overflow-auto">
+      <div
+        v-for="issue in issues"
+        :key="issue.id"
+        class="grid gap-3 rounded-(--tracer-radius-control) bg-muted p-3 sm:grid-cols-[1fr_auto]"
+      >
+        <div class="min-w-0">
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="rounded-[var(--tracer-radius-control)] border border-slate-200 bg-slate-50 px-2 py-1 text-xs font-medium text-slate-700 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200">
+              {{ issue.side === 'term' ? t('create.term') : t('create.definition') }}
+            </span>
+            <span class="text-sm font-medium text-slate-900 dark:text-slate-50">
+              {{ t('duplicates.cardLabel', { number: issue.cardIndex + 1 }) }}
+            </span>
+          </div>
+          <p class="mt-2 break-words text-sm text-slate-700 dark:text-slate-200">
+            {{ issue.value }}
+          </p>
+          <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">
+            {{ t('duplicates.matchesCards', { cards: issue.duplicateCardIndexes.map((index) => index + 1).join(', ') }) }}
+          </p>
+        </div>
+        <div class="flex items-center justify-end gap-2">
+          <AppButton ui
+            type="button"
+            class="inline-flex h-9 w-9 items-center justify-center border text-base font-semibold shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 focus-visible:ring-offset-2"
+            :class="decisionFor(issue.id) === 'keep'
+              ? 'border-slate-950 bg-slate-950 text-white dark:border-white dark:bg-white dark:text-slate-950'
+              : 'border-slate-200 bg-white text-slate-500 hover:bg-slate-50 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-300 dark:hover:bg-slate-900'"
+            :aria-label="t('duplicates.keepCard', { number: issue.cardIndex + 1 })"
+            @click="setDecision(issue.id, 'keep')"
+          >
+            &#10003;
+          </AppButton>
+          <AppButton ui
+            type="button"
+            class="inline-flex h-9 w-9 items-center justify-center border text-base font-semibold shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 focus-visible:ring-offset-2"
+            :class="decisionFor(issue.id) === 'remove'
+              ? 'border-red-600 bg-white text-red-700 dark:border-red-500 dark:bg-slate-950 dark:text-red-300'
+              : 'border-slate-200 bg-white text-slate-500 hover:bg-slate-50 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-300 dark:hover:bg-slate-900'"
+            :aria-label="t('duplicates.removeCard', { number: issue.cardIndex + 1 })"
+            @click="setDecision(issue.id, 'remove')"
+          >
+            &times;
+          </AppButton>
+        </div>
+      </div>
+    </div>
+
+    <div class="mt-4 flex flex-wrap justify-end gap-2">
+      <AppButton ui
+        type="button"
+        class="inline-flex items-center border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-900 shadow-sm hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 focus-visible:ring-offset-2 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-50 dark:hover:bg-slate-900"
+        @click="emit('cancel')"
+      >
+        {{ t('common.cancel') }}
+      </AppButton>
+      <AppButton ui
+        type="button"
+        class="inline-flex items-center bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 focus-visible:ring-offset-2 dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-white"
+        @click="confirm"
+      >
+        {{ t('duplicates.continue') }}
+      </AppButton>
+    </div>
+  </BaseModal>
+</template>
+
+<script setup lang="ts">
+import type { DuplicateCardIssue } from '~/src/composables/cards/duplicates'
+import { useAppLanguage } from '~/src/composables/language'
+
+type DuplicateDecision = 'keep' | 'remove'
+
+const props = defineProps<{
+  open: boolean
+  issues: DuplicateCardIssue[]
+}>()
+
+const emit = defineEmits<{
+  cancel: []
+  confirm: [decisions: Record<string, DuplicateDecision>]
+}>()
+
+const { t } = useAppLanguage()
+const decisions = ref<Record<string, DuplicateDecision>>({})
+
+watch(
+  () => props.issues,
+  (issues) => {
+    decisions.value = Object.fromEntries(issues.map((issue) => [issue.id, 'keep']))
+  },
+  { immediate: true }
+)
+
+function decisionFor(issueId: string) {
+  return decisions.value[issueId] ?? 'keep'
+}
+
+function setDecision(issueId: string, decision: DuplicateDecision) {
+  decisions.value = { ...decisions.value, [issueId]: decision }
+}
+
+function confirm() {
+  emit('confirm', decisions.value)
+}
+</script>

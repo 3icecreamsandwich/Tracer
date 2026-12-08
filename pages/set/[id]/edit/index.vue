@@ -13,55 +13,67 @@
       @close="closeFactCheckAiError"
       @retry="retryFactCheck"
     />
-    <div class="tracer-page mx-auto max-w-3xl px-5 py-8 sm:px-8">
+    <div class="tracer-content tracer-content-form">
       <div class="tracer-page-toolbar flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 class="text-3xl font-semibold">{{ t('common.edit') }} {{ t('home.setKind') }}</h1>
+          <h1 class="tracer-page-title">{{ t('common.edit') }} {{ t('home.setKind') }}</h1>
         </div>
 
-        <div class="flex shrink-0 flex-wrap items-center gap-2">
-          <UButton v-if="(publication || isPublishedEdit) && !isWebPreview" color="error" variant="soft" :disabled="busy || initialLoading" @click="unpublishOpen = true" aria-label="Unpublish"><AppIcon name="publish" class="sm:hidden" /><span class="hidden sm:inline">Unpublish</span></UButton>
-          <UButton color="primary" variant="soft"
+        <div class="flex shrink-0 flex-wrap items-center gap-1.5">
+          <AppButton
+            v-if="(publication || isPublishedEdit) && !isWebPreview"
+            ui
+            color="error"
+            class="edit-icon-button"
+            :disabled="busy || initialLoading"
+            aria-label="Unpublish"
+            title="Unpublish"
+            @click="unpublishOpen = true"
+          >
+            <AppIcon name="publish" :size="22" />
+          </AppButton>
+          <AppButton
             v-if="!isPublishedEdit"
-            type="button"
-
-            :disabled="busy || factCheckBusy || !setId"
+            ui
+            class="edit-icon-button"
+            :disabled="busy || factCheckBusy || initialLoading || !setId"
+            :aria-label="t('factCheck.title')"
+            :title="t('factCheck.title')"
             @click="onFactCheck"
-           size="md">
+          >
             <LoadingSpinner v-if="factCheckBusy" size="sm" :label="t('factCheck.loading')" />
-            <template v-else><AppIcon name="check" class="sm:hidden" /><span class="hidden sm:inline">{{ t('factCheck.title') }}</span><span class="sr-only sm:hidden">{{ t('factCheck.title') }}</span></template>
-          </UButton>
-          <UButton color="primary" variant="soft"
+            <AppIcon v-else name="check" :size="22" />
+          </AppButton>
+          <AppButton
             v-if="!isPublishedEdit"
-            type="button"
-            class="inline-flex items-center rounded-[var(--tracer-radius-control)] border border-red-200 bg-white px-4 py-2.5 text-sm font-semibold text-red-700 shadow-sm hover:bg-red-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-400 focus-visible:ring-offset-2 disabled:opacity-60 dark:border-red-900/40 dark:bg-slate-950 dark:text-red-200 dark:hover:bg-red-950/40 dark:focus-visible:ring-red-500 dark:focus-visible:ring-offset-slate-950"
-            :disabled="busy || factCheckBusy || !setId"
+            ui
+            color="error"
+            class="edit-icon-button"
+            :disabled="busy || factCheckBusy || initialLoading || !setId"
+            :aria-label="t('common.delete')"
+            :title="t('common.delete')"
             @click="openDelete"
           >
-            <AppIcon name="trash" class="sm:hidden" /><span class="hidden sm:inline">{{ t('common.delete') }}</span><span class="sr-only sm:hidden">{{ t('common.delete') }}</span>
-          </UButton>
-          <UButton color="primary" variant="solid"
-            type="button"
-
-            :disabled="busy || factCheckBusy || !setId"
+            <AppIcon name="trash" :size="22" />
+          </AppButton>
+          <AppButton
+            color="primary"
+            class="edit-update-button"
+            :busy="busy"
+            :disabled="factCheckBusy || initialLoading || Boolean(loadError) || !setId"
             @click="onUpdate()"
-           size="md">
-            <LoadingSpinner v-if="busy" size="sm" />
-            <template v-else><AppIcon name="check" class="sm:hidden" /><span class="hidden sm:inline">{{ isPublishedEdit ? 'Publish changes' : t('common.update') }}</span><span class="sr-only sm:hidden">{{ isPublishedEdit ? 'Publish changes' : t('common.update') }}</span></template>
-          </UButton>
+          >
+            {{ t('common.update') }}
+          </AppButton>
         </div>
       </div>
 
       <p v-if="draftRecovered" role="status" class="mt-4 text-sm text-amber-700 dark:text-amber-300">
         Recovered an unsaved draft. Review it before saving.
-        <UButton color="primary" variant="soft" type="button" class="underline" :disabled="busy" @click="discardRecoveredDraft">Discard draft</UButton>
+        <AppButton ui type="button" class="underline" :disabled="busy" @click="discardRecoveredDraft">Discard draft</AppButton>
       </p>
-      <section v-if="publication && !isWebPreview" class="mt-6 flex flex-wrap items-center justify-between gap-4 rounded-[var(--tracer-radius-surface)] border border-orange-200 bg-orange-50/50 p-4 dark:border-orange-900 dark:bg-orange-950/20">
-
-        <AppButton variant="white" :busy="busy" :disabled="factCheckBusy" @click="onUpdate(false, true)"><AppIcon name="publish" />{{ t('public.updateVersion') }}</AppButton>
-        <p v-if="publicationMessage" role="status" class="w-full text-sm">{{ publicationMessage }}</p>
-      </section>
-      <p v-if="publicationLookupFailed" role="status" class="mt-4 text-sm text-slate-500">{{ t('public.loadFailed') }} <UButton color="primary" variant="soft" type="button" class="underline" @click="loadPublication">{{ t('common.retry') }}</UButton></p>
+      <p v-if="publicationMessage" role="status" class="mt-4 text-sm">{{ publicationMessage }}</p>
+      <p v-if="publicationLookupFailed" role="status" class="mt-4 text-sm text-slate-500">{{ t('public.loadFailed') }} <AppButton ui type="button" class="underline" @click="loadPublication">{{ t('common.retry') }}</AppButton></p>
 
       <p v-if="loadError" class="mt-6 text-sm text-red-700 dark:text-red-300">
         {{ loadError }}
@@ -77,7 +89,7 @@
         </p>
 
         <div>
-          <label class="block text-sm font-medium" for="set-title">{{ t('create.title') }}</label>
+          <label class="block text-sm font-bold" for="set-title">{{ t('create.title') }}</label>
           <UInput
             id="set-title"
             ref="titleEl"
@@ -89,7 +101,7 @@
         </div>
 
         <div>
-          <label class="block text-sm font-medium" for="set-description">{{ t('create.description') }}</label>
+          <label class="block text-sm font-bold" for="set-description">{{ t('create.description') }}</label>
           <UTextarea
             id="set-description"
             ref="descriptionEl"
@@ -99,46 +111,6 @@
           />
         </div>
 
-        <fieldset>
-          <legend class="block text-sm font-medium">Set icon</legend>
-          <div class="mt-2 grid grid-cols-5 gap-3 sm:grid-cols-9">
-            <UButton color="primary" variant="soft"
-              v-for="(option, index) in setIconOptions"
-              :key="option.key"
-              type="button"
-              class="flex w-full aspect-square items-center justify-center rounded-[var(--tracer-radius-control)] border-2 bg-white !p-1.5 transition hover:-translate-y-0.5 hover:border-orange-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-300 dark:bg-slate-950"
-              :class="iconKey === option.key ? 'border-orange-500 ring-2 ring-orange-100 dark:ring-orange-950' : 'border-transparent'"
-              :aria-label="`Choose set icon ${index + 1}`"
-              :aria-pressed="iconKey === option.key"
-              @click="iconKey = option.key"
-            >
-              <SetIcon :name="option.key" :tone="iconKey === option.key ? iconTone : 'original'" class="!h-10 !w-10 transition" />
-            </UButton>
-          </div>
-        </fieldset>
-
-        <fieldset>
-          <legend class="block text-sm font-medium">Icon color</legend>
-          <div class="mt-2 flex flex-wrap items-center gap-3">
-            <UButton color="primary" variant="soft"
-              v-for="tone in setIconToneOptions"
-              :key="tone.key"
-              type="button"
-              class="h-9 w-9 rounded-full border-2 border-white shadow-sm ring-1 transition hover:scale-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2"
-              :class="iconTone === tone.key ? 'ring-2 ring-red-500 ring-offset-2' : 'ring-slate-300 hover:ring-red-300 dark:ring-slate-700'"
-              :style="{ background: tone.swatch }"
-              :aria-label="`${tone.label} icon color`"
-              :aria-pressed="iconTone === tone.key"
-              :title="tone.label"
-              @click="iconTone = tone.key"
-            />
-            <div class="ml-1 flex items-center gap-2 rounded-[var(--tracer-radius-surface)] border border-slate-200 bg-white px-3 py-2 dark:border-slate-800 dark:bg-slate-950">
-              <SetIcon :name="iconKey" :tone="iconTone" class="h-10 w-10 transition" />
-              <span class="text-sm font-medium text-slate-700 dark:text-slate-200">{{ setIconToneOptions.find((tone) => tone.key === iconTone)?.label }}</span>
-            </div>
-          </div>
-        </fieldset>
-
         <FactCheckPanel
           :busy="factCheckBusy"
           :response="factCheckResponse"
@@ -146,7 +118,7 @@
 
         <div class="pt-4">
           <div class="flex items-center justify-between gap-3">
-            <h2 class="text-sm font-medium text-slate-700 dark:text-slate-200">{{ t('create.cards') }}</h2>
+            <h2 class="text-sm font-bold text-slate-700 dark:text-slate-200">{{ t('create.cards') }}</h2>
             <span class="rounded-full border border-slate-200 bg-slate-50 px-2 py-1 text-xs font-medium text-slate-700 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200">
               {{ cards.length }}
             </span>
@@ -160,147 +132,49 @@
             <div
               v-for="(card, idx) in cards"
               :key="card.key"
-              class="rounded-[var(--tracer-radius-surface)] border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-950"
+              class="tracer-panel p-4"
             >
               <div class="flex items-start justify-between gap-3">
                 <p class="text-xs font-medium text-slate-500 dark:text-slate-400">{{ t('create.card', { number: idx + 1 }) }}</p>
-                <UButton color="primary" variant="soft"
+                <AppButton
                   v-if="cards.length > 1"
-                  type="button"
-                  class="rounded-[var(--tracer-radius-control)] border border-slate-200 bg-white px-2 py-1 text-xs font-medium text-slate-700 shadow-sm hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 focus-visible:ring-offset-2 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-200 dark:hover:bg-slate-900 dark:focus-visible:ring-slate-500 dark:focus-visible:ring-offset-slate-950"
+                  ui
+                  variant="ghost"
+                  size="sm"
                   :disabled="busy"
+                  :aria-label="t('common.remove')"
+                  :title="t('common.remove')"
                   @click="removeCard(idx)"
                 >
                   {{ t('common.remove') }}
-                </UButton>
+                </AppButton>
               </div>
 
-              <div class="mt-3 space-y-3">
-                <div>
-                  <label class="block text-sm font-medium" :for="`term-${card.key}`">{{ t('create.term') }}</label>
-                  <div class="mt-1 flex min-h-9 items-center gap-2">
-                    <UButton color="primary" variant="soft"
-                      v-if="!card.frontImage"
-                      type="button"
-
-                      :disabled="busy"
-                      :aria-label="`Add image to term for card ${idx + 1}`"
-                      @click="openImagePicker(card.key, 'frontImage')"
-                     size="md">
-                      {{ t('create.addImage') }}
-                    </UButton>
-                    <template v-else>
-                      <p
-                        class="truncate text-xs font-medium text-slate-600 dark:text-slate-300"
-                        :title="card.frontImage.filename"
-                      >
-                        {{ card.frontImage.filename }}
-                      </p>
-                      <label class="text-xs font-medium text-slate-600 dark:text-slate-300" :for="`term-image-alt-${card.key}`">Image description</label>
-                      <UInput
-                        :id="`term-image-alt-${card.key}`"
-                        v-model="card.frontImage.altText"
-                        type="text"
-                        maxlength="500"
-                        placeholder="Describe this image for screen readers"
-                        class="w-full max-w-sm"
-                      />
-                      <UButton color="primary" variant="soft"
-                        type="button"
-                        class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-[var(--tracer-radius-control)] border border-slate-200 bg-white text-xs font-medium text-slate-700 shadow-sm hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 focus-visible:ring-offset-2 disabled:opacity-60 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-200 dark:hover:bg-slate-900 dark:focus-visible:ring-slate-500 dark:focus-visible:ring-offset-slate-950"
-                        :disabled="busy"
-                        :aria-label="`Remove image from term for card ${idx + 1}`"
-                        @click="removeImage(card.key, 'frontImage')"
-                      >
-                        x
-                      </UButton>
-                    </template>
-                    <input
-                      :id="imageInputId(card.key, 'frontImage')"
-                      class="sr-only"
-                      type="file"
-                      :accept="imageAccept"
-                      @change="onImagePicked($event, card.key, 'frontImage')"
-                    />
-                  </div>
-                  <UInput
-                    :id="`term-${card.key}`"
-                    v-model="card.front"
-                    type="text"
-                    autocomplete="off"
-                    class="w-full mt-2"
-                    @keydown="onCardKeydown($event, idx)"
-                  />
-                </div>
-
-                <div>
-                  <label class="block text-sm font-medium" :for="`definition-${card.key}`">{{ t('create.definition') }}</label>
-                  <div class="mt-1 flex min-h-9 items-center gap-2">
-                    <UButton color="primary" variant="soft"
-                      v-if="!card.backImage"
-                      type="button"
-
-                      :disabled="busy"
-                      :aria-label="`Add image to definition for card ${idx + 1}`"
-                      @click="openImagePicker(card.key, 'backImage')"
-                     size="md">
-                      {{ t('create.addImage') }}
-                    </UButton>
-                    <template v-else>
-                      <p
-                        class="truncate text-xs font-medium text-slate-600 dark:text-slate-300"
-                        :title="card.backImage.filename"
-                      >
-                        {{ card.backImage.filename }}
-                      </p>
-                      <label class="text-xs font-medium text-slate-600 dark:text-slate-300" :for="`definition-image-alt-${card.key}`">Image description</label>
-                      <UInput
-                        :id="`definition-image-alt-${card.key}`"
-                        v-model="card.backImage.altText"
-                        type="text"
-                        maxlength="500"
-                        placeholder="Describe this image for screen readers"
-                        class="w-full max-w-sm"
-                      />
-                      <UButton color="primary" variant="soft"
-                        type="button"
-                        class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-[var(--tracer-radius-control)] border border-slate-200 bg-white text-xs font-medium text-slate-700 shadow-sm hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 focus-visible:ring-offset-2 disabled:opacity-60 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-200 dark:hover:bg-slate-900 dark:focus-visible:ring-slate-500 dark:focus-visible:ring-offset-slate-950"
-                        :disabled="busy"
-                        :aria-label="`Remove image from definition for card ${idx + 1}`"
-                        @click="removeImage(card.key, 'backImage')"
-                      >
-                        x
-                      </UButton>
-                    </template>
-                    <input
-                      :id="imageInputId(card.key, 'backImage')"
-                      class="sr-only"
-                      type="file"
-                      :accept="imageAccept"
-                      @change="onImagePicked($event, card.key, 'backImage')"
-                    />
-                  </div>
-                  <UTextarea
-                    :id="`definition-${card.key}`"
-                    v-model="card.back"
-                    :rows="2"
-                    class="w-full mt-2 resize-y"
-                    @keydown="onCardKeydown($event, idx)"
-                  />
-                </div>
-              </div>
+              <DraftCardFields
+                v-model="cards[idx]"
+                :card-number="idx + 1"
+                :busy="busy"
+                class="mt-3"
+                editable-images
+                @insert-card="appendCardAndFocus(idx + 1)"
+                @open-image-picker="openImagePicker"
+                @image-picked="onImagePicked"
+                @remove-image="removeImage"
+              />
             </div>
           </div>
 
           <div class="pt-4">
-            <UButton color="primary" variant="soft"
-              type="button"
-              class="inline-flex items-center justify-center rounded-[var(--tracer-radius-control)] border border-slate-200 bg-white px-4 py-2.5 text-sm font-medium text-slate-900 shadow-sm hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 focus-visible:ring-offset-2 disabled:opacity-60 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-50 dark:hover:bg-slate-900 dark:focus-visible:ring-slate-500 dark:focus-visible:ring-offset-slate-950"
+            <AppButton
+              ui
+              class="edit-icon-button"
               :disabled="busy"
+              :aria-label="t('create.addCard')"
+              :title="t('create.addCard')"
               @click="appendCardAndFocus(cards.length)"
             >
-              +
-            </UButton>
+              <AppIcon name="plus" :size="22" />
+            </AppButton>
           </div>
         </div>
       </fieldset>
@@ -317,22 +191,22 @@
         This deletes the set and its study guide from your account on all devices.
       </p>
       <div class="mt-4 flex flex-wrap justify-end gap-2">
-        <UButton color="primary" variant="soft"
+        <AppButton ui
           type="button"
-          class="inline-flex items-center rounded-[var(--tracer-radius-control)] border border-slate-200 bg-white px-4 py-2.5 text-sm font-medium text-slate-900 shadow-sm hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 focus-visible:ring-offset-2 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-50 dark:hover:bg-slate-900 dark:focus-visible:ring-slate-500 dark:focus-visible:ring-offset-slate-950"
+          class="inline-flex items-center border border-slate-200 bg-white px-4 py-2.5 text-sm font-medium text-slate-900 shadow-sm hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 focus-visible:ring-offset-2 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-50 dark:hover:bg-slate-900 dark:focus-visible:ring-slate-500 dark:focus-visible:ring-offset-slate-950"
           :disabled="busy"
           @click="closeDelete"
         >
           {{ t('common.cancel') }}
-        </UButton>
-        <UButton color="primary" variant="soft"
+        </AppButton>
+        <AppButton ui
           type="button"
-          class="inline-flex items-center rounded-[var(--tracer-radius-control)] border border-red-600 bg-white px-4 py-2.5 text-sm font-medium text-red-700 shadow-sm transition hover:bg-red-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60 dark:border-red-500 dark:bg-slate-950 dark:text-red-300 dark:hover:bg-red-950/30 dark:focus-visible:ring-offset-slate-950"
+          class="inline-flex items-center border border-red-600 bg-white px-4 py-2.5 text-sm font-medium text-red-700 shadow-sm transition hover:bg-red-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60 dark:border-red-500 dark:bg-slate-950 dark:text-red-300 dark:hover:bg-red-950/30 dark:focus-visible:ring-offset-slate-950"
           :disabled="busy"
           @click="onDelete"
         >
           {{ t('common.delete') }}
-        </UButton>
+        </AppButton>
       </div>
     </BaseModal>
 
@@ -346,6 +220,7 @@
 </template>
 
 <script setup lang="ts">
+import { toErrorMessage } from '~/src/utils/error-message'
 import { isWebPreviewRuntime } from "~/src/composables/platform/web";
 import {
   getOwnedPublishedSet,
@@ -362,28 +237,13 @@ import { lockGetStatus } from '~/src/composables/lock'
 import { useLockSession } from '~/src/composables/lock-session'
 import { createProfileRepo, createSettingsRepo, createSetsRepo, useTracerDb } from '~/src/composables/db'
 import { normalizeTerms, type TermInput, TermsValidationError } from '~/src/composables/db/validators'
-import type { FlashcardSet, TermImage, Uuid } from '~/src/composables/db/types'
+import type { FlashcardSet, Uuid } from '~/src/composables/db/types'
 import { hasTauriRuntime } from '~/src/composables/tauri'
 import { useAppLanguage } from '~/src/composables/language'
 import { createWebPreviewDemoSet } from '~/src/composables/demo-content'
-import {
-  findDuplicateCardIssues,
-  type DuplicateCardIssue
-} from '~/src/composables/cards/duplicates'
 import { useFactCheck } from '~/src/composables/ai/use-fact-check'
-import { normalizeSetIconKey, normalizeSetIconTone, setIconOptions, setIconToneOptions, type SetIconKey, type SetIconTone } from '~/src/composables/set-icons'
-import { optimizeTermImage } from '~/src/composables/images/optimize-term-image'
-
-type DraftCardRow = {
-  key: string
-  id?: Uuid
-  front: string
-  back: string
-  frontImage?: TermImage | null
-  backImage?: TermImage | null
-}
-
-type CardImageSide = 'frontImage' | 'backImage'
+import { normalizeSetIconKey, normalizeSetIconTone, type SetIconKey, type SetIconTone } from '~/src/composables/set-icons'
+import { createBlankDraftCard, useDraftCards, type DraftCard } from '~/src/composables/cards/draft-cards'
 
 const route = useRoute()
 const router = useRouter()
@@ -420,6 +280,7 @@ async function loadPublication() {
   catch { publicationLookupFailed.value = true }
 }
 const cloudRevision = ref<number | undefined>()
+const linkedPersonalSetId = ref<Uuid | null>(null)
 const draftRecovered = ref(false)
 let draftOwner: string | null = null
 let draftWrites = Promise.resolve()
@@ -441,19 +302,27 @@ onMounted(() => {
 onBeforeUnmount(() => window.removeEventListener('resize', resizeDescription))
 const iconKey = ref<SetIconKey>('default')
 const iconTone = ref<SetIconTone>('original')
-const cards = ref<DraftCardRow[]>([{ key: crypto.randomUUID(), front: '', back: '' }])
-const imageAccept = 'image/png,image/jpeg,image/svg+xml,.png,.jpg,.jpeg,.svg'
 const busy = ref(true)
 const initialLoading = ref(true)
 const defaultModelId = ref<string | null>(null)
 const fallbackModelIds = ref<string[]>([])
 const loadError = ref<string | null>(null)
 const formError = ref<string | null>(null)
+const {
+  cards,
+  appendCardAndFocus,
+  removeCard,
+  duplicateReviewOpen,
+  duplicateIssues,
+  requestDuplicateReview,
+  closeDuplicateReview,
+  confirmDuplicateReview,
+  openImagePicker,
+  onImagePicked,
+  removeImage,
+} = useDraftCards(formError)
 const deleteOpen = ref(false)
 const titleEl = ref<{ inputRef: HTMLInputElement } | null>(null)
-const duplicateReviewOpen = ref(false)
-const duplicateIssues = ref<DuplicateCardIssue[]>([])
-let duplicateReviewContinuation: (() => void) | null = null
 
 const {
   busy: factCheckBusy,
@@ -464,17 +333,6 @@ const {
   retry: retryFactCheck,
   closeAiError: closeFactCheckAiError
 } = useFactCheck({ language, defaultModelId, fallbackModelIds })
-
-function isRecord(v: unknown): v is Record<string, unknown> {
-  return typeof v === 'object' && v !== null
-}
-
-function toErrorMessage(err: unknown, fallback: string) {
-  if (typeof err === 'string') return err
-  if (err instanceof Error && typeof err.message === 'string') return err.message
-  if (isRecord(err) && typeof err.message === 'string') return err.message
-  return fallback
-}
 
 async function onFactCheck() {
   await runFactCheck({
@@ -492,7 +350,7 @@ function editorDraft() {
 }
 function draftFingerprint() {
   const draft = editorDraft()
-  return JSON.stringify({ ...draft, cards: draft.cards.map(({ key, ...card }: DraftCardRow) => card) })
+  return JSON.stringify({ ...draft, cards: draft.cards.map(({ key, ...card }: DraftCard) => card) })
 }
 watch([title, description, iconKey, iconTone, cards], () => {
   if (initialLoading.value || isWebPreview.value || isPublishedEdit.value || !draftOwner || !setId.value) return
@@ -522,145 +380,7 @@ function setDraftFromSet(s: FlashcardSet) {
         frontImage: term.frontImage ?? null,
         backImage: term.backImage ?? null
       }))
-    : [{ key: crypto.randomUUID(), front: '', back: '' }]
-}
-
-function appendBlankCard() {
-  cards.value = [...cards.value, { key: crypto.randomUUID(), front: '', back: '' }]
-}
-
-async function appendCardAndFocus(nextIndex: number) {
-  appendBlankCard()
-  await nextTick()
-  const next = cards.value[nextIndex]
-  const el = next ? document.getElementById(`term-${next.key}`) : null
-  if (el instanceof HTMLInputElement) el.focus()
-}
-
-function removeCard(index: number) {
-  const next = cards.value.slice()
-  next.splice(index, 1)
-  cards.value = next.length ? next : [{ key: crypto.randomUUID(), front: '', back: '' }]
-}
-
-function ensureOneDraftCard() {
-  if (cards.value.length > 0) return
-  cards.value = [{ key: crypto.randomUUID(), front: '', back: '' }]
-}
-
-function currentDuplicateIssues() {
-  return findDuplicateCardIssues(cards.value)
-}
-
-function requestDuplicateReview(continuation?: () => void) {
-  const issues = currentDuplicateIssues()
-  if (issues.length === 0) return false
-  duplicateIssues.value = issues
-  duplicateReviewContinuation = continuation ?? null
-  duplicateReviewOpen.value = true
-  return true
-}
-
-function closeDuplicateReview() {
-  duplicateReviewOpen.value = false
-  duplicateReviewContinuation = null
-}
-
-function confirmDuplicateReview(decisions: Record<string, 'keep' | 'remove'>) {
-  const removeIndexes = new Set(
-    duplicateIssues.value
-      .filter((issue) => decisions[issue.id] === 'remove')
-      .map((issue) => issue.cardIndex)
-  )
-
-  if (removeIndexes.size > 0) {
-    cards.value = cards.value.filter((_, index) => !removeIndexes.has(index))
-    ensureOneDraftCard()
-  }
-
-  const next = duplicateReviewContinuation
-  duplicateReviewOpen.value = false
-  duplicateReviewContinuation = null
-  duplicateIssues.value = []
-  next?.()
-}
-
-function imageInputId(cardKey: string, side: CardImageSide) {
-  return `${side}-${cardKey}`
-}
-
-function openImagePicker(cardKey: string, side: CardImageSide) {
-  formError.value = null
-  const el = document.getElementById(imageInputId(cardKey, side))
-  if (el instanceof HTMLInputElement) el.click()
-}
-
-function detectImageMimeType(file: File): string | null {
-  const declared = file.type.toLowerCase()
-  if (declared === 'image/jpg') return 'image/jpeg'
-  if (declared === 'image/png' || declared === 'image/jpeg' || declared === 'image/svg+xml') {
-    return declared
-  }
-
-  const name = file.name.toLowerCase()
-  if (name.endsWith('.png')) return 'image/png'
-  if (name.endsWith('.jpg') || name.endsWith('.jpeg')) return 'image/jpeg'
-  if (name.endsWith('.svg')) return 'image/svg+xml'
-  return null
-}
-
-async function onImagePicked(e: Event, cardKey: string, side: CardImageSide) {
-  formError.value = null
-  const input = e.target
-  if (!(input instanceof HTMLInputElement)) return
-  const file = input.files?.[0]
-  input.value = ''
-  if (!file) return
-
-  const mimeType = detectImageMimeType(file)
-  if (!mimeType) {
-    formError.value = 'Choose a PNG, JPEG, or SVG image.'
-    return
-  }
-
-  try {
-    const optimized = await optimizeTermImage(file, mimeType)
-    const next = cards.value.slice()
-    const index = next.findIndex((card) => card.key === cardKey)
-    const card = next[index]
-    if (!card) return
-    next[index] = {
-      ...card,
-      [side]: {
-        filename: file.name,
-        mimeType: optimized.mimeType,
-        dataUrl: optimized.dataUrl
-      }
-    }
-    cards.value = next
-  } catch (err) {
-    formError.value = toErrorMessage(err, 'Failed to add image.')
-  }
-}
-
-function removeImage(cardKey: string, side: CardImageSide) {
-  formError.value = null
-  const next = cards.value.slice()
-  const index = next.findIndex((card) => card.key === cardKey)
-  const card = next[index]
-  if (!card) return
-  next[index] = { ...card, [side]: null }
-  cards.value = next
-}
-
-function isCtrlOrMetaEnter(e: KeyboardEvent) {
-  return e.key === 'Enter' && (e.metaKey || e.ctrlKey)
-}
-
-async function onCardKeydown(e: KeyboardEvent, index: number) {
-  if (!isCtrlOrMetaEnter(e)) return
-  e.preventDefault()
-  await appendCardAndFocus(index + 1)
+    : [createBlankDraftCard()]
 }
 
 function validateInputs(): { title: string; description: string | null; termInputs: TermInput[] } {
@@ -748,8 +468,13 @@ async function loadPublishedSet() {
 
   try {
     const published = await getOwnedPublishedSet(id)
+    const personal = published.source_set_id
+      ? await createSetsRepo(await useTracerDb()).get(published.source_set_id)
+      : null
+    linkedPersonalSetId.value = personal?.id ?? null
 
     setDraftFromSet({
+      cloudRevision: personal?.cloudRevision,
       id: published.id as Uuid,
       folderId: null,
       title: published.title,
@@ -791,16 +516,16 @@ watch(language, async () => {
   await initWebDemoSet()
 })
 
-async function onUpdate(skipDuplicateReview = false, updatePublic = false) {
+async function onUpdate(skipDuplicateReview = false) {
   formError.value = null
   publicationMessage.value = ''
   const id = setId.value
-  if (!id || busy.value || (updatePublic && isWebPreview.value)) return
+  if (!id || busy.value) return
   let localSaved = false
 
   try {
     const validated = validateInputs()
-    if (!skipDuplicateReview && requestDuplicateReview(() => void onUpdate(true, updatePublic))) return
+    if (!skipDuplicateReview && requestDuplicateReview(() => void onUpdate(true))) return
     busy.value = true
     const terms = normalizeTerms(validated.termInputs)
     const snapshot = {
@@ -808,31 +533,35 @@ async function onUpdate(skipDuplicateReview = false, updatePublic = false) {
       iconKey: iconKey.value, iconTone: iconTone.value, terms,
       createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(),
     }
+    const personalId = isPublishedEdit.value ? linkedPersonalSetId.value : isWebPreview.value ? null : id
+    if (personalId) {
+      const repo = createSetsRepo(await useTracerDb())
+      const saved = await repo.update({ ...snapshot, id: personalId, cloudRevision: cloudRevision.value })
+      cloudRevision.value = saved.cloudRevision
+      // Reuse the saved term IDs if only the public update has to be retried.
+      const editedCards = cards.value.filter(card => card.front.trim() || card.back.trim() || card.frontImage || card.backImage)
+      saved.terms.forEach((term, index) => { if (editedCards[index]) editedCards[index].id = term.id })
+      snapshot.terms = saved.terms
+      localSaved = true
+      notifySearchItemsChanged()
+    }
     if (isPublishedEdit.value) {
       await updateOwnedPublishedSet(id, snapshot)
-      notifySearchItemsChanged()
-      await router.replace(`/public-sets/${id}`)
-      return
-    }
-    if (!isWebPreview.value) {
-      const db = await useTracerDb()
-      const saved = await createSetsRepo(db).update({ ...snapshot, cloudRevision: cloudRevision.value })
-      cloudRevision.value = saved.cloudRevision
+    } else if (personalId) {
+      publication.value = await getPublicationSettings(personalId, { fresh: true })
+      publicationLookupFailed.value = false
+      if (publication.value) await updatePublishedSet(snapshot)
       savedDraft = draftFingerprint()
       if (draftOwner) {
         await draftWrites
         await writeCache(draftOwner, `editor-draft:${id}`, null)
       }
       draftRecovered.value = false
-      localSaved = true
     }
     notifySearchItemsChanged()
-    if (updatePublic) {
-      await updatePublishedSet(snapshot)
-      publicationMessage.value = t('public.updatedVersion')
-    } else await router.replace(`/set/${id}`)
+    await router.replace(isPublishedEdit.value ? `/public-sets/${id}` : `/set/${id}`)
   } catch (err) {
-    if (updatePublic && localSaved) publicationMessage.value = t('public.updateFailedLocalSaved')
+    if (localSaved) publicationMessage.value = t('public.updateFailedLocalSaved')
     formError.value =
       err instanceof TermsValidationError
         ? err.message
@@ -909,3 +638,22 @@ onMounted(async () => {
   }
 })
 </script>
+
+
+<style scoped>
+.edit-icon-button[data-slot="base"][aria-label] {
+  width: 36px;
+  min-width: 36px;
+  min-height: 36px;
+  justify-content: center;
+  padding: 0;
+}
+.edit-icon-button[data-slot="base"] :deep(svg) {
+  width: 22px;
+  height: 22px;
+}
+.edit-update-button[data-slot="base"] {
+  min-height: 36px;
+  padding-block: 6px;
+}
+</style>

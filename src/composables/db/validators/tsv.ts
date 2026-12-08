@@ -69,7 +69,7 @@ type DelimitedRecord = { line: string; lineNumber: number }
 function hasOpenQuote(value: string, initiallyOpen = false) {
   let inQuotes = initiallyOpen
   for (let i = 0; i < value.length; i += 1) {
-    if (value[i] !== '"') continue
+    if (value[i] !== '"' || isBackslashEscaped(value, i)) continue
     if (inQuotes && value[i + 1] === '"') {
       i += 1
       continue

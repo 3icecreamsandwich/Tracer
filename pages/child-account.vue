@@ -1,7 +1,7 @@
 <template>
-  <main class="min-h-screen bg-white text-neutral-950 dark:bg-slate-950 dark:text-slate-50">
+  <main class="min-h-screen text-default">
     <div class="tracer-page mx-auto w-full max-w-[437px] px-8 pb-12 pt-11">
-      <h1 class="text-2xl font-bold">Create child account</h1>
+      <h1 class="tracer-page-title">Create child account</h1>
       <p v-if="loading" class="mt-4 text-sm text-slate-600 dark:text-slate-300">Checking parent consent…</p>
       <template v-else-if="ready">
         <p class="mt-3 text-sm text-slate-600 dark:text-slate-300">A parent or guardian has approved this one-time account setup link. Google sign-in is not available for this step.</p>
@@ -22,7 +22,7 @@
             <UCheckbox v-model="acceptedTerms"  class="mt-0.5 h-5 w-5 shrink-0 rounded-[var(--tracer-radius-control)] border-slate-300 accent-slate-900" :disabled="busy" />
             <span>I agree to the <NuxtLink to="/terms" class="underline">Terms of Service</NuxtLink> and <NuxtLink to="/privacy" class="underline">Privacy Policy</NuxtLink>.</span>
           </label>
-          <UButton color="primary" variant="soft" type="submit" class="auth-primary" :disabled="busy">{{ busy ? 'Creating…' : 'Create account' }}</UButton>
+          <AppButton ui type="submit" class="auth-primary" :disabled="busy">{{ busy ? 'Creating…' : 'Create account' }}</AppButton>
         </form>
       </template>
       <p v-if="message" class="mt-4 text-sm text-emerald-700 dark:text-emerald-300" role="status">{{ message }}</p>

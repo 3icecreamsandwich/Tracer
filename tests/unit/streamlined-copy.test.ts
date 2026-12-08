@@ -13,7 +13,7 @@ describe('streamlined non-settings copy', () => {
     const generate = source('../../pages/create/generate.vue')
     const synthesize = source('../../pages/create/synthesize.vue')
     const edit = source('../../pages/set/[id]/edit/index.vue')
-    const destination = source('../../components/HomeDestinationLink.vue')
+    const destination = source('../../components/library/HomeDestinationLink.vue')
 
     expect(home).not.toMatch(/home\.(?:subtitle|chooseMode|basicHint|synthesizeHint|generateHint)/)
     expect(home).toContain('Recently used')
@@ -26,7 +26,7 @@ describe('streamlined non-settings copy', () => {
   })
 
   it('keeps essential destructive confirmations', () => {
-    const settings = source('../../components/DeleteAccountDialog.vue')
+    const settings = source('../../components/account/DeleteAccountDialog.vue')
     const manage = source('../../pages/teacher/classes/[id]/manage.vue')
     const edit = source('../../pages/set/[id]/edit/index.vue')
 

@@ -179,7 +179,7 @@ export async function canReportPublishedSet(id: string): Promise<boolean> {
 }
 export async function getOwnedPublishedSet(
   id: string,
-): Promise<PublishedSet> {
+): Promise<PublishedSet & { source_set_id: string }> {
   const { db, user } = await publishingSession()
 
   if (!user) {
@@ -189,7 +189,7 @@ export async function getOwnedPublishedSet(
   const { data, error } = await db
     .from('published_sets')
     .select(
-      'id,title,description,publisher_name,publisher_username,publisher_is_dev,tags,allow_copying,card_count,created_at,updated_at,terms,icon_key,icon_tone,study_guide_markdown',
+      'id,source_set_id,title,description,publisher_name,publisher_username,publisher_is_dev,tags,allow_copying,card_count,created_at,updated_at,terms,icon_key,icon_tone,study_guide_markdown',
     )
     .eq('id', id)
     .eq('publisher_id', user.id)
@@ -197,16 +197,12 @@ export async function getOwnedPublishedSet(
 
   if (error) throw error
 
-  return data as PublishedSet
+  return data as PublishedSet & { source_set_id: string }
 }
 
 export function prefetchPublishedSet(id: string) {
   void getPublishedSet(id).catch(() => {})
 }
-export function prefetchPublicCatalog() {
-  void listPublishedSets('', []).catch(() => {})
-}
-
 export function publishedSetToStudySet(row: PublishedSet): FlashcardSet {
   const terms = (Array.isArray(row.terms) ? row.terms : [])
     .map((term, index) => ({
@@ -266,12 +262,14 @@ export async function publishSet(set: FlashcardSet, tags: PublicSetTag[], allowC
   return data.id as string
 }
 
-export async function getPublicationSettings(sourceSetId: string) {
+export async function getPublicationSettings(sourceSetId: string, options?: { fresh?: boolean }) {
   const { db, user } = await publishingSession()
   if (!user) return null
   // Warm the profile lookup while the publisher chooses subjects.
   void publisherIdentity(db, user.id).catch(() => {})
-  return cached(settingsCache, `${user.id}:${sourceSetId}`, async () => {
+  const key = `${user.id}:${sourceSetId}`
+  if (options?.fresh) settingsCache.delete(key)
+  return cached(settingsCache, key, async () => {
     const { data, error } = await db
       .from('published_sets')
       .select('id,tags,allow_copying')

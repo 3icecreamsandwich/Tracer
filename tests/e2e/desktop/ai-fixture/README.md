@@ -8,7 +8,7 @@ availability, native HTTP, the vault, or production deployment.
 Run these commands from the repository root in separate terminals:
 
 ```sh
-VITE_SUPABASE_URL='' VITE_SUPABASE_PUBLISHABLE_KEY='' TRACER_BUILD_DIR=.nuxt-native-ai-test bun --bun node_modules/nuxt/bin/nuxt.mjs dev --extends ./tests/e2e/desktop/ai-fixture --host 127.0.0.1 --port 3102
+VITE_SUPABASE_URL='' VITE_SUPABASE_PUBLISHABLE_KEY='' TRACER_BUILD_DIR=.build/nuxt/native-ai-test bun --bun node_modules/nuxt/bin/nuxt.mjs dev --extends ./tests/e2e/desktop/ai-fixture --host 127.0.0.1 --port 3102
 bun --bun run tauri dev --no-watch --config tests/e2e/desktop/ai-fixture/tauri.conf.json
 ```
 

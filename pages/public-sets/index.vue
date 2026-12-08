@@ -1,7 +1,7 @@
 <template>
-  <main class="tracer-page mx-auto max-w-6xl px-6 py-8">
-    <h1 class="text-center text-4xl font-bold tracking-tight">{{ t('public.catalog') }}</h1>
-    <div class="mx-auto mt-6 max-w-4xl">
+  <main class="tracer-content">
+    <h1 class="tracer-page-title">{{ t('public.catalog') }}</h1>
+    <div class="mt-5 max-w-2xl">
       <div class="flex gap-3">
         <label class="sr-only" for="catalog-search">{{ t('public.search') }}</label>
         <UInput
@@ -23,19 +23,19 @@
       <fieldset v-if="filtersOpen" id="catalog-filters" class="mt-4">
         <legend class="mb-2 text-sm text-slate-500">{{ t('public.filterHint') }}</legend>
         <div class="flex flex-wrap gap-2">
-          <UButton color="primary" variant="soft"
+          <AppButton ui
             v-for="tag in PUBLIC_SET_TAGS"
             :key="tag"
             type="button"
             :aria-pressed="tags.includes(tag)"
-            class="rounded-full border bg-white px-4 py-2 text-sm text-slate-950 focus-visible:ring-2 focus-visible:ring-orange-500"
+            class="border bg-white px-4 py-2 text-sm text-slate-950 focus-visible:ring-2 focus-visible:ring-orange-500"
             :class="
               tags.includes(tag) ? 'border-orange-500 ring-2 ring-orange-500' : 'border-slate-300'
             "
             @click="toggle(tag)"
           >
             {{ t(`public.tag.${tag}`) }}
-          </UButton>
+          </AppButton>
           <AppButton v-if="tags.length" variant="white" @click="tags = []">{{
             t('public.clear')
           }}</AppButton>
@@ -49,12 +49,12 @@
     >
       {{ t(search || tags.length ? 'public.noResults' : 'public.empty') }}
     </p>
-    <div v-if="!search.trim() && !tags.length" class="mt-8 space-y-8">
+    <div v-if="!search.trim() && !tags.length" class="mt-6 space-y-6">
       <section v-for="section in popularSections" :key="section.tag" :aria-label="t(`public.tag.${section.tag}`)">
         <h2 class="text-xl font-semibold">{{ t(`public.tag.${section.tag}`) }}</h2>
-        <ul class="mt-3 flex gap-4 overflow-x-auto pb-3">
-          <li v-for="item in section.items" :key="item.id" class="w-full shrink-0 sm:w-[calc((100%-1rem)/2)] xl:w-[calc((100%-2rem)/3)]" @pointerenter="prefetchPublishedSet(item.id)" @focusin="prefetchPublishedSet(item.id)">
-            <LibraryCard kind="set" :title="item.title" :description="item.description" :author="item.publisher_name" :to="`/public-sets/${item.id}`" />
+        <ul class="mt-3 flex gap-3 overflow-x-auto pb-3">
+          <li v-for="item in section.items" :key="item.id" class="w-full shrink-0 sm:w-[calc((100%-0.75rem)/2)] xl:w-[calc((100%-1.5rem)/3)]" @pointerenter="prefetchPublishedSet(item.id)" @focusin="prefetchPublishedSet(item.id)">
+            <LibraryCard kind="set" published :set-id="item.id" :title="item.title" :description="item.description" :author="item.publisher_name" :to="`/public-sets/${item.id}`" />
           </li>
         </ul>
       </section>
@@ -62,7 +62,7 @@
     </div>
     <ul class="mt-7 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
       <li v-for="item in remainingItems" :key="item.id" @pointerenter="prefetchPublishedSet(item.id)" @focusin="prefetchPublishedSet(item.id)">
-        <LibraryCard kind="set" :title="item.title" :description="item.description" :author="item.publisher_name" :to="`/public-sets/${item.id}`" />
+        <LibraryCard kind="set" published :set-id="item.id" :title="item.title" :description="item.description" :author="item.publisher_name" :to="`/public-sets/${item.id}`" />
       </li>
     </ul>
     <div ref="sentinel" class="flex min-h-24 flex-col items-center justify-center gap-3 py-6">

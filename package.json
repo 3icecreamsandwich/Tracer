@@ -14,7 +14,7 @@
     "test:e2e:desktop": "node ./tests/e2e/desktop/run.mjs",
     "test:e2e:web": "node ./tests/e2e/web/run.mjs",
     "test": "node ./tests/run.mjs",
-    "dev:web": "nuxt dev --host 127.0.0.1 --port 3001",
+    "dev:web": "nuxt dev --host localhost --port 3001",
     "build:web": "nuxt build",
     "start:web": "node .output/server/index.mjs",
     "test:e2e:web-app": "playwright test --config playwright.web-app.config.ts",

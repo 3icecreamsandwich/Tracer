@@ -1,7 +1,7 @@
 import { test, expect, type BrowserContext, type Page } from '@playwright/test'
 import { installCloudLibraryFixture } from '../fixtures/cloud-library'
 
-async function seed(context: BrowserContext, page: Page, teacher: boolean | 'super' = false) {
+async function seed(context: BrowserContext, page: Page, teacher: boolean | 'super' = false, withGuide = false) {
   const owner = '00000000-0000-4000-8000-000000000001'
   const user = { id: owner, email: 'fixture@example.invalid', aud: 'authenticated', role: 'authenticated', app_metadata: { provider: 'google' }, user_metadata: { full_name: 'UI Test' }, created_at: '2026-01-01' }
   await context.addInitScript(user => {
@@ -23,7 +23,14 @@ async function seed(context: BrowserContext, page: Page, teacher: boolean | 'sup
   rows.set(`${owner}:preferences:app`, { owner_id: owner, kind: 'preferences', id: 'app', revision: 1, deleted: false, payload: { aiMode: 'builtin', defaultModelId: null, fallbackModelIds: [] } })
   for (let i = 0; i < 8; i++) {
     const id = `00000000-0000-4000-8000-00000000008${i}`
-    rows.set(`${owner}:set:${id}`, { owner_id: owner, kind: 'set', id, revision: 1, deleted: false, payload: { id, title: `Biology ${i}`, description: 'Explore cells, genetics and the living world.', terms: [{ id: 't1', front: 'Cell', back: 'The basic unit of life' }], folderId: null, createdAt: `2026-01-0${i + 1}`, updatedAt: `2026-01-0${i + 1}` } })
+    rows.set(`${owner}:set:${id}`, { owner_id: owner, kind: 'set', id, revision: 1, deleted: false, payload: { id, title: `Biology ${i}`, description: 'Explore cells, genetics and the living world.', ...(i === 2 ? { iconKey: 'biology', iconTone: 'purple' } : {}), terms: [{ id: 't1', front: 'Cell', back: 'The basic unit of life' }], folderId: null, createdAt: `2026-01-0${i + 1}`, updatedAt: `2026-01-0${i + 1}` } })
+  }
+  if (withGuide) {
+    const setId = '00000000-0000-4000-8000-000000000080'
+    rows.set(`${owner}:guide:${setId}`, {
+      owner_id: owner, kind: 'guide', id: setId, revision: 1, deleted: false,
+      payload: { id: 'home-guide', setId, markdown: '# Guide notes', createdAt: '2026-01-10T00:00:00Z' },
+    })
   }
   await installCloudLibraryFixture(context, owner, rows)
   const errors: string[] = []
@@ -39,7 +46,7 @@ async function seed(context: BrowserContext, page: Page, teacher: boolean | 'sup
   })
   await page.goto('/first-run')
   await expect(page.getByRole('heading', { name: 'Home', exact: true })).toBeVisible()
-  await expect(page.locator('main h3')).toHaveCount(6)
+  await expect(page.locator('section[aria-labelledby=recent-heading] h3')).toHaveCount(8)
   return errors
 }
 
@@ -98,14 +105,97 @@ test('creation drafts, switches, dialogs and library filters work through real c
   await expect(page.getByRole('option', { name: 'All topics', exact: true })).toBeVisible()
   await page.keyboard.press('Escape')
   await page.getByRole('button', { name: 'Open navigation' }).click()
-  await page.getByRole('link', { name: 'Sets & Guides', exact: true }).click()
-  await expect(page.getByRole('heading', { name: 'Sets & Guides', exact: true })).toBeVisible()
+  await page.getByRole('link', { name: 'Library', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'Library', exact: true })).toBeVisible()
+  expect(errors).toEqual([])
+})
+
+test('Home shows study metrics and Library adapts its card columns without metrics', async ({ context, page }) => {
+  await seed(context, page)
+  await expect(page).toHaveTitle('Tracer | Home')
+  await expect(page.getByRole('region', { name: 'Study summary' })).toContainText('Avg accuracy')
+  await expect(page.getByRole('region', { name: 'Study summary' })).toContainText('Progress')
+
+  await page.goto('/library')
+  await expect(page.getByRole('heading', { name: 'Library', exact: true })).toBeVisible()
+  await expect(page).toHaveTitle('Tracer | Library')
+  await expect(page.getByRole('region', { name: 'Study summary' })).toHaveCount(0)
+  const grid = page.locator('[data-root-drop-zone]')
+  await expect(grid.locator('.library-card')).toHaveCount(8)
+
+  for (const [width, columns] of [[1440, 4], [1024, 4], [900, 3], [620, 2], [390, 1]]) {
+    await page.setViewportSize({ width, height: 900 })
+    await expect.poll(() => grid.evaluate(element =>
+      getComputedStyle(element).gridTemplateColumns.split(' ').length,
+    )).toBe(columns)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
+  }
+})
+
+test('real set pages and fullscreen flashcards keep their content and keyboard controls', async ({ context, page }) => {
+  const errors = await seed(context, page)
+  await page.goto('/set/00000000-0000-4000-8000-000000000082')
+  await expect(page.getByRole('heading', { name: 'Biology 2', exact: true, level: 1 })).toBeVisible()
+  const viewer = page.getByRole('button', { name: 'Show back of card' })
+  await expect(viewer).toBeVisible()
+  await expect(viewer).not.toBeFocused()
+  await page.keyboard.press('Space')
+  await expect(page.getByRole('button', { name: 'Show front of card' })).toBeVisible()
+  await expect(page.locator('.flashcard-content-row')).toHaveCSS('font-weight', '400')
+  await page.goto('/set/00000000-0000-4000-8000-000000000082-flashcards')
+  const fullscreenCard = page.getByRole('button', { name: 'Show back of card' })
+  await expect(fullscreenCard).toContainText('Cell')
+  await expect(fullscreenCard).not.toBeFocused()
+  await page.reload()
+  await expect(fullscreenCard).toBeVisible()
+  await expect(fullscreenCard).not.toBeFocused()
+  expect(errors).toEqual([])
+})
+
+test('individual terms can be edited and saved on their set page', async ({ context, page }) => {
+  const errors = await seed(context, page)
+  await page.goto('/set/00000000-0000-4000-8000-000000000082')
+  const row = page.locator('.term-row').first()
+  await row.getByRole('button', { name: 'Edit Cell' }).click()
+  await row.getByRole('textbox', { name: 'Term' }).fill('Edited cell')
+  await row.getByRole('textbox', { name: 'Definition' }).fill('Updated definition')
+  await row.getByRole('button', { name: 'Save term' }).click()
+  await expect(row).toContainText('Edited cell')
+  await page.reload()
+  await expect(page.locator('.term-row').first()).toContainText('Edited cell')
+  await expect(page.locator('.term-row').first()).toContainText('Updated definition')
+  const widths = await page.locator('.mastery-filters button').evaluateAll(buttons => buttons.map(button => button.getBoundingClientRect().width))
+  expect(widths[0]).toBeGreaterThan(widths[1])
+  expect(errors).toEqual([])
+})
+
+test('inline match restart returns to the start screen', async ({ context, page }) => {
+  const errors = await seed(context, page)
+  await page.goto('/set/00000000-0000-4000-8000-000000000082?mode=match')
+  const match = page.getByRole('region', { name: 'Match', exact: true })
+  const start = match.getByRole('button', { name: 'Start', exact: true })
+  await expect(start).toBeVisible()
+  const [panel, ready, instructions, button] = await Promise.all([
+    match.boundingBox(),
+    match.locator('.match-start').boundingBox(),
+    match.locator('.match-start-copy p').boundingBox(),
+    start.boundingBox(),
+  ])
+  expect(ready!.height).toBeGreaterThan(panel!.height * 0.8)
+  expect(button!.width).toBeCloseTo(instructions!.width, 0)
+  await start.click()
+  await expect(match.locator('[data-match-tile="true"]')).not.toHaveCount(0)
+  await match.getByRole('button', { name: 'Restart', exact: true }).click()
+  await expect(match.getByRole('button', { name: 'Start', exact: true })).toBeVisible()
+  await expect(match.locator('[data-match-tile="true"]')).toHaveCount(0)
   expect(errors).toEqual([])
 })
 
 test('teachers see recent student activity on the homepage', async ({ context, page }) => {
   const errors = await seed(context, page, true)
   await expect(page.getByRole('heading', { name: 'Recent student activity' })).toBeVisible()
+  const activity = page.getByRole('region', { name: 'Recent student activity' })
+  await expect(activity.locator(':scope > div').last()).toHaveCSS('border-radius', '8px')
   await expect(page.locator('main')).toContainText('Ada')
   await expect(page.locator('main')).toContainText('Cells')
   await expect(page.getByRole('link', { name: 'Dashboard', exact: true }).last()).toBeVisible()
@@ -115,8 +205,8 @@ test('teachers see recent student activity on the homepage', async ({ context, p
 
 test('sidebar follows hover and cards stay consistent across separate library routes', async ({ context, page }) => {
   const errors = await seed(context, page, true)
-  const sidebar = page.getByRole('complementary', { name: 'Study navigation' })
-  await expect(sidebar).toHaveCSS('width', '68px')
+  const sidebar = page.getByRole('navigation', { name: 'Library navigation' })
+  await expect(sidebar).toHaveCSS('width', '70px')
   const mainX = await page.locator('main').first().evaluate(el => el.getBoundingClientRect().x)
   await sidebar.hover()
   expect(await page.locator('main').first().evaluate(el => el.getBoundingClientRect().x)).toBe(mainX)
@@ -125,12 +215,12 @@ test('sidebar follows hover and cards stay consistent across separate library ro
   await expect(page.locator('main').first()).toHaveCSS('opacity','1')
   await page.waitForTimeout(350)
   await page.mouse.move(700, 80)
-  await expect(sidebar).toHaveCSS('width', '68px')
+  await expect(sidebar).toHaveCSS('width', '70px')
   await expect(page.locator('main').first()).toHaveCSS('opacity','1')
   await page.waitForTimeout(350)
   await sidebar.hover()
-  await sidebar.getByRole('link', { name:'Sets & Guides', exact:true }).click()
-  await expect(page.getByRole('heading', {name:'Sets & Guides', exact:true})).toBeVisible()
+  await sidebar.getByRole('link', { name:'Library', exact:true }).click()
+  await expect(page.getByRole('heading', {name:'Library', exact:true})).toBeVisible()
   await expect(page.getByRole('button', {name:'Classes',exact:true})).toHaveCount(0)
   await expect(page.locator('main .library-card')).toHaveCount(8)
   await page.mouse.move(700, 80)
@@ -151,7 +241,7 @@ test('sidebar follows hover and cards stay consistent across separate library ro
   await page.getByRole('banner').getByRole('link',{name:'Home',exact:true}).click()
   await page.mouse.move(380, 80)
   await expect(page.getByRole('button', { name: 'Open navigation' })).toBeVisible()
-  await expect(page.locator('main .library-card')).toHaveCount(6)
+  await expect(page.locator('section[aria-labelledby=recent-heading] .library-card')).toHaveCount(8)
   expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)).toBe(false)
   await expect(page.locator('main').first()).toHaveCSS('opacity','1')
   await page.waitForTimeout(350)
@@ -193,7 +283,7 @@ test('class filters, search and actions share field height and padding', async (
 
 test('editor spacing, shared radii, original artwork and AI allowance are consistent', async ({context,page}) => {
   const errors = await seed(context,page)
-  await expect(page.getByRole('button',{name:'Chat with Tracer',exact:true}).locator('svg')).toHaveAttribute('viewBox','0 0 33 24')
+  await expect(page.getByRole('button',{name:'Chat with Tracer',exact:true}).locator('svg')).toHaveAttribute('viewBox','0 0 24 24')
   await page.getByRole('link',{name:'Settings',exact:true}).click()
   const allowance = page.getByRole('progressbar',{name:'Monthly allowance'})
   await expect(allowance).toHaveAttribute('aria-valuenow','65')
@@ -201,17 +291,44 @@ test('editor spacing, shared radii, original artwork and AI allowance are consis
   await page.getByRole('link',{name:'Basic',exact:true}).first().click()
   await page.mouse.move(800,80)
   await expect(page.locator('.basic-card').first()).toBeVisible()
-  const metadata = (await page.locator('.basic-metadata').boundingBox())!
-  const card = (await page.locator('.basic-card').first().boundingBox())!
+  const details = page.locator('.basic-metadata')
+  const firstCard = page.locator('.basic-card').first()
+  const metadata = (await details.boundingBox())!
+  const card = (await firstCard.boundingBox())!
+  await expect(details).toHaveCSS('padding', '12px')
+  await expect(firstCard).toHaveCSS('padding', '12px')
+  const titleField = (await page.getByLabel('Title', { exact: true }).boundingBox())!
+  const descriptionField = (await page.getByLabel('Description', { exact: true }).boundingBox())!
+  expect(descriptionField.x).toBe(titleField.x)
+  expect(descriptionField.y).toBeGreaterThanOrEqual(titleField.y + titleField.height)
   expect(card.y - metadata.y - metadata.height).toBeLessThan(72)
-  await expect(page.locator('.basic-metadata')).toHaveCSS('border-radius','24px')
+  const term = page.getByLabel('Term', { exact: true })
+  const definition = page.getByLabel('Definition', { exact: true })
+  expect((await term.boundingBox())!.y).toBe((await definition.boundingBox())!.y)
+  await page.setViewportSize({ width: 390, height: 844 })
+  expect((await definition.boundingBox())!.y).toBeGreaterThan((await term.boundingBox())!.y)
+  await expect(page.locator('.basic-metadata')).toHaveCSS('border-radius','12px')
   await expect(page.locator('#set-title')).toHaveCSS('border-radius','12px')
   await expect(page.getByRole('button',{name:'Create',exact:true})).toHaveCSS('border-radius','12px')
   await expect(page.locator('main').first()).toHaveCSS('opacity','1')
   await page.getByRole('navigation',{name:'Creation mode'}).getByRole('link',{name:'Synthesize',exact:true}).click()
-  await expect(page.locator('.synth-source-row').first()).toHaveCSS('border-radius','24px')
-  await expect(page.locator('.tracer-page')).toHaveCSS('padding-bottom','112px')
-  await expect(page.getByRole('navigation',{name:'Creation mode'}).getByRole('link',{name:'Synthesize',exact:true})).toHaveCSS('border-radius','9999px')
+  const sources = page.getByRole('list', { name: 'Available source sets' })
+  await expect(sources).toBeVisible()
+  const selected = page.getByRole('region', { name: 'Selected sets' })
+  const create = page.getByRole('button', { name: 'Create', exact: true })
+  await expect(create).toBeDisabled()
+  await page.locator('#synth-search').fill('Biology 2')
+  await expect(sources.getByRole('listitem')).toHaveCount(1)
+  const addSource = sources.getByRole('button', { name: 'Add Biology 2' })
+  await expect(addSource).toHaveText('')
+  await expect(addSource.locator('svg.lucide-plus')).toBeVisible()
+  await addSource.click()
+  await expect(selected).toContainText('Biology 2')
+  await expect(create).toBeEnabled()
+  await selected.getByRole('button', { name: 'Remove Biology 2' }).click()
+  await expect(create).toBeDisabled()
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
+  await expect(page.getByRole('navigation', { name: 'Creation mode' })).toHaveCSS('border-radius', '12px')
   await expect(page.locator('main').first()).toHaveCSS('opacity','1')
   expect(errors).toEqual([])
 })
@@ -240,24 +357,52 @@ test('fullscreen study returns to the prior page with its content', async ({cont
   expect(errors).toEqual([])
 })
 
-test('public catalog cards match home card widths', async ({ context, page }) => {
-  await seed(context, page)
-  await context.route('**/rest/v1/rpc/search_published_sets', route => route.fulfill({ json: Array.from({ length: 6 }, (_, i) => ({ id: `public-${i}`, title: `Public ${i}`, description: 'A set', publisher_name: 'Teacher', created_at: '2026-01-01' })) }))
-  for (const width of [700, 1100, 1440]) {
-    await page.setViewportSize({ width, height: 900 })
-    await page.goto('/')
-    const homeCard = page.locator('main .library-card').first()
-    await expect(homeCard).toBeVisible()
-    const homeWidth = (await homeCard.boundingBox())!.width
-    await page.goto('/library')
-    const libraryCard = page.locator('main .library-card').first()
-    await expect(libraryCard).toBeVisible()
-    expect(Math.abs((await libraryCard.boundingBox())!.width - homeWidth)).toBeLessThanOrEqual(1)
-    await page.goto('/public-sets')
-    const publicCard = page.locator('main .library-card').first()
-    await expect(publicCard).toBeVisible()
-    expect(Math.abs((await publicCard.boundingBox())!.width - homeWidth)).toBeLessThanOrEqual(1)
+test('home lays out recent and suggested sets in matching responsive grids', async ({ context, page }) => {
+  await seed(context, page, false, true)
+  await context.route('**/rest/v1/rpc/search_published_sets', route => route.fulfill({
+    json: Array.from({ length: 6 }, (_, i) => ({ id: `public-${i}`, title: `Public ${i}`, description: 'A set', publisher_name: 'Teacher', created_at: '2026-01-01', icon_key: 'science', icon_tone: 'blue' })),
+  }))
+  await page.reload()
+  const recent = page.locator('section[aria-labelledby=recent-heading] .library-card')
+  const suggested = page.locator('section[aria-labelledby=suggested-heading] .library-card')
+  await expect(suggested).toHaveCount(4)
+  await expect(suggested.first().getByRole('link', { name: 'Public 0' })).toHaveAttribute('href', '/public-sets/public-0')
+  const recentSet = recent.filter({ hasText: 'Biology 2' })
+  const guide = recent.filter({ has: page.getByRole('img', { name: 'Study guide' }) })
+  await expect(guide).toHaveCount(1)
+  await expect(guide.getByRole('link', { name: 'Biology 0' })).toHaveAttribute('href', /\/study-guide\//)
+  await expect(guide.getByRole('link', { name: 'Flashcards' })).toHaveCount(0)
+  for (const card of [recentSet, suggested.first()]) {
+    for (const mode of ['Flashcards', 'Practice', 'Chat']) {
+      await expect(card.getByRole('link', { name: mode }).locator('svg')).toBeVisible()
+    }
   }
+  for (const width of [390, 700, 1100, 1440]) {
+    await page.setViewportSize({ width, height: 900 })
+    await expect(recent.first()).toBeVisible()
+    expect(Math.abs((await recent.first().boundingBox())!.width - (await suggested.first().boundingBox())!.width)).toBeLessThanOrEqual(1)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
+  }
+})
+
+test('responsive set page connects bookmarks, filters, and sharing to the loaded set', async ({ context, page }) => {
+  await seed(context, page)
+  await page.setViewportSize({ width: 900, height: 900 })
+  await page.goto('/set/00000000-0000-4000-8000-000000000082')
+  await expect(page.getByRole('navigation', { name: 'Mobile navigation' })).toBeVisible()
+  const modes = page.getByRole('navigation', { name: 'Study modes' })
+  await expect(modes).toHaveCSS('position', 'static')
+  const flashcards = page.getByRole('region', { name: 'Flashcards' })
+  await flashcards.getByRole('button', { name: 'Bookmark term' }).click()
+  const terms = page.getByRole('region', { name: /Terms/ })
+  await expect(terms.getByRole('button', { name: 'Remove bookmark' })).toHaveAttribute('aria-pressed', 'true')
+  await terms.getByRole('button', { name: 'Filter terms' }).click()
+  await terms.getByRole('menuitemradio', { name: 'Starred', exact: true }).click()
+  await expect(terms.getByText('Cell', { exact: true })).toBeVisible()
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await expect(modes).toHaveCSS('position', 'fixed')
+  await page.getByRole('button', { name: 'Share', exact: true }).click()
+  await expect(page.getByRole('dialog', { name: 'Share' })).toBeVisible()
 })
 
 test('flashcard settings use compact icon controls in inline and fullscreen views', async ({ context, page }) => {
@@ -274,7 +419,7 @@ test('flashcard settings use compact icon controls in inline and fullscreen view
   await page.getByRole('button', { name: 'Flashcard settings', exact: true }).click()
   await page.getByRole('link', { name: 'Open Flashcards fullscreen' }).click()
   await expect(page).toHaveURL(/-flashcards$/)
-  await expect(page.locator('.tracer-fullscreen-study button').filter({ hasText: 'Cell' })).toBeFocused()
+  await expect(page.locator('.tracer-fullscreen-study .card-face')).toBeVisible()
   await page.getByRole('button', { name: 'Flashcard settings', exact: true }).click()
   menu = page.locator('.flashcard-settings-menu:visible')
   await expect(menu.locator('.settings-icon')).toHaveCount(3)
@@ -291,31 +436,43 @@ test('public catalog places popular topic rows before the remaining sets', async
   await expect(page.getByRole('heading', { name: 'More sets', exact: true })).toBeVisible()
   await expect(page.getByRole('link', { name: /Public featured/ })).toHaveCount(1)
   await expect(page.getByRole('link', { name: /Public other/ })).toHaveCount(1)
+  const featured = page.locator('article.library-card').filter({ hasText: 'Public featured' })
+  await expect(featured.locator('svg')).toHaveCount(0)
+  await expect(featured.locator('.library-card__description p')).toHaveCSS('white-space', 'nowrap')
+  await expect(featured.getByRole('link', { name: 'Flashcards' })).toHaveAttribute('href', '/set/featured-flashcards?published=1')
 })
 
-test('practice uses a compact settings menu and matches the inline flashcard surface', async ({ context, page }) => {
+test('the set mode rail opens Practice and its compact settings menu', async ({ context, page }) => {
   await seed(context, page)
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.goto('/set/00000000-0000-4000-8000-000000000082')
-  const card = page.locator('section[aria-label="Flashcards"]:visible .relative.mt-3 > button').first()
-  await expect(card).toBeVisible()
-  const cardColor = await card.evaluate(el => getComputedStyle(el).backgroundColor)
-  await page.goto('/set/00000000-0000-4000-8000-000000000082?mode=learn')
+  await expect(page.locator('.card-face')).toBeVisible()
+  const modes = page.getByRole('navigation', { name: 'Study modes' })
+  const flashcardsMode = modes.getByRole('link', { name: 'Flashcards' })
+  await expect(flashcardsMode.locator('.mode-icon')).toHaveCSS('background-color', 'rgb(255, 245, 196)')
+  const flashcardsSelection = await flashcardsMode.evaluate(link => getComputedStyle(link).backgroundColor)
+  await modes.getByRole('link', { name: 'Practice' }).click()
+  const practiceMode = modes.getByRole('link', { name: 'Practice' })
+  await expect(practiceMode).toHaveAttribute('aria-current', 'page')
+  await expect(practiceMode.locator('.mode-icon')).toHaveCSS('background-color', 'rgb(252, 229, 224)')
+  await expect(practiceMode).not.toHaveCSS('background-color', 'rgb(252, 229, 224)')
+  await expect(practiceMode).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
+  await expect(practiceMode).not.toHaveCSS('background-color', flashcardsSelection)
   const question = page.locator('.study-panel--practice .tracer-practice-card')
   await expect(question).toBeVisible()
-  expect(await question.evaluate(el => getComputedStyle(el).backgroundColor)).toBe(cardColor)
   await page.getByRole('button', { name: 'Practice settings', exact: true }).click()
   const menu = page.getByRole('dialog', { name: 'Practice and test settings' })
   await expect(menu).toBeVisible()
   expect((await menu.boundingBox())!.width).toBeLessThan(320)
   await menu.getByRole('button', { name: 'Written', exact: true }).click()
   await expect(menu.getByRole('button', { name: 'Written', exact: true })).toHaveAttribute('aria-pressed', 'false')
-  await menu.getByRole('button', { name: 'Close practice settings' }).click()
+  await page.keyboard.press('Escape')
+  await expect(menu).toBeHidden()
   await page.goto('/set/00000000-0000-4000-8000-000000000082-learn')
   await expect(page.locator('.tracer-practice-card')).toBeVisible()
   const height = (await page.locator('.tracer-practice-card').boundingBox())!.height
-  expect(height).toBeGreaterThan(400)
-  expect(height).toBeLessThan(550)
+  expect(height).toBeGreaterThan(550)
+  expect(height).toBeLessThan(650)
 })
 
 test('fullscreen written answers sit at the bottom with a soft disabled check button', async ({ context, page }) => {
@@ -360,9 +517,17 @@ test('completed flashcards share the result overview inline and fullscreen', asy
   await seed(context, page)
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.goto('/set/00000000-0000-4000-8000-000000000082')
-  await page.locator('.study-panel:visible').getByRole('button', { name: 'Got it', exact: true }).click()
-  await expect(page.locator('.study-panel:visible').getByRole('heading', { name: 'Good job!' })).toBeVisible()
-  await expect(page.locator('.study-panel:visible').getByRole('img', { name: /1 correct/ })).toBeVisible()
+  const surface = page.locator('.flashcard-surface')
+  const normalFill = await surface.evaluate(card => getComputedStyle(card).backgroundColor)
+  await page.locator('.inline-flashcards').getByRole('button', { name: 'Got it', exact: true }).click()
+  await expect(surface).toHaveClass(/flashcard-feedback-correct/)
+  const feedback = await surface.evaluate(card => ({
+    fill: getComputedStyle(card).backgroundColor,
+    outline: getComputedStyle(card, '::after').borderTopColor,
+  }))
+  expect(feedback).toEqual({ fill: normalFill, outline: 'rgb(34, 197, 94)' })
+  await expect(page.locator('.inline-flashcards').getByRole('heading', { name: 'Good job!' })).toBeVisible()
+  await expect(page.locator('.inline-flashcards').getByRole('img', { name: /1 correct/ })).toBeVisible()
   await page.goto('/set/00000000-0000-4000-8000-000000000081-flashcards')
   await page.getByRole('button', { name: 'Got it', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Good job!' })).toBeVisible()
@@ -385,7 +550,7 @@ test('first-run uses a roomy form and unobtrusive secondary controls', async ({ 
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.goto('/first-run')
   await expect(page.getByRole('heading', { name: 'Setup Tracer' })).toBeVisible()
-  await expect(page.getByLabel('Email or username')).toBeVisible()
+  await expect(page.getByLabel('Email or handle')).toBeVisible()
   const form = page.locator('main > .auth-content')
   expect((await form.boundingBox())!.width).toBeGreaterThan(400)
   await expect(page.getByRole('button', { name: 'Show password' })).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
@@ -400,7 +565,13 @@ test('practice and match use the shared result overview', async ({ context, page
   await settings.getByRole('button', { name: 'Multiple choice', exact: true }).click()
   await settings.getByRole('button', { name: 'Written', exact: true }).click()
   await settings.getByRole('button', { name: 'Restart practice', exact: true }).click()
-  await page.getByRole('button', { name: 'True', exact: true }).click()
+  const practice = page.getByRole('region', { name: 'Practice', exact: true })
+  await expect(practice.locator('.tracer-practice-card .markdown-renderer--flashcard')).toHaveCSS('font-weight', '650')
+  const trueAnswer = practice.getByRole('button', { name: 'True', exact: true })
+  const idleFill = await trueAnswer.evaluate(button => getComputedStyle(button).backgroundColor)
+  await trueAnswer.hover()
+  await expect(trueAnswer).not.toHaveCSS('background-color', idleFill)
+  await trueAnswer.click()
   await expect(page.locator('.result-overview')).toBeVisible()
   await expect(page.locator('.result-overview').getByRole('img')).toHaveAttribute('aria-label', /^(1 correct, 0 incorrect|0 correct, 1 incorrect), 0 not tested$/)
   await page.goto('/library')
@@ -408,6 +579,11 @@ test('practice and match use the shared result overview', async ({ context, page
   await expect(page.locator('.result-overview')).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'True', exact: true })).toBeVisible()
   await page.goto('/set/00000000-0000-4000-8000-000000000084-match')
+  const ready = page.locator('.match-start')
+  await expect(ready).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
+  await expect.poll(() => ready.evaluate(screen => screen.getBoundingClientRect().height / innerHeight)).toBeGreaterThan(0.65)
+  await expect(ready.getByRole('heading', { name: 'Ready, set, match' })).toBeVisible()
+  await expect(page.getByText('Ready', { exact: true })).toHaveCount(0)
   await page.getByRole('button', { name: 'Start', exact: true }).click()
   const tiles = page.locator('[data-match-tile="true"]')
   await expect(tiles).toHaveCount(2)
@@ -431,6 +607,50 @@ test('submitted tests use the shared result overview', async ({ context, page })
   await page.goto('/set/00000000-0000-4000-8000-000000000085-test?types=true_false&count=1&seed=1')
   await expect(page.locator('.result-overview')).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'True', exact: true })).toBeVisible()
+})
+
+test('Update saves the linked personal and public sets from either editor', async ({ context, page }) => {
+  await seed(context, page)
+  const sourceId = '00000000-0000-4000-8000-000000000082'
+  const publicId = '00000000-0000-4000-8000-000000000099'
+  let published = {
+    id: publicId, source_set_id: sourceId, title: 'Biology 2', description: 'Explore cells',
+    publisher_name: 'Owner', publisher_username: 'owner', publisher_is_dev: false,
+    tags: ['science'], allow_copying: true, card_count: 1,
+    terms: [{ id: 't1', front: 'Cell', back: 'The basic unit of life' }],
+    created_at: '2026-01-01', updated_at: '2026-01-01', icon_key: 'default', icon_tone: 'original',
+  }
+  await context.route('**/rest/v1/published_sets?**', route => {
+    const request = route.request()
+    const query = new URL(request.url()).searchParams
+    if (request.method() === 'PATCH') {
+      published = { ...published, ...request.postDataJSON() }
+      return route.fulfill({ json: { id: publicId } })
+    }
+    if (query.has('source_set_id')) return route.fulfill({ json: [published] })
+    return route.fulfill({ json: query.get('select') === 'id' ? [published] : published })
+  })
+  await page.goto(`/set/${sourceId}/edit`)
+  await page.getByLabel('Title', { exact: true }).fill('Updated personal set')
+  await expect(page.getByRole('group', { name: 'Set icon', exact: true })).toHaveCount(0)
+  await expect(page.getByRole('group', { name: 'Icon color', exact: true })).toHaveCount(0)
+  await page.getByRole('button', { name: 'Update', exact: true }).click()
+  await expect(page).toHaveURL(new RegExp(`/set/${sourceId}$`))
+  await expect(page.getByRole('heading', { name: 'Updated personal set' })).toBeVisible()
+  expect(published).toMatchObject({ title: 'Updated personal set', icon_key: 'biology', icon_tone: 'purple', tags: ['science'] })
+
+  await page.goto('/library')
+  const card = page.locator('article.library-card').filter({ hasText: 'Updated personal set' })
+  await expect(card.locator('svg')).toHaveCount(0)
+  await expect(card.getByRole('link', { name: 'Flashcards' })).toBeVisible()
+
+  await page.goto(`/set/${publicId}/edit?published=1`)
+  await page.getByLabel('Title', { exact: true }).fill('Updated public set')
+  await page.getByRole('button', { name: 'Update', exact: true }).click()
+  await expect(page).toHaveURL(new RegExp(`/public-sets/${publicId}$`))
+  await expect(page.getByRole('heading', { name: 'Updated public set' })).toBeVisible()
+  await page.goto(`/set/${sourceId}`)
+  await expect(page.getByRole('heading', { name: 'Updated public set' })).toBeVisible()
 })
 
 test('published set edit offers an owner-confirmed unpublish action', async ({ context, page }) => {
@@ -475,7 +695,7 @@ test('flashcard navigation slides out and back in on both study surfaces', async
   for (const path of ['/set/demo', '/set/demo-flashcards']) {
     await page.evaluate(() => localStorage.removeItem('tracer:flashcard-progress:demo'))
     await page.goto(path)
-    const next = page.locator('.flashcard-navigation:not(.flashcard-navigation--previous):visible').first()
+    const next = page.locator('.flashcard-next:visible').first()
     await expect(next).toBeEnabled()
     const frames = await next.evaluate(async button => {
       button.click()
@@ -532,8 +752,8 @@ test('page navigation animates and respects reduced motion', async ({ context, p
       }
     }).observe(document.body, { subtree: true, attributes: true, attributeFilter: ['class'] })
   })
-  await page.getByRole('link', { name: 'Sets & Guides', exact: true }).click()
-  await expect(page.getByRole('heading', { name: 'Sets & Guides' })).toBeVisible()
+  await page.getByRole('link', { name: 'Library', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'Library' })).toBeVisible()
   await expect.poll(() => page.evaluate(() => (window as any).__pageTransitions.some((value: string) => value.includes('page-enter-active')))).toBe(true)
   await page.emulateMedia({ reducedMotion: 'reduce' })
   const duration = await page.evaluate(() => {
@@ -561,7 +781,7 @@ test('signup checkboxes and mobile study cards render correctly', async ({ conte
   expect(await check.evaluate(el => getComputedStyle(el, '::after').content)).not.toBe('none')
   await seed(context, page)
   await page.goto('/set/00000000-0000-4000-8000-000000000080')
-  const card = page.locator('.mobile-flashcard-card:visible')
+  const card = page.locator('.card-face:visible')
   await expect(card).toBeVisible()
   const geometry = await card.evaluate(el => ({ card: el.getBoundingClientRect().height, container: el.parentElement!.getBoundingClientRect().height }))
   expect(Math.abs(geometry.card - geometry.container)).toBeLessThanOrEqual(1)
@@ -582,8 +802,8 @@ test('AI pressure does not claim users must wait and request link has dark hover
   await sidebar.hover()
   const request = sidebar.getByRole('link', { name: 'Request a set' })
   await request.hover()
-  await expect(request).toHaveCSS('background-color', 'rgb(27, 53, 46)')
-  await expect(request).toHaveCSS('color', 'rgb(213, 251, 233)')
+  await expect(request.locator('span').first()).toHaveCSS('background-color', 'rgb(41, 69, 34)')
+  await expect(request.locator('span').first()).toHaveCSS('color', 'rgb(200, 236, 184)')
 })
 
 test('assigned materials fit a phone and use compact dates', async ({ context, page }) => {
@@ -599,38 +819,88 @@ test('assigned materials fit a phone and use compact dates', async ({ context, p
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
 })
 
-for (const width of [390, 1440]) {
+for (const width of [320, 390, 1440]) {
   test(`fullscreen flashcard mode picker opens each study mode at ${width}px`, async ({ context, page }) => {
     await seed(context, page)
     await page.setViewportSize({ width, height: 844 })
-    for (const [label, suffix, control] of [['Practice', 'learn', 'Practice settings'], ['Match', 'match', 'Start'], ['Test', 'test', 'Test progress']] as const) {
+    await page.goto('/create/basic')
+    const createSelection = page.getByRole('navigation', { name: 'Creation mode' }).getByRole('link', { name: 'Basic', exact: true })
+    const readStyle = (element: Element) => {
+      const style = getComputedStyle(element)
+      return { fill: style.backgroundColor, color: style.color, weight: style.fontWeight }
+    }
+    await createSelection.evaluate(element => { element.style.transition = 'none' })
+    const lightStyle = await createSelection.evaluate(readStyle)
+    await page.locator('html').evaluate(html => html.classList.add('dark'))
+    await expect.poll(() => createSelection.evaluate(readStyle)).not.toEqual(lightStyle)
+    const darkStyle = await createSelection.evaluate(readStyle)
+    await page.locator('html').evaluate(html => html.classList.remove('dark'))
+    for (const [label, suffix, control] of [['Practice', 'learn', 'Practice settings'], ['Match', 'match', 'Start'], ['Chat', 'chat', 'Send message'], ['Test', 'test', 'Test progress']] as const) {
       await page.goto('/set/00000000-0000-4000-8000-000000000082')
-      if (width < 768) await page.getByRole('button', { name: 'Fullscreen', exact: true }).click()
-      else await page.getByRole('link', { name: 'Open Flashcards fullscreen' }).click()
+      await page.getByRole('link', { name: 'Open Flashcards fullscreen' }).click()
       await expect(page).toHaveURL(/-flashcards$/)
       await expect(page.getByRole('button', { name: 'Flashcard settings', exact: true })).toBeVisible()
-      if (width < 768) {
-        await page.getByRole('button', { name: /Flashcards/ }).first().click()
-        await page.getByRole('menuitem', { name: label, exact: true }).click()
+      if (width < 900) {
+        const trigger = page.getByRole('button', { name: /Flashcards/ }).first()
+        await trigger.click()
+        const mobileSwitcher = page.getByRole('navigation', { name: 'Study modes' })
+        const current = mobileSwitcher.getByRole('button', { name: 'Flashcards', exact: true })
+        await expect(current).toHaveAttribute('aria-current', 'page')
+        await expect.poll(() => current.evaluate(readStyle)).toEqual(lightStyle)
+        await mobileSwitcher.getByRole('button', { name: label, exact: true }).click()
       } else {
         await page.getByRole('navigation', { name: 'Study modes' }).getByRole('button', { name: label, exact: true }).click()
       }
       await expect(page).toHaveURL(new RegExp(`-${suffix}$`))
+      await page.mouse.move(0, 0)
       await expect(page.getByRole(suffix === 'test' ? 'progressbar' : 'button', { name: control })).toBeVisible()
+      const toolbar = page.locator('.study-fullscreen-header')
+      if (suffix === 'match') {
+        await page.getByRole('button', { name: 'Start', exact: true }).click()
+        await expect(toolbar.getByRole('button', { name: 'Restart', exact: true })).toBeVisible()
+      } else if (suffix === 'chat') {
+        await expect(toolbar.getByRole('button', { name: 'History', exact: true })).toBeVisible()
+        await expect(toolbar.getByRole('button', { name: 'Clear', exact: true })).toBeVisible()
+        await expect(toolbar.getByRole('button', { name: 'New chat', exact: true })).toBeVisible()
+      } else {
+        await expect(toolbar.getByRole(suffix === 'test' ? 'progressbar' : 'button', { name: control })).toBeVisible()
+      }
+      if (width >= 900) {
+        const picker = toolbar.getByRole('navigation', { name: 'Study modes' })
+        await expect(picker).toHaveCSS('border-radius', '12px')
+        const selected = picker.getByRole('button', { name: label, exact: true })
+        await expect(selected).toHaveAttribute('aria-current', 'page')
+        await expect.poll(() => selected.evaluate(readStyle)).toEqual(lightStyle)
+        if (suffix === 'learn') {
+          await page.locator('html').evaluate(html => html.classList.add('dark'))
+          await expect.poll(() => selected.evaluate(readStyle)).toEqual(darkStyle)
+          await page.locator('html').evaluate(html => html.classList.remove('dark'))
+        }
+      }
+      const [back, actions] = await Promise.all([
+        toolbar.locator('button').first().boundingBox(),
+        toolbar.locator('.study-fullscreen-actions').boundingBox(),
+      ])
+      expect(Math.abs((back!.y + back!.height / 2) - (actions!.y + actions!.height / 2))).toBeLessThan(2)
+      await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
       await expect(page.locator('main').first()).toHaveCSS('opacity', '1')
     }
   })
 }
 
-test('desktop flashcards retain their existing size and typography', async ({ context, page }) => {
+test('desktop inline and fullscreen flashcards use their respective typography', async ({ context, page }) => {
   await seed(context, page)
   await page.setViewportSize({ width: 1440, height: 900 })
-  for (const [path, size] of [['/set/demo', 24], ['/set/demo-flashcards', 36]] as const) {
+  for (const [path, size] of [['/set/demo', 30], ['/set/demo-flashcards', 36]] as const) {
     await page.goto(path)
     const content = page.locator('.flashcard-content-row:visible').first()
     await expect(content).toBeVisible()
     await expect.poll(() => content.evaluate(el => parseFloat(getComputedStyle(el).fontSize))).toBe(size)
     expect(await content.evaluate(el => (el as HTMLElement).style.fontSize)).toBe('')
   }
-  await expect.poll(() => page.locator('.tracer-fullscreen-study .flashcard-content-row:visible').evaluate(el => Math.round(el.parentElement!.getBoundingClientRect().height))).toBe(540)
+  const surface = await page.locator('.tracer-fullscreen-study .flashcard-surface').boundingBox()
+  expect(surface!.height).toBeGreaterThan(580)
+  expect(surface!.height).toBeLessThan(650)
+  expect(surface!.width).toBeGreaterThan(1180)
+  expect(surface!.width).toBeLessThan(1280)
 })

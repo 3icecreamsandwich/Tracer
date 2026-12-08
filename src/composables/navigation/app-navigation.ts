@@ -18,7 +18,7 @@ type ShortcutEvent = Pick<
 >
 
 export function flashcardSetIdFromPath(path: string): string | null {
-  const fullscreenMatch = path.match(/^\/set\/(.+)-(?:flashcards|learn|match|test)\/?$/)
+  const fullscreenMatch = path.match(/^\/set\/(.+)-(?:flashcards|learn|match|test|chat)\/?$/)
   if (fullscreenMatch?.[1]) return fullscreenMatch[1]
 
   const setMatch = path.match(/^\/set\/([^/]+)(?:\/(?:edit|results))?\/?$/)
@@ -26,7 +26,7 @@ export function flashcardSetIdFromPath(path: string): string | null {
 }
 
 export function fallbackBackTarget(path: string): string {
-  const fullscreenMatch = path.match(/^\/(set|study-guide)\/(.+)-(?:flashcards|learn|match|test)\/?$/)
+  const fullscreenMatch = path.match(/^\/(set|study-guide)\/(.+)-(?:flashcards|learn|match|test|chat)\/?$/)
   if (fullscreenMatch?.[1] && fullscreenMatch[2]) {
     return `/${fullscreenMatch[1]}/${fullscreenMatch[2]}`
   }
@@ -45,7 +45,7 @@ export function navigateBack(
   path: string,
   historyState: unknown,
 ) {
-  if (/^\/set\/[^/]+-(?:flashcards|learn|match|test)\/?$/.test(path)) {
+  if (/^\/set\/[^/]+-(?:flashcards|learn|match|test|chat)\/?$/.test(path)) {
     const previous = (historyState as { back?: unknown } | null)?.back
     if (typeof previous === 'string' && previous.split('?')[0] === fallbackBackTarget(path)) {
       router.back()
@@ -128,4 +128,16 @@ export function resolveAppShortcut(
 
 
   return null
+}
+
+export async function openStudyFromLibraryCard(
+  event: MouseEvent,
+  router: Pick<AppRouter, 'push'>,
+  setPath: string,
+  studyPath: string,
+) {
+  if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+  event.preventDefault()
+  await router.push(setPath)
+  await router.push(studyPath)
 }

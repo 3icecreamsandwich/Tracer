@@ -1,0 +1,101 @@
+.study-panel {
+  height: clamp(440px, 65vh, 720px);
+  min-height: clamp(440px, 65vh, 720px);
+  max-height: min(80vh, 780px);
+}
+.study-panel .tracer-practice-card {
+  border-radius: 12px;
+  background: var(--ui-bg-muted);
+  border: 0;
+  box-shadow: none;
+}
+@media (max-width: 639px) {
+  .study-panel {
+    height: auto;
+    min-height: 0;
+    max-height: none;
+  }
+}
+
+.study-tone-yellow {
+  --study-mode-fill: var(--tracer-nav-yellow);
+  --study-mode-text: var(--tracer-nav-yellow-text);
+}
+.study-tone-red {
+  --study-mode-fill: var(--tracer-mode-red);
+  --study-mode-text: var(--tracer-mode-red-text);
+}
+.study-tone-orange {
+  --study-mode-fill: var(--tracer-nav-orange);
+  --study-mode-text: var(--tracer-nav-orange-text);
+}
+.study-tone-green {
+  --study-mode-fill: var(--tracer-nav-green);
+  --study-mode-text: var(--tracer-nav-green-text);
+}
+.study-tone-purple {
+  --study-mode-fill: var(--tracer-nav-purple);
+  --study-mode-text: var(--tracer-nav-purple-text);
+}
+
+.study-chat-composer textarea[data-slot="base"] {
+  border-radius: 12px;
+  background: var(--ui-bg-muted);
+  color: var(--ui-text);
+  box-shadow: none;
+  padding-right: 56px;
+  resize: none;
+}
+.study-chat-composer textarea:focus-visible {
+  outline: 2px solid var(--ui-text-muted);
+  outline-offset: -2px;
+}
+
+.study-fullscreen-header {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+  padding: 12px clamp(12px, 3vw, 24px);
+}
+.study-fullscreen-actions {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  justify-self: end;
+}
+.study-fullscreen-body {
+  --study-fullscreen-panel-height: clamp(24rem, 68dvh, 42rem);
+  display: flex;
+  align-self: center;
+  width: min(96%, 80rem);
+  min-width: 0;
+  margin-inline: auto;
+  padding: 4px clamp(12px, 2vw, 24px) 12px;
+}
+@media (max-width: 680px) {
+  .study-fullscreen-body {
+    width: 100%;
+  }
+  .study-fullscreen-header {
+    grid-template-columns: minmax(36px, 1fr) auto minmax(0, 1fr);
+    gap: 4px;
+  }
+  .study-fullscreen-actions .study-mode-tools {
+    flex-wrap: nowrap;
+    gap: 4px;
+    font-size: 0.8125rem;
+  }
+  .study-fullscreen-actions .study-header-button,
+  .study-fullscreen-actions .flashcard-tool {
+    width: 36px;
+    height: 36px;
+  }
+}
+@media (max-width: 375px) {
+  .study-fullscreen-header {
+    grid-template-columns: auto auto 1fr;
+    gap: 6px;
+    padding-inline: 8px;
+  }
+}

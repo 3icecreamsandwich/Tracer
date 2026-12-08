@@ -1,6 +1,6 @@
 <template>
-  <main class="min-h-[calc(100vh-4rem)] bg-white text-slate-950 dark:bg-slate-950 dark:text-white">
-    <div class="tracer-page mx-auto max-w-[980px] px-8 py-10">
+  <main class="min-h-[calc(100vh-4rem)] text-default">
+    <div class="tracer-content">
       <LoadingSpinner v-if="loading" screen />
       <div v-else-if="loadError" class="rounded-[var(--tracer-radius-surface)] border border-red-200 bg-red-50 p-6 dark:border-red-900 dark:bg-red-950/30">
         <p class="text-sm text-red-700 dark:text-red-300" role="alert">{{ loadError }}</p>
@@ -10,7 +10,7 @@
       <template v-else-if="classroom">
         <header class="flex flex-wrap items-start justify-between gap-5">
           <div>
-            <h1 class="text-4xl font-semibold">{{ classroom.name }}</h1>
+            <h1 class="tracer-page-title">{{ classroom.name }}</h1>
             <p class="mt-2 text-sm text-slate-600 dark:text-slate-300">{{ classroomSummary }}</p>
           </div>
           <AppButton variant="white" to="/">{{ t('classroom.backToHome') }}</AppButton>
@@ -19,19 +19,19 @@
         <section class="mt-9" aria-labelledby="recent-sets-title">
           <h2 id="recent-sets-title" class="text-3xl font-semibold">{{ t('classroom.recentSets') }}</h2>
 
-          <p v-if="assignments.length === 0" class="mt-6 rounded-[var(--tracer-radius-control)] border border-slate-200 bg-slate-50 p-8 text-center text-sm text-slate-600 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300">
+          <p v-if="assignments.length === 0" class="mt-5 py-2 text-sm text-muted">
             {{ t('classroom.noRecentSets') }}
           </p>
           <ul v-else class="mt-6 space-y-3">
             <li v-for="assignment in assignments" :key="assignment.id">
-              <article class="flex min-h-[88px] flex-wrap items-center gap-5 rounded-[var(--tracer-radius-surface)] border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-950">
-                <UButton color="primary" variant="soft"
+              <article class="flex min-h-[88px] flex-wrap items-center gap-5 tracer-panel p-4">
+                <AppButton ui
                   type="button"
-                  class="flex min-w-0 flex-1 items-center gap-5 rounded-[var(--tracer-radius-control)] text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-500 focus-visible:ring-offset-4 dark:focus-visible:ring-offset-slate-950"
+                  class="flex min-w-0 flex-1 items-center gap-5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-500 focus-visible:ring-offset-4 dark:focus-visible:ring-offset-slate-950"
                   :disabled="openingAssignmentId === assignment.id"
                   @click="openAssignmentMaterial(assignment)"
                 >
-                  <SetIcon :name="assignment.iconKey" :tone="assignment.iconTone" class="h-14 w-14" />
+
                   <span class="min-w-0 flex-1">
                     <span class="block truncate font-semibold">{{ assignment.title }}</span>
                     <span class="mt-1 block truncate text-sm text-slate-600 dark:text-slate-300">
@@ -40,7 +40,7 @@
                     </span>
                     <span v-if="assignment.description" class="mt-1 block truncate text-sm text-slate-500 dark:text-slate-400">{{ assignment.description }}</span>
                   </span>
-                </UButton>
+                </AppButton>
                 <div v-if="assignment.kind === 'set'" class="flex flex-wrap gap-2">
                   <AppButton
                     v-for="mode in studyModes"
