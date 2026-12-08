@@ -78,12 +78,12 @@ const metrics = computed(() => [
   { label: 'Sessions', value: String(selected.value.length) },
   { label: 'Questions answered', value: String(total.value.attempted) },
 ])
-const days = computed(() => Array.from({ length: 7 }, (_, index) => {
-  const date = new Date(); date.setHours(0, 0, 0, 0); date.setDate(date.getDate() - (6 - index))
+const days = computed(() => streak.week.value.map(day => {
+  const date = new Date(day.date); date.setHours(0, 0, 0, 0)
   const next = new Date(date); next.setDate(next.getDate() + 1)
   const rows = selected.value.filter(s => { const time = new Date(s.endedAt).getTime(); return time >= date.getTime() && time < next.getTime() })
   const attempted = rows.reduce((n, s) => n + s.attempted, 0)
-  return { key: date.toISOString(), label: date.toLocaleDateString(undefined, { weekday: 'short' }), minutes: Number(((!setId.value && !folderId.value ? (streak.days.value[date.toLocaleDateString('en-CA')] ?? 0) : rows.reduce((n, s) => n + s.durationSeconds, 0)) / 60).toFixed(1)), attempted, accuracy: attempted ? Math.round(rows.reduce((n, s) => n + s.correct, 0) / attempted * 100) : 0 }
+  return { key: date.toISOString(), label: date.toLocaleDateString(undefined, { weekday: 'short' }), minutes: Number(((!setId.value && !folderId.value ? day.seconds : rows.reduce((n, s) => n + s.durationSeconds, 0)) / 60).toFixed(1)), attempted, accuracy: attempted ? Math.round(rows.reduce((n, s) => n + s.correct, 0) / attempted * 100) : 0 }
 }))
 const maxMinutes = computed(() => Math.max(1, ...days.value.map(d => d.minutes)))
 const timeDescription = computed(() => days.value.map(d => `${d.label}: ${d.minutes} minutes`).join(', '))
