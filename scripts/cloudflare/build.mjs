@@ -10,8 +10,15 @@ for (const key of ['VITE_SUPABASE_URL', 'VITE_SUPABASE_PUBLISHABLE_KEY']) {
 for (const directory of ['.build/nuxt/cloudflare', '.output-cloudflare']) {
   rmSync(resolve(directory), { recursive: true, force: true })
 }
-const result = spawnSync('bun', ['--bun', 'node_modules/nuxt/bin/nuxt.mjs', 'build'], { stdio: 'inherit', env })
-if (result.status !== 0) process.exit(result.status ?? 1)
+function runNuxt(command, nuxtEnv) {
+  const result = spawnSync('bun', ['--bun', 'node_modules/nuxt/bin/nuxt.mjs', command], { stdio: 'inherit', env: nuxtEnv })
+  if (result.status !== 0) process.exit(result.status ?? 1)
+}
+
+// The root tsconfig references Nuxt's default generated projects even when
+// Cloudflare and desktop checks use isolated build directories.
+runNuxt('prepare', { ...env, TRACER_BUILD_DIR: '.build/nuxt/app' })
+runNuxt('build', env)
 const config = JSON.parse(readFileSync('wrangler.jsonc', 'utf8'))
 const vars = { TRACER_BUILD_SHA: env.GITHUB_SHA || 'local', NUXT_SUPABASE_URL: env.VITE_SUPABASE_URL, NUXT_SUPABASE_PUBLISHABLE_KEY: env.VITE_SUPABASE_PUBLISHABLE_KEY, NUXT_GITHUB_OAUTH_CLIENT_ID: env.VITE_GITHUB_OAUTH_CLIENT_ID || '', NUXT_WEB_AI_COMPATIBLE_ORIGIN: env.NUXT_WEB_AI_COMPATIBLE_ORIGIN || '' }
 config.main = resolve(config.main)

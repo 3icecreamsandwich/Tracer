@@ -554,7 +554,6 @@ test('a missing private study guide can be generated and reopened', async ({ con
 test('first-run uses a roomy form and unobtrusive secondary controls', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.goto('/first-run')
-  await expect(page.getByRole('heading', { name: 'Setup Tracer' })).toBeVisible()
   await expect(page.getByLabel('Email or handle')).toBeVisible()
   const form = page.locator('main > .auth-content')
   expect((await form.boundingBox())!.width).toBeGreaterThan(400)

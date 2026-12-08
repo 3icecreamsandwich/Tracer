@@ -349,7 +349,7 @@ test('account deletion requires typed confirmation and calls the self-delete RPC
   await deleteButton.click()
 
   expect((await deletionRequest).postDataJSON()).toEqual({ confirmation: 'DELETE' })
-  await expect(page.getByRole('heading', { name: 'Setup Tracer' })).toBeVisible()
+  await expect(page.getByLabel('Email or handle', { exact: true })).toBeVisible()
   expect(await page.evaluate(key => localStorage.getItem(key), `tracer:${basePath}:auth`)).toBeNull()
 })
 
