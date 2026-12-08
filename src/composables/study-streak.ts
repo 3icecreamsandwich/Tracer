@@ -7,6 +7,7 @@ type StreakState = { days: Record<string, number> }
 
 const state = ref<StreakState>({ days: {} })
 const loaded = ref(false)
+const currentDate = ref(new Date())
 const remoteDays = ref<Record<string, number>>({})
 let owner = 'guest'
 let syncPromise: Promise<void> | undefined
@@ -19,6 +20,11 @@ const trackers = new Set<() => boolean>()
 let timer: ReturnType<typeof setInterval> | null = null
 
 function dayKey(date = new Date()) { return date.toLocaleDateString('en-CA') }
+
+function refreshCurrentDate() {
+  const now = new Date()
+  if (dayKey(now) !== dayKey(currentDate.value)) currentDate.value = now
+}
 function storageKey() { return browserStorageKey(owner === 'guest' ? 'study-streak' : `study-streak:${owner}`) }
 function combinedDays() {
   const combined = { ...remoteDays.value }
@@ -90,6 +96,7 @@ export async function syncStudyTime() {
 }
 
 function tick(isStudying: () => boolean) {
+  refreshCurrentDate()
   const now = Date.now()
   if (lastTickAt && isStudying() && document.visibilityState === 'visible' && now - lastInteractionAt < ACTIVE_WINDOW_MS) {
     record(Math.min(30, Math.max(0, Math.round((now - lastTickAt) / 1000))))
@@ -102,16 +109,22 @@ export function startStudyStreakTracking(isStudying: () => boolean) {
   const tracker = () => isStudying()
   trackers.add(tracker)
   const markActive = () => { lastInteractionAt = Date.now() }
+  const refreshOnVisible = () => {
+    if (document.visibilityState === 'visible') refreshCurrentDate()
+  }
   if (!timer) {
+    refreshCurrentDate()
     load(); void syncStudyTime(); lastInteractionAt = Date.now(); lastTickAt = Date.now()
     window.addEventListener('pointerdown', markActive, { passive: true })
     window.addEventListener('keydown', markActive, { passive: true })
     window.addEventListener('touchstart', markActive, { passive: true })
+    document.addEventListener('visibilitychange', refreshOnVisible)
     timer = setInterval(() => tick(() => [...trackers].some(active => active())), TICK_MS)
     stopListeners = () => {
       window.removeEventListener('pointerdown', markActive)
       window.removeEventListener('keydown', markActive)
       window.removeEventListener('touchstart', markActive)
+      document.removeEventListener('visibilitychange', refreshOnVisible)
     }
   }
   return () => {
@@ -131,18 +144,19 @@ export function activeStudySecondsSince(startedAt: string) {
 }
 
 export function useStudyStreak() {
+  refreshCurrentDate()
   load(); void syncStudyTime()
   const days = computed(combinedDays)
-  const today = computed(() => days.value[dayKey()] ?? 0)
+  const today = computed(() => days.value[dayKey(currentDate.value)] ?? 0)
   const completedToday = computed(() => today.value >= DAILY_GOAL_SECONDS)
   const currentStreak = computed(() => {
-    let count = 0; const cursor = new Date()
+    let count = 0; const cursor = new Date(currentDate.value)
     if (!completedToday.value) cursor.setDate(cursor.getDate() - 1)
     while ((days.value[dayKey(cursor)] ?? 0) >= DAILY_GOAL_SECONDS) { count += 1; cursor.setDate(cursor.getDate() - 1) }
     return count
   })
   const week = computed(() => Array.from({ length: 7 }, (_, index) => {
-    const date = new Date(); date.setDate(date.getDate() - (6 - index))
+    const date = new Date(currentDate.value); date.setDate(date.getDate() - (6 - index))
     const seconds = days.value[dayKey(date)] ?? 0
     return { key: dayKey(date), date, seconds, complete: seconds >= DAILY_GOAL_SECONDS, today: index === 6 }
   }))
