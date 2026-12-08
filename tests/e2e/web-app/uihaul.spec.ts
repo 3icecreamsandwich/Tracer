@@ -248,15 +248,20 @@ test('sidebar follows hover and cards stay consistent across separate library ro
   expect(errors).toEqual([])
 })
 
-test('sign-in controls stay compact and centered with an invisible challenge', async ({ context, page }) => {
+test('sign-in shows the security check status before the centered submit button', async ({ context, page }) => {
   await context.addInitScript(() => { (window as any).turnstile = { render: () => 'fixture', remove: () => {}, reset: () => {} } })
   await page.goto('/first-run')
   const password = page.getByLabel('Password', { exact:true })
   const submit = page.getByRole('button', { name:'Sign in', exact:true })
+  const status = page.getByText('Waiting for the security check…', { exact: true })
+  await expect(status).toBeVisible()
   await expect(submit).toBeVisible()
+  await expect(submit).toBeDisabled()
   const passwordBox = await password.boundingBox()
+  const statusBox = await status.boundingBox()
   const submitBox = await submit.boundingBox()
-  expect(submitBox!.y - passwordBox!.y - passwordBox!.height).toBeLessThan(40)
+  expect(statusBox!.y).toBeGreaterThan(passwordBox!.y + passwordBox!.height)
+  expect(submitBox!.y - statusBox!.y - statusBox!.height).toBeLessThan(40)
   await expect(submit).toHaveCSS('justify-content','center')
   await expect(page.locator('main').first()).toHaveCSS('opacity','1')
   await page.waitForTimeout(350)

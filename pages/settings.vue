@@ -261,12 +261,12 @@
                     </div>
                 </section>
 
-                <section aria-label="Billing">
+                <section aria-label="Study plans">
                     <div class="flex flex-wrap items-center justify-between gap-4">
                         <div>
-                            <h2 class="text-sm font-semibold">Plan & billing</h2>
+                            <h2 class="text-sm font-semibold">Study plans</h2>
                             <p class="mt-1 text-sm text-slate-600 dark:text-slate-300">
-                                Upgrade your study plan, or manage an existing subscription.
+                                Preview upcoming Tracer subscriptions.
                             </p>
                         </div>
                         <div class="flex flex-wrap gap-2">
@@ -276,17 +276,8 @@
                             >
                                 View plans
                             </NuxtLink>
-                            <AppButton ui
-                                type="button"
-                                :disabled="billingBusy || !accountOnline"
-                                class="px-3 py-2 text-sm font-medium disabled:opacity-60"
-                                @click="onManageBilling"
-                            >
-                                {{ billingBusy ? 'Opening…' : 'Manage billing' }}
-                            </AppButton>
                         </div>
                     </div>
-                    <p v-if="billingError" role="alert" class="mt-3 text-sm text-red-600 dark:text-red-300">{{ billingError }}</p>
                 </section>
 
                 <AppUpdateSettings v-if="hasTauriInternals" />
@@ -1103,7 +1094,6 @@ import {
   useFloatingChatPreference
 } from '../src/composables/floating-chat'
 import AppUpdateSettings from '../components/account/AppUpdateSettings.vue'
-import { openBillingPortal } from '../src/composables/billing'
 
 
 const router = useRouter()
@@ -1113,21 +1103,6 @@ const { language, currentLanguageOption, t } = useAppLanguage()
 const hasTauriInternals = hasTauriRuntime()
 
 const isWebPreview = computed(() => isWebPreviewRuntime())
-const billingBusy = ref(false)
-const billingError = ref('')
-
-async function onManageBilling() {
-  billingError.value = ''
-  billingBusy.value = true
-  try {
-    await openBillingPortal()
-  } catch (cause) {
-    billingError.value = cause instanceof Error ? cause.message : 'Could not open billing management.'
-  } finally {
-    billingBusy.value = false
-  }
-}
-
 const { unlockedThisSession, markLocked, markUnlocked } = useLockSession()
 const { floatingChatEnabled } = useFloatingChatPreference()
 const {
