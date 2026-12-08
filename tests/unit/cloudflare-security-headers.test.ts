@@ -9,6 +9,8 @@ describe('Cloudflare security headers', () => {
     expect(policy).toContain("default-src 'self'")
     expect(policy).toContain("frame-ancestors 'none'")
     expect(policy).toContain("object-src 'none'")
+    expect(policy.split('; ')).toContain("script-src 'self' 'unsafe-inline' https://challenges.cloudflare.com")
+    expect(policy.split('; ')).toContain("frame-src https://challenges.cloudflare.com")
     expect(policy).toContain("connect-src 'self' https://project.supabase.co wss://project.supabase.co")
     expect(policy).toContain("img-src 'self' data: blob: https://project.supabase.co")
     expect(policy).not.toContain('*')

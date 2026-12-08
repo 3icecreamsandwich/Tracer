@@ -139,7 +139,7 @@ const en: Messages = {
   'auth.firstRunTitle': 'Setup Tracer',
   'auth.name': 'Name',
   'auth.email': 'Email',
-  'auth.emailOrUsername': 'Email or username',
+  'auth.emailOrHandle': 'Email or handle',
   'auth.confirmPassword': 'Confirm password',
 }
 
@@ -1841,7 +1841,15 @@ for (const language of Object.keys(accountDeletionMessages) as AppLanguage[]) {
 
 
 const captchaMessages: Record<AppLanguage, Messages> = {
-  en: { 'auth.errorCaptcha': 'Complete the security check and try again.' },
+  en: {
+    'auth.errorCaptcha': 'Complete the security check and try again.',
+    'auth.captchaUnauthorizedHost': 'The security check is not configured for this address (110200). Contact Tracer support.',
+    'auth.captchaPending': 'Waiting for the security check…',
+    'auth.captchaUnavailable': 'The security check could not load or finish. Check your connection or allow challenges.cloudflare.com, then retry.',
+    'auth.captchaRejected': 'The security check was rejected. Wait for a new check to finish, then try again.',
+    'auth.errorRequestRateLimit': 'Too many attempts. Wait a few minutes and try again.',
+    'auth.errorMissingCredentials': 'Enter your email or handle and password.',
+  },
   es: { 'auth.errorCaptcha': 'Completa la verificación de seguridad e inténtalo de nuevo.' },
   fr: { 'auth.errorCaptcha': 'Effectuez la vérification de sécurité et réessayez.' },
   'zh-CN': { 'auth.errorCaptcha': '请完成安全验证后重试。' },
