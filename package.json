@@ -64,7 +64,7 @@
     "@wdio/mocha-framework": "^10.1.0",
     "@wdio/spec-reporter": "^9.31.2",
     "autoprefixer": "^10.5.5",
-    "postcss": "^8.5.28",
+    "postcss": "^8.5.34",
     "tailwindcss": "^4",
     "typescript": "~5.9.3",
     "vitest": "4.1.11",
