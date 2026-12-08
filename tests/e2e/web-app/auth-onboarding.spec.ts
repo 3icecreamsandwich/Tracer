@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test'
 import { installCloudLibraryFixture } from '../fixtures/cloud-library'
 
-for (const method of ['email', 'username', 'signup'] as const) {
+for (const method of ['email', '@handle', 'handle', 'signup'] as const) {
   test(`${method} sign-in completes account setup without a reload loop`, async ({ context, page }) => {
     await context.addInitScript(() => { (window as any).turnstile = { render: (_element: unknown, options: any) => { queueMicrotask(() => options.callback('fixture-captcha')); return 'fixture' }, remove: () => {}, reset: () => {} } })
     const id = '00000000-0000-4000-8000-000000000001'
@@ -10,7 +10,11 @@ for (const method of ['email', 'username', 'signup'] as const) {
     const access_token = `${Buffer.from('{}').toString('base64url')}.${Buffer.from(JSON.stringify({ sub: id, exp: expires, role: 'authenticated' })).toString('base64url')}.fixture`
     const session = { access_token, refresh_token: 'fixture-refresh', expires_in: 3600, expires_at: expires, token_type: 'bearer', user }
     await context.route('**/auth/v1/**', route => route.fulfill({ json: route.request().url().includes('/user') ? user : session }))
-    await context.route('**/functions/v1/username-sign-in', route => route.fulfill({ json: { session } }))
+    const submittedHandles: string[] = []
+    await context.route('**/functions/v1/username-sign-in', route => {
+      submittedHandles.push(route.request().postDataJSON().username)
+      return route.fulfill({ json: { session } })
+    })
     await context.route('**/rest/v1/**', route => {
       const url = route.request().url()
       if (url.includes('/profiles')) return route.fulfill({ json: route.request().method() === 'GET' ? { display_name: 'Fixture User', username: 'fixture_user' } : null })
@@ -27,10 +31,12 @@ for (const method of ['email', 'username', 'signup'] as const) {
       await page.getByRole('checkbox').nth(1).click()
       await page.getByLabel('Name', { exact: true }).fill('Fixture User')
     }
-    await page.getByLabel(method === 'signup' ? 'Email' : 'Email or username', { exact: true }).fill(method === 'username' ? '@fixture_user' : user.email)
+    const identifier = method === '@handle' ? '@fixture_user' : method === 'handle' ? 'fixture_user' : user.email
+    await page.getByLabel(method === 'signup' ? 'Email' : 'Email or handle', { exact: true }).fill(identifier)
     await page.getByLabel('Password', { exact: true }).fill('fixture-password')
     await page.getByRole('button', { name: method === 'signup' ? 'Let’s go!' : 'Sign in', exact: true }).click()
     await expect(page.getByRole('heading', { name: 'Home', exact: true })).toBeVisible({ timeout: 20000 })
+    expect(submittedHandles).toEqual(method === '@handle' || method === 'handle' ? [identifier] : [])
     await page.goto('/settings')
     await expect(page.getByText('@fixture_user', { exact: true })).toBeVisible()
   })
@@ -70,3 +76,98 @@ for (const path of ['/set/00000000-0000-4000-8000-000000000001', '/set/00000000-
     await expect(page.getByRole('heading', { name: 'Setup Tracer' })).toBeVisible()
   })
 }
+
+test('a blocked security check can be retried without leaving email sign-in', async ({ page }) => {
+  let scriptLoads = 0
+  await page.route('https://challenges.cloudflare.com/turnstile/v0/api.js*', async route => {
+    if (++scriptLoads === 1) return route.abort()
+    return route.fulfill({
+      contentType: 'application/javascript',
+      body: `window.turnstile = {
+        render(element, options) {
+          const button = document.createElement('button');
+          button.type = 'button';
+          button.textContent = 'Verify';
+          button.onclick = () => options.callback('fixture-captcha');
+          element.append(button);
+          return 'fixture';
+        },
+        remove() {}
+      }`,
+    })
+  })
+  await page.goto('/first-run')
+  const signIn = page.getByRole('button', { name: 'Sign in', exact: true })
+  await expect(page.getByText('The security check could not load or finish', { exact: false })).toBeVisible()
+  await expect(signIn).toBeDisabled()
+  await expect(page.getByRole('button', { name: 'Sign in with Google' })).toBeEnabled()
+
+  await page.getByRole('button', { name: 'Retry', exact: true }).click()
+  await expect(page.getByRole('status').filter({ hasText: 'Waiting for the security check' })).toBeVisible()
+  await expect(signIn).toBeDisabled()
+  await page.getByRole('button', { name: 'Verify', exact: true }).click()
+  await expect(signIn).toBeEnabled()
+})
+
+test('email sign-in shows distinct errors and refreshes rejected security checks', async ({ context, page }) => {
+  await context.addInitScript(() => {
+    type WidgetOptions = { callback: (token: string) => void }
+    const turnstileWindow = window as Window & { turnstile?: unknown }
+    let options: WidgetOptions
+    let token = 0
+    const verify = () => queueMicrotask(() => options.callback(`fixture-${++token}`))
+    turnstileWindow.turnstile = {
+      render(_element: HTMLElement, next: WidgetOptions) {
+        options = next
+        verify()
+        return 'fixture'
+      },
+      reset: verify,
+      remove() {},
+    }
+  })
+
+  const failures = [
+    [400, 'captcha_failed'],
+    [400, 'invalid_credentials'],
+    [400, 'email_not_confirmed'],
+    [429, 'over_request_rate_limit'],
+    [503, 'unexpected_failure'],
+  ] as const
+  const tokens: string[] = []
+  await page.route('**/auth/v1/token?grant_type=password', route => {
+    const request = route.request().postDataJSON()
+    const [status, code] = failures[tokens.length]!
+    tokens.push(request.gotrue_meta_security.captcha_token)
+    return route.fulfill({
+      status,
+      headers: {
+        'x-supabase-api-version': '2024-01-01',
+        'access-control-expose-headers': 'x-supabase-api-version',
+      },
+      json: { code, message: 'Fixture response' },
+    })
+  })
+
+  await page.goto('/first-run')
+  await page.getByLabel('Email or handle').fill('fixture@example.invalid')
+  const password = page.getByLabel('Password', { exact: true })
+  const signIn = page.getByRole('button', { name: 'Sign in', exact: true })
+
+  await password.fill('short')
+  await signIn.click()
+  await expect(page.getByText('The security check was rejected.', { exact: false })).toBeVisible()
+  await expect(password).toHaveValue('short')
+
+  for (const message of [
+    'The email or password is incorrect.',
+    'Verify your email before signing in.',
+    'Too many attempts. Wait a few minutes and try again.',
+    'Tracer could not reach the account service.',
+  ]) {
+    await password.fill('short')
+    await signIn.click()
+    await expect(page.getByText(message, { exact: false })).toBeVisible()
+  }
+  expect(tokens).toEqual(['fixture-1', 'fixture-2', 'fixture-3', 'fixture-4', 'fixture-5'])
+})

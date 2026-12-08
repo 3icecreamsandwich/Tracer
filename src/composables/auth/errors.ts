@@ -4,6 +4,7 @@ export type AuthErrorCode =
   | 'account_mismatch'
   | 'browser_open_failed'
   | 'callback_timeout'
+  | 'captcha_failed'
   | 'device_key_failed'
   | 'email_rate_limited'
   | 'email_not_verified'
@@ -13,6 +14,7 @@ export type AuthErrorCode =
   | 'network'
   | 'oauth_cancelled'
   | 'profile_failed'
+  | 'request_rate_limited'
   | 'role_failed'
   | 'supabase_not_configured'
   | 'unknown'
@@ -33,6 +35,12 @@ export function normalizeAuthError(error: unknown): TracerAuthError {
   if (record?.code === 'over_email_send_rate_limit' || value.includes('email rate limit')) {
     return new TracerAuthError('email_rate_limited', raw)
   }
+  if (record?.code === 'over_request_rate_limit' || record?.status === 429) {
+    return new TracerAuthError('request_rate_limited', raw)
+  }
+  if (record?.code === 'captcha_failed' || value.includes('captcha verification')) {
+    return new TracerAuthError('captcha_failed', raw)
+  }
   if (record?.code === 'invalid_credentials' || value.includes('invalid login credentials')) {
     return new TracerAuthError('invalid_credentials', raw)
   }
@@ -43,7 +51,7 @@ export function normalizeAuthError(error: unknown): TracerAuthError {
   ) return new TracerAuthError('local_data_failed', raw)
   if (record?.code === 'timeout' || value.includes('timed out')) return new TracerAuthError('callback_timeout', raw)
   if (value.includes('cancel') || value.includes('access_denied')) return new TracerAuthError('oauth_cancelled', raw)
-  if (value.includes('email not confirmed')) return new TracerAuthError('email_not_verified', raw)
-  if (NETWORK_PATTERN.test(raw)) return new TracerAuthError('network', raw)
+  if (record?.code === 'email_not_confirmed' || value.includes('email not confirmed')) return new TracerAuthError('email_not_verified', raw)
+  if (record?.name === 'AuthRetryableFetchError' || NETWORK_PATTERN.test(raw)) return new TracerAuthError('network', raw)
   return new TracerAuthError('unknown', raw || 'Authentication failed')
 }

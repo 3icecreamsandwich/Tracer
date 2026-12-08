@@ -80,7 +80,7 @@
             <UInput id="account-name" v-model="name" autocomplete="name" class="w-full" />
           </div>
           <div>
-            <label class="block text-sm font-medium" for="account-email">{{ t(mode === 'signin' ? 'auth.emailOrUsername' : 'auth.email') }}</label>
+            <label class="block text-sm font-medium" for="account-email">{{ t(mode === 'signin' ? 'auth.emailOrHandle' : 'auth.email') }}</label>
             <UInput id="account-email" v-model="email" :type="mode === 'signup' ? 'email' : 'text'" :autocomplete="mode === 'signup' ? 'email' : 'username'" class="w-full" />
           </div>
           <div>
@@ -128,16 +128,15 @@
             </span>
           </label>
           <TurnstileWidget
-            v-if="turnstileEnabled"
             :key="`account-${mode}`"
             ref="turnstileWidget"
             :site-key="turnstileSiteKey"
+            :disabled="busy"
             :action="mode === 'signup' ? 'email_signup' : 'email_signin'"
             @verified="onCaptchaVerified"
             @expired="onCaptchaExpired"
-            @error="onCaptchaError"
           />
-          <UButton color="primary" variant="solid" type="submit" class="auth-primary" :disabled="busy || !configured">
+          <UButton color="primary" variant="solid" type="submit" class="auth-primary" :disabled="busy || !configured || !captchaToken">
             <LoadingSpinner v-if="busyProvider === 'email'" size="sm" />
             <template v-else>{{ mode === 'signup' ? t('auth.letsGo') : t('auth.signInEmail') }}</template>
           </UButton>
@@ -162,16 +161,16 @@
           {{ t('auth.waitingVerification') }}
         </div>
         <TurnstileWidget
-          v-if="turnstileEnabled"
+          key="email-resend"
           ref="turnstileWidget"
           class="mt-4"
           :site-key="turnstileSiteKey"
           action="email_resend"
+          :disabled="busy"
           @verified="onCaptchaVerified"
           @expired="onCaptchaExpired"
-          @error="onCaptchaError"
         />
-        <UButton color="primary" variant="soft" type="button" class="auth-primary mt-5" :disabled="busy || resendCooldown > 0 || (turnstileEnabled && !captchaToken)" @click="onResend">
+        <UButton color="primary" variant="soft" type="button" class="auth-primary mt-5" :disabled="busy || resendCooldown > 0 || !captchaToken" @click="onResend">
           {{ resendCooldown > 0 ? t('auth.resendIn', { seconds: resendCooldown }) : t('auth.resend') }}
         </UButton>
         <UButton color="primary" variant="soft" type="button" class="mt-4 w-full text-sm text-blue-700 hover:underline dark:text-blue-300" @click="returnToSignIn">{{ t('auth.returnToSignIn') }}</UButton>
@@ -312,7 +311,7 @@ const errorCode = ref<AuthErrorCode | null>(null)
 const busyProvider = ref<'google' | 'email' | 'resend' | 'local' | null>(null)
 const busy = computed(() => busyProvider.value !== null)
 const usesGoogleDeviceKey = computed(() => activeAuthProvider.value === 'google' && activeSession.value ? isGoogleUser(activeSession.value.user) : false)
-const usesEmailAccountPassword = computed(() => activeAuthProvider.value === 'email' && pendingEmailPassword.value.length >= 8)
+const usesEmailAccountPassword = computed(() => activeAuthProvider.value === 'email' && pendingEmailPassword.value.trim().length >= 8)
 const showsResetRecovery = computed(() => errorCode.value === 'account_mismatch' || errorCode.value === 'local_data_failed')
 const authorizationUrl = ref('')
 const showResetConfirmation = ref(false)
@@ -320,8 +319,7 @@ const resetError = ref<string | null>(null)
 const resendCooldown = ref(0)
 // Turnstile site keys are public identifiers. The environment variable allows
 // rotation without a code change while the fallback protects packaged builds.
-const turnstileSiteKey = String(import.meta.env.VITE_TURNSTILE_SITE_KEY ?? '0x4AAAAAAExofJewhFJG_KvZ').trim()
-const turnstileEnabled = turnstileSiteKey.length > 0
+const turnstileSiteKey = import.meta.env.VITE_TURNSTILE_SITE_KEY?.trim() || '0x4AAAAAAExofJewhFJG_KvZ'
 const captchaToken = ref('')
 const turnstileWidget = ref<{ reset: () => void } | null>(null)
 let cooldownTimer: ReturnType<typeof setInterval> | null = null
@@ -331,8 +329,10 @@ function translatedError(input: unknown) {
   errorCode.value = normalized.code
   const keys: Partial<Record<AuthErrorCode, string>> = {
     account_mismatch: 'auth.errorAccountMismatch', browser_open_failed: 'auth.errorBrowser',
+    captcha_failed: 'auth.captchaRejected',
     callback_timeout: 'auth.errorTimeout', device_key_failed: 'auth.errorDeviceKey', email_not_verified: 'auth.errorUnverified',
     email_rate_limited: 'auth.errorEmailRateLimit', invalid_credentials: 'auth.errorInvalidCredentials',
+    request_rate_limited: 'auth.errorRequestRateLimit',
     local_data_failed: 'auth.errorLocalData', missing_email: 'auth.errorMissingEmail', network: 'auth.errorNetwork',
     oauth_cancelled: 'auth.errorCancelled', profile_failed: 'auth.errorProfile',
     role_failed: 'auth.errorRole',
@@ -343,12 +343,8 @@ function translatedError(input: unknown) {
 
 function clearError() { error.value = null; errorCode.value = null }
 function clearCaptcha() { captchaToken.value = ''; turnstileWidget.value?.reset() }
-function onCaptchaVerified(token: string) { captchaToken.value = token; clearError() }
+function onCaptchaVerified(token: string) { captchaToken.value = token }
 function onCaptchaExpired() { captchaToken.value = '' }
-// Turnstile only protects email actions. A browser extension, network filter, or
-// privacy setting can prevent it from loading, but that must not show a red
-// error or interfere with the separate Google OAuth flow.
-function onCaptchaError() { captchaToken.value = '' }
 function toggleMode() { mode.value = mode.value === 'signup' ? 'signin' : 'signup'; accountPassword.value = ''; showAccountPassword.value = false; pendingEmailPassword.value = ''; acceptedTerms.value = false; ageConfirmed.value = false; clearCaptcha(); clearError() }
 function returnToSignIn() { void cancelPendingEmailVerification(pendingVerification.value); pendingVerification.value = null; pendingEmailPassword.value = ''; stage.value = 'account'; mode.value = 'signin'; accountPassword.value = ''; showAccountPassword.value = false; clearCaptcha(); clearError() }
 
@@ -395,12 +391,13 @@ async function onGoogle() {
 }
 
 async function onEmail() {
+  if (busy.value || !configured.value || !captchaToken.value) return
   clearError()
   if (mode.value === 'signup' && !ageConfirmed.value) { error.value = t('auth.errorAge'); return }
   if (mode.value === 'signup' && !name.value.trim()) { error.value = t('auth.errorName'); return }
-  if (!email.value.trim() || accountPassword.value.length < 8) { error.value = t('auth.errorEmailPassword'); return }
+  if (!email.value.trim() || !accountPassword.value) { error.value = t('auth.errorMissingCredentials'); return }
+  if (mode.value === 'signup' && accountPassword.value.length < 8) { error.value = t('auth.errorEmailPassword'); return }
   if (mode.value === 'signup' && !acceptedTerms.value) { error.value = t('auth.errorTerms'); return }
-  if (turnstileEnabled && !captchaToken.value) { error.value = t('auth.errorCaptcha'); return }
   busyProvider.value = 'email'
   const submittedPassword = accountPassword.value
   const submittedCaptcha = captchaToken.value || undefined
@@ -424,8 +421,18 @@ async function onEmail() {
     stage.value = 'verify'
     startCooldown()
     void watchForVerification(result)
-  } catch (input) { accountPassword.value = ''; showAccountPassword.value = false; translatedError(input) }
-  finally { captchaToken.value = ''; captchaWidget?.reset(); busyProvider.value = null }
+  } catch (input) {
+    translatedError(input)
+    if (errorCode.value !== 'captcha_failed') {
+      accountPassword.value = ''
+      showAccountPassword.value = false
+    }
+  }
+  finally {
+    captchaToken.value = ''
+    captchaWidget?.reset()
+    if (busyProvider.value === 'email') busyProvider.value = null
+  }
 }
 
 async function watchForVerification(pending: PendingEmailVerification) {
@@ -446,7 +453,7 @@ function startCooldown() {
 }
 
 async function onResend() {
-  if (turnstileEnabled && !captchaToken.value) { error.value = t('auth.errorCaptcha'); return }
+  if (busy.value || resendCooldown.value > 0 || !captchaToken.value) return
   clearError(); busyProvider.value = 'resend'
   const submittedCaptcha = captchaToken.value || undefined
   const captchaWidget = turnstileWidget.value

@@ -385,7 +385,7 @@ test('first-run uses a roomy form and unobtrusive secondary controls', async ({ 
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.goto('/first-run')
   await expect(page.getByRole('heading', { name: 'Setup Tracer' })).toBeVisible()
-  await expect(page.getByLabel('Email or username')).toBeVisible()
+  await expect(page.getByLabel('Email or handle')).toBeVisible()
   const form = page.locator('main > .auth-content')
   expect((await form.boundingBox())!.width).toBeGreaterThan(400)
   await expect(page.getByRole('button', { name: 'Show password' })).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
