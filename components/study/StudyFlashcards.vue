@@ -589,7 +589,7 @@ button:where(.card-arrow, .card-face, .missed, .correct):disabled {
     font-weight: 400;
   }
   .flashcard-surface {
-    height: 340px;
+    height: clamp(440px, 65vh, 720px);
   }
 }
 </style>

@@ -89,7 +89,7 @@ test('Super accounts show the three destinations without wrapping their labels',
   for (const name of ['Insights', 'Public sets', 'Dashboard']) {
     const link = sidebar.getByRole('link', { name, exact: true })
     await expect(link).toBeVisible()
-    await expect(link.locator('.nav-label')).toHaveCSS('white-space', 'nowrap')
+    await expect(link.locator('.sidebar-label')).toHaveCSS('white-space', 'nowrap')
   }
 })
 
@@ -153,7 +153,7 @@ test('creation navigation reports a failed module load and offers recovery', asy
   )
   await signInFixture(context, page)
   await context.route('**/pages/create/basic.vue*', route => route.abort('failed'))
-  await page.locator(`a[href="${basePath}create/basic"]`).click()
+  await page.getByRole('link', { name: 'Basic', exact: true }).click()
   const alert = page.getByRole('alert').filter({ hasText: 'Could not open the creation page.' })
   await expect(alert).toBeVisible()
   await context.unroute('**/pages/create/basic.vue*')
@@ -272,9 +272,9 @@ test('phone layout supports creation, study modes and settings without horizonta
   await page.goto(setPath)
   const studyModes = page.getByRole('navigation', { name: 'Study modes' }).filter({ visible: true })
   await expect(studyModes.getByRole('link', { name: 'Flashcards', exact: true })).toBeVisible()
-  await expect(studyModes.getByRole('link', { name: 'Chat', exact: true }).locator('svg')).toBeVisible()
+  await expect(studyModes.getByRole('link', { name: 'Chat', exact: true })).toHaveAttribute('href', /[?&]mode=chat(?:&|$)/)
   await expect(page.getByText('Space to flip · ←/→ to browse · Mark correct/incorrect to progress')).toBeHidden()
-  await expect(page.getByRole('button', { name: 'Fullscreen', exact: true })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Open Flashcards fullscreen', exact: true })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Prev', exact: true }).getByText('Prev', { exact: true })).toBeHidden()
   await expect(page.getByRole('button', { name: 'Next', exact: true }).getByText('Next', { exact: true })).toBeHidden()
   await expect(page.getByRole('button', { name: 'Missed it', exact: true }).locator('svg')).toBeVisible()
@@ -659,7 +659,7 @@ for (const fullscreen of [false, true]) {
     if (fullscreen) await page.goto(studyPath)
     const next = page.getByRole('button', { name: 'Next', exact: true }).filter({ visible: true })
     await next.click()
-    await expect(page.getByRole('button', { name: 'Term Desktop', exact: true }).filter({ visible: true })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Show back of card', exact: true }).filter({ visible: true }).getByText('Desktop', { exact: true })).toBeVisible()
     await expect(next).toBeEnabled()
     await expect(page.locator('.animate-card-swipe-left:visible')).toHaveCount(0)
     await page.keyboard.press('ArrowRight')
@@ -667,10 +667,10 @@ for (const fullscreen of [false, true]) {
     await page.goto('library')
     await expect(page.getByRole('heading', { name: 'Library', exact: true })).toBeVisible()
     await page.goto(studyPath)
-    await expect(page.getByRole('button', { name: 'Term Browser', exact: true }).filter({ visible: true })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Show back of card', exact: true }).filter({ visible: true }).getByText('Browser', { exact: true })).toBeVisible()
     await expect(page.locator('.result-overview:visible')).toHaveCount(0)
     await page.keyboard.press(',')
-    await expect(page.getByRole('button', { name: 'Term Desktop', exact: true }).filter({ visible: true })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Show back of card', exact: true }).filter({ visible: true }).getByText('Desktop', { exact: true })).toBeVisible()
     await expect(page.getByRole('button', { name: 'Got it', exact: true }).filter({ visible: true })).toBeEnabled()
     await page.keyboard.press('.')
     const result = page.locator('.result-overview:visible')
@@ -678,7 +678,7 @@ for (const fullscreen of [false, true]) {
     await expect(result.getByRole('img')).toHaveAttribute('aria-label', '1 correct, 1 incorrect, 0 not tested')
     await page.goto('library')
     await page.goto(studyPath)
-    await expect(page.getByRole('button', { name: 'Term Browser', exact: true }).filter({ visible: true })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Show back of card', exact: true }).filter({ visible: true }).getByText('Browser', { exact: true })).toBeVisible()
   })
 }
 
@@ -697,10 +697,10 @@ for (const fullscreen of [false, true]) {
     await page.getByRole('button', { name: 'Create', exact: true }).click()
     await expect(page.getByRole('heading', { name: 'Long flashcards', exact: true })).toBeVisible()
     if (fullscreen) {
-      await page.getByRole('button', { name: 'Fullscreen', exact: true }).click()
+      await page.getByRole('link', { name: 'Open Flashcards fullscreen', exact: true }).click()
       await expect(page).toHaveURL(/-flashcards$/)
     }
-    const card = fullscreen ? page.locator('.tracer-fullscreen-study .flashcard-content-row:visible') : page.locator('.mobile-flashcard-content:visible')
+    const card = page.getByRole('region', { name: 'Flashcards' }).locator('.flashcard-content-row:visible')
     const parent = card.locator('..')
     await expect(card).toContainText('First term')
     if (!fullscreen) await expect(card).toHaveCSS('font-weight', '400')

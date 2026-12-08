@@ -5,7 +5,7 @@ import USelect from "@nuxt/ui/components/Select.vue"
 export default defineComponent({
   inheritAttrs: false,
   props: {
-    modelValue: { type: String, default: "" },
+    modelValue: String,
     value: { type: String, default: "" },
   },
   emits: ["update:modelValue", "change"],

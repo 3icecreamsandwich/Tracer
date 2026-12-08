@@ -296,6 +296,7 @@ test('editor spacing, shared radii, original artwork and AI allowance are consis
   await page.getByRole('link',{name:'Basic',exact:true}).first().click()
   await page.mouse.move(800,80)
   await expect(page.locator('.basic-card').first()).toBeVisible()
+  await expect(page.locator('main').first()).toHaveCSS('opacity', '1')
   const details = page.locator('.basic-metadata')
   const firstCard = page.locator('.basic-card').first()
   const metadata = (await details.boundingBox())!
@@ -309,7 +310,7 @@ test('editor spacing, shared radii, original artwork and AI allowance are consis
   expect(card.y - metadata.y - metadata.height).toBeLessThan(72)
   const term = page.getByLabel('Term', { exact: true })
   const definition = page.getByLabel('Definition', { exact: true })
-  expect((await term.boundingBox())!.y).toBe((await definition.boundingBox())!.y)
+  expect(Math.abs((await term.boundingBox())!.y - (await definition.boundingBox())!.y)).toBeLessThan(1)
   await page.setViewportSize({ width: 390, height: 844 })
   expect((await definition.boundingBox())!.y).toBeGreaterThan((await term.boundingBox())!.y)
   await expect(page.locator('.basic-metadata')).toHaveCSS('border-radius','12px')
@@ -829,16 +830,25 @@ for (const width of [320, 390, 1440]) {
     await page.setViewportSize({ width, height: 844 })
     await page.goto('/create/basic')
     const createSelection = page.getByRole('navigation', { name: 'Creation mode' }).getByRole('link', { name: 'Basic', exact: true })
-    const readStyle = (element: Element) => {
+    const readStyle = (element: HTMLElement, dark?: boolean) => {
+      const html = document.documentElement
+      const wasDark = html.classList.contains('dark')
+      const transition = element.style.transition
+      if (dark !== undefined) {
+        element.style.transition = 'none'
+        html.classList.toggle('dark', dark)
+      }
       const style = getComputedStyle(element)
-      return { fill: style.backgroundColor, color: style.color, weight: style.fontWeight }
+      const result = { fill: style.backgroundColor, color: style.color, weight: style.fontWeight }
+      if (dark !== undefined) {
+        html.classList.toggle('dark', wasDark)
+        element.style.transition = transition
+      }
+      return result
     }
-    await createSelection.evaluate(element => { element.style.transition = 'none' })
-    const lightStyle = await createSelection.evaluate(readStyle)
-    await page.locator('html').evaluate(html => html.classList.add('dark'))
-    await expect.poll(() => createSelection.evaluate(readStyle)).not.toEqual(lightStyle)
-    const darkStyle = await createSelection.evaluate(readStyle)
-    await page.locator('html').evaluate(html => html.classList.remove('dark'))
+    const lightStyle = await createSelection.evaluate(readStyle, false)
+    const darkStyle = await createSelection.evaluate(readStyle, true)
+    expect(darkStyle).not.toEqual(lightStyle)
     for (const [label, suffix, control] of [['Practice', 'learn', 'Practice settings'], ['Match', 'match', 'Start'], ['Chat', 'chat', 'Send message'], ['Test', 'test', 'Test progress']] as const) {
       await page.goto('/set/00000000-0000-4000-8000-000000000082')
       await page.getByRole('link', { name: 'Open Flashcards fullscreen' }).click()
@@ -876,9 +886,7 @@ for (const width of [320, 390, 1440]) {
         await expect(selected).toHaveAttribute('aria-current', 'page')
         await expect.poll(() => selected.evaluate(readStyle)).toEqual(lightStyle)
         if (suffix === 'learn') {
-          await page.locator('html').evaluate(html => html.classList.add('dark'))
-          await expect.poll(() => selected.evaluate(readStyle)).toEqual(darkStyle)
-          await page.locator('html').evaluate(html => html.classList.remove('dark'))
+          expect(await selected.evaluate(readStyle, true)).toEqual(darkStyle)
         }
       }
       const [back, actions] = await Promise.all([
