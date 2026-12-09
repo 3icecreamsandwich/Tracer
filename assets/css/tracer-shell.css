@@ -38,7 +38,7 @@
   --tracer-nav-purple-text: #3f00a0;
   --tracer-avatar: #ffe8d7;
   --tracer-avatar-text: #475569;
-  --tracer-button-primary: #111827;
+  --tracer-button-primary: #000000;
   --tracer-button-primary-text: #ffffff;
   --tracer-button-primary-hover: #293241;
   --tracer-button-primary-active: #374151;
@@ -138,4 +138,89 @@
   font-weight: var(--font-weight-semibold);
   line-height: 1.25;
   letter-spacing: -0.03em;
+}
+
+.tracer-dashboard {
+  --tracer-dashboard-gap: clamp(16px, 2vw, 24px);
+  display: grid;
+  max-width: 90rem;
+  padding-top: clamp(20px, 2.5vw, 32px);
+  gap: var(--tracer-dashboard-gap);
+}
+
+@media (max-width: 639px) {
+  .tracer-dashboard {
+    padding-bottom: calc(6rem + env(safe-area-inset-bottom));
+  }
+}
+
+.tracer-dashboard-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.tracer-dashboard-panel {
+  min-width: 0;
+  padding: clamp(16px, 2.5vw, 28px);
+}
+
+.tracer-dashboard-metric {
+  min-width: 0;
+  border-radius: var(--tracer-radius-control);
+  background: var(--ui-bg);
+  padding: clamp(12px, 1.7vw, 20px);
+}
+
+.tracer-dashboard-value {
+  margin-top: 4px;
+  font-size: clamp(1.5rem, 3vw, 2.25rem);
+  font-weight: var(--font-weight-semibold);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
+}
+
+.tracer-card-page {
+  width: 100%;
+  max-width: 78rem;
+  margin-inline: auto;
+  container-type: inline-size;
+}
+
+.tracer-card-grid {
+  --tracer-card-height: 184px;
+  --card-columns: 1;
+  --card-gap: 12px;
+  display: grid;
+  grid-template-columns: repeat(var(--card-columns), minmax(0, 1fr));
+  gap: var(--card-gap);
+  align-items: start;
+}
+
+.tracer-card-grid--scroll {
+  grid-template-columns: none;
+  grid-auto-flow: column;
+  grid-auto-columns: calc((100% - (var(--card-columns) - 1) * var(--card-gap)) / var(--card-columns));
+  overflow-x: auto;
+  scroll-snap-type: x proximity;
+}
+
+.tracer-card-grid--scroll > * {
+  scroll-snap-align: start;
+}
+
+@media (max-width: 767px) {
+  .tracer-card-grid { --tracer-card-height: 176px; }
+}
+
+@container (min-width: 28rem) {
+  .tracer-card-grid { --card-columns: 2; }
+}
+@container (min-width: 40rem) {
+  .tracer-card-grid { --card-columns: 3; }
+}
+@container (min-width: 54rem) {
+  .tracer-card-grid { --card-columns: 4; }
 }

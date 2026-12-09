@@ -4,27 +4,40 @@
     class="study-panel study-panel--match flex flex-col"
     :class="{ 'match-fullscreen': fullscreen }"
   >
-    <div
-      v-if="!fullscreen"
-      class="flex min-h-13.75 items-center justify-between gap-2.5"
-    >
-      <div>
-        <p
-          class="m-0 text-[21px] leading-7 font-semibold tracking-[-0.03em]"
-        >
-          {{ t("set.match") }}
-        </p>
-      </div>
-      <AppButton
-        v-if="!fullscreen && set"
-        color="secondary"
-        :to="fullscreenModePath('match')"
-        class="size-11 shrink-0"
-        :aria-label="t('set.fullscreen')"
-        :title="t('set.fullscreen')"
-      >
-        <AppIcon name="fullscreen" :size="20" :stroke-width="1.7" />
-      </AppButton>
+    <div :class="fullscreen ? 'contents' : 'study-mode-header'">
+      <p v-if="!fullscreen" class="m-0 text-[21px] leading-7 font-semibold tracking-[-0.03em]">
+        {{ t("set.match") }}
+      </p>
+      <Teleport :to="headerTarget || 'body'" :disabled="!headerTarget">
+        <div class="study-mode-tools flex items-center gap-2.5 text-base font-normal text-muted">
+          <template v-if="matchIsRunning">
+            <span v-if="!fullscreen">{{ matchTopline }}</span>
+            <span v-else class="flex flex-wrap justify-end gap-x-2 whitespace-nowrap" :aria-label="matchTopline">
+              <span>{{ matchTimeText }}</span>
+              <span>{{ matchMatchedPairsCount }}/{{ matchPairsTarget }}</span>
+            </span>
+            <AppButton
+              color="secondary"
+              :aria-label="t('common.restart')"
+              :title="t('common.restart')"
+              class="study-header-button size-11 justify-center px-0"
+              @click="restartMatchRun"
+            >
+              <RotateCcw :size="20" aria-hidden="true" />
+            </AppButton>
+          </template>
+          <AppButton
+            v-if="!fullscreen && set"
+            color="secondary"
+            :to="fullscreenModePath('match')"
+            class="size-11 shrink-0"
+            :aria-label="t('set.fullscreen')"
+            :title="t('set.fullscreen')"
+          >
+            <AppIcon name="fullscreen" :size="20" :stroke-width="1.7" />
+          </AppButton>
+        </div>
+      </Teleport>
     </div>
 
     <p
@@ -36,7 +49,7 @@
 
     <div
       v-if="matchIsFinished"
-      class="tracer-result-surface mt-4 flex flex-1 flex-col justify-center select-none p-5"
+      class="tracer-result-surface flex flex-1 flex-col justify-center select-none p-5"
     >
       <StudyResultOverview
         mode="match"
@@ -71,30 +84,7 @@
       />
     </div>
 
-    <div v-else class="flex min-h-0 flex-1 flex-col" :class="{ 'mt-2': matchIsRunning }">
-      <Teleport :to="headerTarget || 'body'" :disabled="!headerTarget">
-        <div
-          v-if="matchIsRunning"
-          class="study-mode-tools flex items-center justify-between gap-2 text-sm font-medium tabular-nums text-slate-600 dark:text-slate-300"
-          :class="{ 'mb-2': !fullscreen }"
-        >
-          <span v-if="!fullscreen">{{ matchTopline }}</span>
-          <span v-else class="flex flex-wrap justify-end gap-x-2 whitespace-nowrap" :aria-label="matchTopline">
-            <span>{{ matchTimeText }}</span>
-            <span>{{ matchMatchedPairsCount }}/{{ matchPairsTarget }}</span>
-          </span>
-          <AppButton
-            color="secondary"
-            :aria-label="t('common.restart')"
-            :title="t('common.restart')"
-            :class="{ 'study-header-button size-11 justify-center px-0': fullscreen }"
-            @click="restartMatchRun"
-          >
-            <RotateCcw v-if="fullscreen" :size="20" aria-hidden="true" />
-            <template v-else>{{ t("common.restart") }}</template>
-          </AppButton>
-        </div>
-      </Teleport>
+    <div v-else class="flex min-h-0 flex-1 flex-col">
       <MatchStartScreen
         v-if="!matchIsRunning"
         class="flex-1"

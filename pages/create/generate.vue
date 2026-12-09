@@ -119,7 +119,7 @@
                 </div>
 
                 <div class="shrink-0 flex flex-wrap gap-2">
-                  <AppButton ui
+                  <AppButton :color="pickedAny ? 'secondary' : undefined"
                     type="button"
 
                     :disabled="operationBusy || isWebPreview || ingestBusy"
@@ -128,7 +128,7 @@
                     <LoadingSpinner v-if="ingestBusy" size="sm" :label="t('create.checking')" />
                     <template v-else>{{ t('create.chooseFiles') }}</template>
                   </AppButton>
-                  <AppButton ui
+                  <AppButton
                     v-if="pickedAny"
                     type="button"
 
@@ -190,15 +190,14 @@
             <h2 class="text-xl font-semibold text-slate-900 dark:text-slate-50">{{ t('create.aiOutput') }}</h2>
 
             <div class="shrink-0 flex flex-wrap gap-2">
-              <AppButton ui
+              <AppButton color="secondary"
                 type="button"
-                class="inline-flex items-center bg-slate-900 px-4 py-2.5 text-sm font-medium text-white shadow-sm hover:bg-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 focus-visible:ring-offset-2 disabled:opacity-60 dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-white dark:focus-visible:ring-slate-500 dark:focus-visible:ring-offset-slate-950"
                 :disabled="!rawOutput"
                 @click="copyRaw"
               >
                 <AppIcon name="copy" class="mr-1 inline-block align-middle" />{{ t('common.copy') }}
               </AppButton>
-              <AppButton ui
+              <AppButton
                 type="button"
 
                 :disabled="!rawOutput"

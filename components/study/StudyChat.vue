@@ -4,7 +4,7 @@
     class="study-panel study-panel--chat flex flex-col"
     :class="{ 'chat-fullscreen': fullscreen }"
   >
-    <div :class="fullscreen ? 'contents' : 'flex flex-wrap items-center justify-between gap-3'">
+    <div :class="fullscreen ? 'contents' : 'study-mode-header flex-wrap'">
       <div v-if="!fullscreen" class="flex min-w-0 items-center gap-3">
         <div>
           <p
@@ -70,7 +70,7 @@
 
     <div
       ref="chatLogEl"
-      class="mt-2 min-h-0 flex-1 space-y-3 overflow-y-auto rounded-xl bg-muted p-4 text-sm text-default"
+      class="min-h-0 flex-1 space-y-3 overflow-y-auto rounded-(--tracer-radius-control) bg-muted p-4 text-sm text-default"
       role="log"
       aria-live="polite"
     >

@@ -12,10 +12,10 @@
           :options="otherModes.map(item => ({ value: item.mode, label: item.label, to: item.to }))"
         />
         <div class="result-actions">
-          <NuxtLink v-if="restartTo" :to="restartTo" class="result-action result-action--primary">Restart {{ modeLabel }}</NuxtLink>
-          <AppButton native v-else type="button" class="result-action result-action--primary" @click="$emit('restart')">Restart {{ modeLabel }}</AppButton>
-          <AppButton native v-if="resume" type="button" class="result-action" @click="$emit('resume')">Review missed</AppButton>
+          <AppButton v-if="resume" color="secondary" @click="$emit('resume')">Review missed</AppButton>
           <slot name="actions" />
+          <AppButton v-if="restartTo" :to="restartTo">Restart {{ modeLabel }}</AppButton>
+          <AppButton v-else @click="$emit('restart')">Restart {{ modeLabel }}</AppButton>
         </div>
       </div>
       <div class="result-chart" :style="chartStyle" role="img" :aria-label="`${safeCorrect} correct, ${wrong} incorrect, ${untested} not tested`"><div>{{ attempted ? `${percent}%` : '—' }}</div></div>
@@ -39,10 +39,6 @@ const otherModes = computed(() => ([{ mode:'flashcards', label:'Flashcards' }, {
 .result-main { display:flex; align-items:center; justify-content:space-between; gap:2rem; min-width:0; padding:clamp(1rem,3vw,2rem); border:1px solid var(--ui-border); border-radius:1.25rem; background:var(--ui-bg); box-shadow:0 1px 3px rgb(0 0 0 / .06); }
 .result-message { min-width:0; }
 .result-actions { display:flex; flex-wrap:wrap; gap:.5rem; margin-top:1rem; }
-.result-action { display:inline-flex; min-height:44px; align-items:center; justify-content:center; gap:.5rem; padding:.65rem .9rem; border:1px solid var(--ui-border); border-radius:.75rem; background:var(--ui-bg); color:var(--ui-text-highlighted); font-size:.875rem; font-weight:600; }
-.result-action:hover { background:var(--ui-bg-elevated); }
-.result-action--primary { background:#0f172a; border-color:#0f172a; color:white; }
-.result-action--primary:hover { background:#334155; }
 .result-chart { display:grid; place-items:center; width:clamp(130px, 19vw, 220px); aspect-ratio:1; flex-shrink:0; border-radius:50%; }
 .result-chart > div { display:grid; place-items:center; width:82%; aspect-ratio:1; border-radius:50%; background:var(--ui-bg); font-size:clamp(1.5rem,3vw,2.25rem); font-weight:700; }
 .result-missed { width:min(22rem,30vw); border:1px solid var(--ui-border); border-radius:1.25rem; padding:1.25rem; background:var(--ui-bg); box-shadow:0 1px 3px rgb(0 0 0 / .06); align-self:start; }

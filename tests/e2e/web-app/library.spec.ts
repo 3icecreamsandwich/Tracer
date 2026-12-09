@@ -81,6 +81,25 @@ test('inline study updates Insights and manual tips refresh returns new suggesti
   await expect(page.getByRole('status')).toContainText('refreshed just now')
 })
 
+test('Home updates accuracy and progress from the user’s study sessions', async ({ context, page }) => {
+  const earlier = new Date(Date.now() - 8 * 86_400_000).toISOString()
+  await signInFixture(context, page, owner, undefined, async () => {
+    await context.route('**/rest/v1/study_sessions?**', route => route.fulfill({
+      json: route.request().method() === 'GET' ? [{
+        id: 'earlier-session', set_id: 'prior-set', mode: 'flashcards',
+        started_at: earlier, ended_at: earlier, duration_seconds: 30,
+        correct_count: 1, attempted_count: 2,
+      }] : [],
+    }))
+  })
+  await createSet(page)
+  await page.getByRole('button', { name: 'Got it', exact: true }).click()
+  await page.getByRole('link', { name: 'Home', exact: true }).click()
+  const summary = page.getByRole('region', { name: 'Study summary' })
+  await expect(summary).toContainText('100%')
+  await expect(summary).toContainText('+50 pp')
+})
+
 test('Super accounts show the three destinations without wrapping their labels', async ({ context, page }) => {
   await signInFixture(context, page, owner, undefined, undefined, 'super')
   await page.setViewportSize({ width: 830, height: 900 })
@@ -174,6 +193,16 @@ test('dropping on the top, middle, or bottom of a folder moves the set into it',
   }
   await signInFixture(context, page, owner, rows)
   const folder = page.locator('[data-root-entry-kind="folder"]').filter({ hasText: 'Drop target' }).locator('[data-root-entry-hit]')
+  const lastSet = page.locator('main [data-home-library-item]').filter({ hasText: 'Drop set 2' })
+  const box = (await folder.boundingBox())!
+  const target = (await lastSet.boundingBox())!
+  await expect(folder.getByRole('button', { name: 'Drag folder' })).toHaveCount(0)
+  await page.mouse.move(box.x + box.width / 2, box.y + 30)
+  await page.mouse.down()
+  await page.mouse.move(target.x + target.width / 2, target.y + target.height * 0.75, { steps: 10 })
+  await page.mouse.up()
+  await expect(page).toHaveURL(/\/library$/)
+  await expect(folder.locator('..')).toHaveCSS('order', '3')
   for (const [index, fraction] of [0.1, 0.5, 0.9].entries()) {
     const source = page.locator('main [data-home-library-item]').filter({ hasText: `Drop set ${index}` })
     const sourceBox = await source.boundingBox()

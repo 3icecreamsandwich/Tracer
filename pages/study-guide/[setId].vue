@@ -46,8 +46,8 @@
           <StudyModeArtwork name="guide" :size="64" />
           <h2 class="text-3xl font-semibold">No study guide yet</h2>
           <p v-if="generateError" role="alert" class="text-sm text-red-600">{{ generateError }}</p>
+          <AppButton color="secondary" :to="linkedSetUrl">Back to set</AppButton>
           <AppButton :busy="generating" :disabled="generating" @click="generateGuide">{{ generating ? 'Generating…' : 'Generate one' }}</AppButton>
-          <AppButton variant="white" :to="linkedSetUrl">Back to set</AppButton>
         </div>
         <div
           v-else

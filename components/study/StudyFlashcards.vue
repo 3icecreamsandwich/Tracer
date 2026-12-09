@@ -5,8 +5,7 @@
     :class="{ 'flashcards-fullscreen': fullscreen }"
   >
     <div
-      class="items-center justify-between gap-2.5"
-      :class="fullscreen ? 'contents' : 'flex min-h-13.75'"
+      :class="fullscreen ? 'contents' : 'study-mode-header'"
     >
       <h2
         id="flashcards-heading"
@@ -164,14 +163,14 @@
       </AppButton>
     </div>
 
-    <div v-else class="mt-2" :class="{ 'flex flex-1 flex-col': fullscreen }">
+    <div v-else :class="{ 'flex flex-1 flex-col': fullscreen }">
       <div
-        class="card-viewport overflow-hidden rounded-xl"
+        class="card-viewport overflow-hidden rounded-(--tracer-radius-control)"
         :class="{ 'flex flex-1 flex-col': fullscreen }"
         @wheel="handleFlashcardWheel"
       >
         <div
-          class="flashcard-surface relative flex select-none items-center justify-between rounded-xl bg-muted"
+          class="flashcard-surface relative flex select-none items-center justify-between rounded-(--tracer-radius-control) bg-muted"
           :class="{
             'flashcard-feedback-correct':
               flashcardAnswerFeedback === 'correct',

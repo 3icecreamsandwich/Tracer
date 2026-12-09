@@ -111,10 +111,9 @@
               </p>
             </div>
             <div class="flex shrink-0 flex-wrap gap-2">
-              <AppButton
+              <AppButton color="secondary"
                 ui
                 type="button"
-                class="inline-flex items-center border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-900 shadow-sm hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-50 dark:hover:bg-slate-800"
                 :disabled="
                   linkedFolderBusy || linkedFolder.status === 'syncing'
                 "
@@ -125,7 +124,6 @@
               <AppButton
                 ui
                 type="button"
-                class="inline-flex items-center border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-900 shadow-sm hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-50 dark:hover:bg-slate-800"
                 :disabled="
                   linkedFolderBusy || linkedFolder.status === 'syncing'
                 "
@@ -280,18 +278,19 @@
                 </div>
               </div>
 
-              <HorizontalSwitcher
-                v-if="set.terms.length"
-                class="mastery-filters !w-full"
-                label="Filter terms by mastery"
-                :options="masteryGroups.map(group => ({
-                  value: group.value,
-                  label: `${t(group.label)} ${termStudyGroupCounts[group.value]}`,
-                  grow: termStudyGroupCounts[group.value],
-                }))"
-                :selected="termsFilter"
-                @select="selectTermsFilter(termsFilter === $event ? 'all' : $event)"
-              />
+              <div v-if="set.terms.length" class="mastery-filters" role="group" aria-label="Filter terms by mastery">
+                <AppButton
+                  v-for="group in masteryGroups"
+                  :key="group.value"
+                  native
+                  :class="`mastery-filter--${group.tone}`"
+                  :style="{ flexGrow: termStudyGroupCounts[group.value] }"
+                  :aria-pressed="termsFilter === group.value"
+                  @click="selectTermsFilter(termsFilter === group.value ? 'all' : group.value)"
+                >
+                  {{ t(group.label) }} {{ termStudyGroupCounts[group.value] }}
+                </AppButton>
+              </div>
 
               <p v-if="!filteredTerms.length" class="text-sm text-muted">
                 {{ t("set.noCards") }}
@@ -551,6 +550,41 @@ const {
 }
 .study-mode-switcher {
   display: none;
+  --button-font-weight: var(--font-weight-medium);
+}
+.mastery-filters {
+  display: flex;
+  gap: 2px;
+  overflow-x: auto;
+}
+.mastery-filters button {
+  --app-button-radius: 3px;
+  flex: 0 0 auto;
+  padding: 10px clamp(8px, 2vw, 20px);
+  font-size: 0.875rem;
+  white-space: nowrap;
+}
+.mastery-filters button:first-child {
+  --app-button-radius: 12px 3px 3px 12px;
+}
+.mastery-filters button:last-child {
+  --app-button-radius: 3px 12px 12px 3px;
+}
+.mastery-filter--learning {
+  background: var(--tracer-learning-bg);
+  color: var(--tracer-learning-text);
+}
+.mastery-filter--improving {
+  background: var(--tracer-improving-bg);
+  color: var(--tracer-improving-text);
+}
+.mastery-filter--mastered {
+  background: var(--tracer-mastered-bg);
+  color: var(--tracer-mastered-text);
+}
+.mastery-filters button:is([aria-pressed="true"], :focus-visible) {
+  box-shadow: inset 0 0 0 2px currentColor;
+  outline: none;
 }
 @media (max-width: 1000px) {
   .set-layout {

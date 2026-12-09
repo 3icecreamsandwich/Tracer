@@ -1,6 +1,7 @@
 # Dependencies
 node_modules/
 .local-tools/
+/.tracer-release[.-]*
 
 # Nuxt / Nitro build outputs
 .build/

@@ -17,9 +17,9 @@
         </div>
 
         <div class="flex flex-wrap items-center gap-1.5">
-          <AppButton ui aria-label="Delete all inputs" :disabled="busy || factCheckBusy" @click="clearInputsOpen = true"><AppIcon name="trash" /></AppButton>
-          <AppButton ui aria-label="Import" :disabled="busy || factCheckBusy" @click="openImport"><AppIcon name="file-input" /></AppButton>
-          <AppButton ui :disabled="busy || factCheckBusy" @click="onFactCheck"><LoadingSpinner v-if="factCheckBusy" size="sm" :label="t('factCheck.loading')" /><template v-else>{{ t('factCheck.title') }}</template></AppButton>
+          <AppButton color="secondary" aria-label="Delete all inputs" :disabled="busy || factCheckBusy" @click="clearInputsOpen = true"><AppIcon name="trash" /></AppButton>
+          <AppButton color="secondary" aria-label="Import" :disabled="busy || factCheckBusy" @click="openImport"><AppIcon name="file-input" /></AppButton>
+          <AppButton color="secondary" :disabled="busy || factCheckBusy" @click="onFactCheck"><LoadingSpinner v-if="factCheckBusy" size="sm" :label="t('factCheck.loading')" /><template v-else>{{ t('factCheck.title') }}</template></AppButton>
           <AppButton ui variant="solid"
             type="button"
 
@@ -56,7 +56,7 @@
         </div>
       </div>
 
-      <AppDialog :open="clearInputsOpen" title="Delete all inputs?" close-label="Cancel" @close="clearInputsOpen = false"><p>Your current Basic draft will be cleared.</p><div class="mt-4 flex gap-2"><AppButton ui variant="solid" color="error" @click="clearInputs">Delete all inputs</AppButton><AppButton ui variant="ghost" @click="clearInputsOpen = false">Cancel</AppButton></div></AppDialog>
+      <AppDialog :open="clearInputsOpen" title="Delete all inputs?" close-label="Cancel" @close="clearInputsOpen = false"><p>Your current Basic draft will be cleared.</p><div class="mt-4 flex gap-2"><AppButton color="secondary" @click="clearInputsOpen = false">Cancel</AppButton><AppButton @click="clearInputs">Delete all inputs</AppButton></div></AppDialog>
 
       <LazyFactCheckPanel
         v-if="factCheckBusy || factCheckResponse"

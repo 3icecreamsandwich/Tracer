@@ -1,5 +1,5 @@
 <template>
-  <main class="tracer-content">
+  <main class="tracer-content tracer-card-page">
     <h1 class="tracer-page-title">{{ t('public.catalog') }}</h1>
     <div class="mt-5 max-w-2xl">
       <div class="flex gap-3">
@@ -52,17 +52,17 @@
     <div v-if="!search.trim() && !tags.length" class="mt-6 space-y-6">
       <section v-for="section in popularSections" :key="section.tag" :aria-label="t(`public.tag.${section.tag}`)">
         <h2 class="text-xl font-semibold">{{ t(`public.tag.${section.tag}`) }}</h2>
-        <ul class="mt-3 flex gap-3 overflow-x-auto pb-3">
-          <li v-for="item in section.items" :key="item.id" class="w-full shrink-0 sm:w-[calc((100%-0.75rem)/2)] xl:w-[calc((100%-1.5rem)/3)]" @pointerenter="prefetchPublishedSet(item.id)" @focusin="prefetchPublishedSet(item.id)">
-            <LibraryCard kind="set" published :set-id="item.id" :title="item.title" :description="item.description" :author="item.publisher_name" :to="`/public-sets/${item.id}`" />
+        <ul class="tracer-card-grid tracer-card-grid--scroll mt-3 pb-3">
+          <li v-for="item in section.items" :key="item.id" @pointerenter="prefetchPublishedSet(item.id)" @focusin="prefetchPublishedSet(item.id)">
+            <SetCard :set="catalogCard(item)" />
           </li>
         </ul>
       </section>
       <h2 v-if="popularSections.length" class="text-xl font-semibold">More sets</h2>
     </div>
-    <ul class="mt-7 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+    <ul class="tracer-card-grid mt-7">
       <li v-for="item in remainingItems" :key="item.id" @pointerenter="prefetchPublishedSet(item.id)" @focusin="prefetchPublishedSet(item.id)">
-        <LibraryCard kind="set" published :set-id="item.id" :title="item.title" :description="item.description" :author="item.publisher_name" :to="`/public-sets/${item.id}`" />
+        <SetCard :set="catalogCard(item)" />
       </li>
     </ul>
     <div ref="sentinel" class="flex min-h-24 flex-col items-center justify-center gap-3 py-6">
@@ -106,6 +106,17 @@ const remainingItems = computed(() => {
   const featured = new Set(popular.value.map(item => item.id))
   return items.value.filter(item => !featured.has(item.id))
 })
+function catalogCard(item: PublishedSetSummary) {
+  return {
+    id: item.id,
+    title: item.title,
+    description: item.description,
+    author: item.publisher_name,
+    to: `/public-sets/${item.id}`,
+    kind: 'set' as const,
+    published: true,
+  }
+}
 const sentinel = ref<HTMLElement | null>(null)
 let generation = 0,
   timer: ReturnType<typeof setTimeout> | undefined,

@@ -7,7 +7,10 @@
   >
     <div v-if="dropIndicator === 'before'" class="pointer-events-none absolute -top-2 left-0 right-0 z-10 h-1.5 rounded-full bg-[#C75F5F] shadow-sm" aria-hidden="true" />
     <div data-home-library-item :data-root-entry-hit="rootEntry ? 'true' : undefined" :data-item-kind="item.kind" :data-set-id="item.kind === 'set' ? item.id : undefined" class="h-full select-none touch-pan-y" @dragstart.prevent @click.capture="onCardClick" @pointerdown="onPointerDown">
-      <LibraryCard :title="item.title" :to="to" :description="item.subtitle" :author="ownerName" :kind="item.kind" :set-id="item.setId ?? item.id" :selected="selected" />
+      <SetCard
+        :set="{ id: item.setId ?? item.id, title: item.title, description: item.subtitle, author: ownerName, kind: item.kind, to }"
+        :selected="selected"
+      />
     </div>
     <div v-if="dropIndicator === 'after'" class="pointer-events-none absolute -bottom-2 left-0 right-0 z-10 h-1.5 rounded-full bg-[#C75F5F] shadow-sm" aria-hidden="true" />
   </li>
@@ -30,9 +33,7 @@ type HomeLibraryItem = {
 defineProps<{
   item: HomeLibraryItem
   to: string
-  formattedDate: string
   selected?: boolean
-  dense?: boolean
   rootEntry?: boolean
   order?: number
   dropIndicator?: 'before' | 'after' | null
@@ -45,12 +46,12 @@ const emit = defineEmits<{
 
 const ownerName = useState('library-owner-name', () => '')
 function onCardClick(event: MouseEvent) {
-  if ((event.target as HTMLElement).closest('.library-card__actions')) return
+  if ((event.target as HTMLElement).closest('[data-card-actions]')) return
   event.preventDefault(); event.stopPropagation(); emit('itemClick', event)
 }
 function onPointerDown(event: PointerEvent) {
   if (event.pointerType === 'touch') return
-  if ((event.target as HTMLElement).closest('.library-card__actions')) return
+  if ((event.target as HTMLElement).closest('[data-card-actions]')) return
   const row = event.currentTarget
   if (row instanceof HTMLElement && event.isPrimary) {
     row.setPointerCapture(event.pointerId)

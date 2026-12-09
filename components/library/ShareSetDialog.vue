@@ -23,15 +23,16 @@
     <div class="mt-5 flex flex-wrap gap-2">
       <template v-if="allowCopying">
         <AppButton
+          color="secondary"
           :title="t('common.copy')"
           :aria-label="t('common.copy')"
           @click="copy"
           ><AppIcon name="copy" />{{ t("common.copy") }}</AppButton
         >
-        <AppButton @click="download"
+        <AppButton color="secondary" @click="download"
           ><AppIcon name="download" />{{ t("common.download") }}</AppButton
         >
-        <AppButton @click="textEl?.textareaRef.select()"
+        <AppButton :color="publicSet ? undefined : 'secondary'" @click="textEl?.textareaRef.select()"
           ><AppIcon name="select" />{{ t("common.selectAll") }}</AppButton
         >
       </template>
@@ -40,10 +41,7 @@
         :disabled="!set?.terms.length"
         :busy="publishing"
         @click="publish"
-        ><AppIcon name="publish" /><span
-          class="text-white font-bold dark:text-black"
-          >{{ t(expanded ? "public.publishNow" : "public.publish") }}</span
-        ></AppButton
+        ><AppIcon name="publish" />{{ t(expanded ? "public.publishNow" : "public.publish") }}</AppButton
       >
     </div>
     <div

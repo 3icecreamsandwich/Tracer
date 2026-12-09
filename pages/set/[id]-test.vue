@@ -357,6 +357,8 @@ const lastSubmitForced = ref(false)
 const assignedPriorCorrect = ref(0)
 const assignedPriorAttempted = ref(0)
 let assignedSessionFinished = false
+let insightStartedAt = ""
+let testInsightWrite: Promise<unknown> = Promise.resolve()
 
 const isPublishedSet = computed(() => route.query.published === "1")
 const isDemoSet = computed(() => isWebPreviewRuntime() || route.params.id === "demo")
@@ -572,6 +574,7 @@ function buildTest() {
         questionTypes: selectedQuestionTypes.value,
         shuffle: testShuffle.value,
     })
+    insightStartedAt = new Date().toISOString()
     responses.value = {}
     writtenDrafts.value = {}
     writtenGrades.value = {}
@@ -588,10 +591,9 @@ function buildTest() {
 }
 
 function finishClassroomTest() {
+    saveTestInsights()
     if (assignedSessionFinished || !set.value) return
     assignedSessionFinished = true
-    void recordStudySession({ setId: set.value.id, mode: 'test', startedAt: insightStartedAt,
-        correct: correctCount.value, attempted: answeredCount.value }).catch(() => {})
     void completeAssignedAttempt({
         assignmentId: assignedAssignmentId.value,
         setId: set.value.id,
@@ -601,7 +603,20 @@ function finishClassroomTest() {
     })
 }
 
-const insightStartedAt = new Date().toISOString()
+function saveTestInsights() {
+    if (!set.value || !insightStartedAt || !answeredCount.value) return
+    const startedAt = insightStartedAt
+    insightStartedAt = ""
+    const write = recordStudySession({
+        setId: set.value.id, mode: "test", startedAt,
+        correct: correctCount.value, attempted: answeredCount.value,
+    }).catch(() => {})
+    const pending = Promise.all([testInsightWrite, write])
+    testInsightWrite = pending
+    void pending.then(() => {
+        if (testInsightWrite === pending) testInsightWrite = Promise.resolve()
+    })
+}
 
 function onPageHide() {
     finishClassroomTest()
@@ -714,6 +729,7 @@ async function retrySubmitTest() {
 }
 
 function restartTest() {
+    saveTestInsights()
     assignedPriorCorrect.value += correctCount.value
     assignedPriorAttempted.value += answeredCount.value
     testGradingAbort.value?.abort()
@@ -802,9 +818,10 @@ watch(language, () => {
     buildTest()
 })
 
-onBeforeRouteLeave(() => {
+onBeforeRouteLeave(async () => {
     finishClassroomTest()
     deactivateTestExitGuards()
+    await testInsightWrite
 })
 
 onMounted(async () => {

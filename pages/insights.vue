@@ -1,55 +1,100 @@
 <template>
-  <main class="min-h-[calc(100vh-4rem)] bg-white text-slate-950 dark:bg-slate-950 dark:text-white">
-    <div class="tracer-page mx-auto max-w-[1180px] px-4 py-8 sm:px-8 sm:py-10">
-      <header class="flex flex-wrap items-end justify-between gap-4">
-        <div><h1 class="text-4xl font-semibold">Insights</h1></div>
-        <AppButton variant="white" to="/library">Back to library</AppButton>
-      </header>
-      <p v-if="error" class="mt-6 rounded-[var(--tracer-radius-control)] border border-red-200 bg-red-50 p-4 text-sm text-red-700 dark:border-red-900 dark:bg-red-950/30 dark:text-red-300" role="alert">{{ error }} <UButton color="primary" variant="soft" class="underline" @click="load">Retry</UButton></p>
-      <LoadingSpinner v-if="loading" screen />
-      <template v-else>
-        <section class="mt-8 grid grid-cols-2 gap-3 sm:flex sm:flex-wrap sm:items-end sm:gap-4" aria-label="Insight filters">
-          <label class="grid min-w-0 gap-1 text-sm font-medium">Topic (folder)
-            <TracerSelect v-model="folderId" class="w-full sm:min-w-48 rounded-[var(--tracer-radius-control)] border border-slate-300 bg-white px-3 py-2.5 dark:border-slate-700 dark:bg-slate-950"><option value="">All topics</option><option v-for="folder in folders" :key="folder.id" :value="folder.id">{{ folder.name }}</option></TracerSelect>
-          </label>
-          <label class="grid min-w-0 gap-1 text-sm font-medium">Set
-            <TracerSelect v-model="setId" class="w-full sm:min-w-48 rounded-[var(--tracer-radius-control)] border border-slate-300 bg-white px-3 py-2.5 dark:border-slate-700 dark:bg-slate-950"><option value="">All sets</option><option v-for="set in filteredSets" :key="set.id" :value="set.id">{{ set.title }}</option></TracerSelect>
-          </label>
+  <main class="tracer-content tracer-dashboard">
+    <header class="tracer-dashboard-header">
+      <h1 class="tracer-page-title">Insights</h1>
+      <AppButton to="/library">Back to library</AppButton>
+    </header>
 
-        </section>
-        <div class="mt-7 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <article v-for="metric in metrics" :key="metric.label" class="rounded-[var(--tracer-radius-surface)] border border-slate-200 bg-slate-50 p-5 dark:border-slate-800 dark:bg-slate-900"><p class="text-sm text-slate-500 dark:text-slate-400">{{ metric.label }}</p><p class="mt-2 text-3xl font-semibold">{{ metric.value }}</p></article>
-        </div>
-        <div class="mt-7 grid gap-6 lg:grid-cols-2">
-          <section class="rounded-[var(--tracer-radius-surface)] border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-950" aria-labelledby="time-title">
-            <h2 id="time-title" class="text-xl font-semibold">Study time · last 7 days</h2>
-
-            <div class="mt-6 flex h-44 items-end gap-2" role="img" :aria-label="timeDescription"><div v-for="day in days" :key="day.key" class="flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-2"><span class="text-xs">{{ day.minutes }}</span><div class="w-full max-w-12 rounded-t bg-[#C75F5F]" :style="{ height: `${Math.max(day.minutes ? 5 : 1, day.minutes / maxMinutes * 120)}px` }"/><span class="text-xs text-slate-500">{{ day.label }}</span></div></div>
-          </section>
-          <section class="rounded-[var(--tracer-radius-surface)] border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-950" aria-labelledby="accuracy-title">
-            <h2 id="accuracy-title" class="text-xl font-semibold">Accuracy · last 7 days</h2>
-
-            <div class="mt-6 flex h-44 items-end gap-2" role="img" :aria-label="accuracyDescription"><div v-for="day in days" :key="day.key" class="flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-2"><span class="text-xs">{{ day.attempted ? `${day.accuracy}%` : '—' }}</span><div class="w-full max-w-12 rounded-t bg-slate-700 dark:bg-slate-300" :style="{ height: `${day.attempted ? Math.max(5, day.accuracy / 100 * 120) : 1}px` }"/><span class="text-xs text-slate-500">{{ day.label }}</span></div></div>
-          </section>
-        </div>
-        <section class="mt-7 rounded-[var(--tracer-radius-surface)] border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-950" aria-labelledby="tips-title">
-          <div class="flex flex-wrap items-center justify-between gap-3"><div><h2 id="tips-title" class="text-xl font-semibold">Study suggestions</h2></div><AppButton variant="white" :disabled="tipsBusy" @click="refreshTips(true)">{{ tipsBusy ? 'Generating…' : 'Refresh tips' }}</AppButton></div>
-          <p v-if="tipsError" class="mt-3 text-sm text-amber-700 dark:text-amber-300">{{ tipsError }}</p>
-          <p v-else-if="tipsStatus" class="mt-3 text-sm text-slate-500 dark:text-slate-400" role="status">{{ tipsStatus }}</p>
-          <ul class="mt-5 grid gap-3 sm:grid-cols-2"><li v-for="tip in tips" :key="tip" class="rounded-[var(--tracer-radius-surface)] border border-slate-200 bg-slate-50 p-4 text-sm leading-relaxed dark:border-slate-800 dark:bg-slate-900">{{ tip }}</li></ul>
-          <p v-if="!selected.length" class="mt-4 text-sm text-slate-500">No recorded sessions for this selection yet. Study time and accuracy will appear after a session.</p>
-        </section>
-        <section v-if="recentSessions.length" class="mt-7 rounded-[var(--tracer-radius-surface)] border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-950" aria-labelledby="recent-insights-title">
-          <h2 id="recent-insights-title" class="text-xl font-semibold">Recent study</h2>
-          <ul class="mt-3 divide-y divide-slate-200 dark:divide-slate-800">
-            <li v-for="session in recentSessions" :key="session.id" class="flex flex-wrap items-center justify-between gap-3 py-3 text-sm">
-              <div><NuxtLink v-if="sets.some(set => set.id === session.setId)" :to="`/set/${session.setId}`" class="font-medium hover:underline">{{ setTitle(session.setId) }}</NuxtLink><p v-else class="font-medium">{{ setTitle(session.setId) }}</p><p class="mt-1 capitalize text-slate-500 dark:text-slate-400">{{ session.mode === 'practice' ? 'Learn' : session.mode }} · {{ formatDate(session.endedAt) }}</p></div>
-              <div class="text-right"><p class="font-semibold">{{ session.attempted ? `${Math.round(session.correct / session.attempted * 100)}% accuracy` : 'Unrated session' }}</p><p class="mt-1 text-slate-500 dark:text-slate-400">{{ formatDuration(session.durationSeconds) }}</p></div>
-            </li>
-          </ul>
-        </section>
-      </template>
+    <div v-if="error" class="tracer-panel tracer-dashboard-panel flex flex-wrap items-center justify-between gap-3">
+      <p class="text-sm text-error" role="alert">{{ error }}</p>
+      <AppButton @click="load">Retry</AppButton>
     </div>
+    <LoadingSpinner v-else-if="loading" screen />
+    <template v-else>
+      <section class="tracer-panel tracer-dashboard-panel" aria-labelledby="insights-overview">
+        <div class="flex flex-wrap items-center justify-between gap-4">
+          <h2 id="insights-overview" class="text-3xl font-semibold tracking-tight">Study overview</h2>
+          <div class="grid w-full grid-cols-2 gap-3 sm:w-auto">
+            <label class="grid min-w-0 gap-1 text-sm font-medium text-muted">Topic (folder)
+              <TracerSelect v-model="folderId" class="w-full sm:min-w-40 sm:max-w-56">
+                <option value="">All topics</option>
+                <option v-for="folder in folders" :key="folder.id" :value="folder.id">{{ folder.name }}</option>
+              </TracerSelect>
+            </label>
+            <label class="grid min-w-0 gap-1 text-sm font-medium text-muted">Set
+              <TracerSelect v-model="setId" class="w-full sm:min-w-40 sm:max-w-56">
+                <option value="">All sets</option>
+                <option v-for="set in filteredSets" :key="set.id" :value="set.id">{{ set.title }}</option>
+              </TracerSelect>
+            </label>
+          </div>
+        </div>
+
+        <div class="mt-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <article v-for="metric in metrics" :key="metric.label" class="tracer-dashboard-metric">
+            <p class="text-sm text-muted">{{ metric.label }}</p>
+            <p class="tracer-dashboard-value">{{ metric.value }}</p>
+          </article>
+        </div>
+      </section>
+
+      <div class="grid min-w-0 gap-(--tracer-dashboard-gap) lg:grid-cols-2">
+        <section class="tracer-panel tracer-dashboard-panel" aria-labelledby="time-title">
+          <h2 id="time-title" class="text-xl font-semibold">Study time · last 7 days</h2>
+          <div class="mt-5 grid grid-cols-7 gap-1.5 text-center text-xs sm:gap-3" role="img" :aria-label="timeDescription">
+            <div v-for="day in days" :key="day.key" class="min-w-0">
+              <div class="flex h-36 flex-col items-center justify-end gap-1">
+                <span>{{ day.minutes }}m</span>
+                <div class="w-full max-w-16 rounded-t bg-(--tracer-card-red)" :style="{ height: `${Math.max(1, day.minutes / maxMinutes * 116)}px` }" />
+              </div>
+              <p class="mt-2 border-t border-default pt-2 text-muted">{{ day.label }}</p>
+            </div>
+          </div>
+        </section>
+        <section class="tracer-panel tracer-dashboard-panel" aria-labelledby="accuracy-title">
+          <h2 id="accuracy-title" class="text-xl font-semibold">Accuracy · last 7 days</h2>
+          <div class="mt-5 grid grid-cols-7 gap-1.5 text-center text-xs sm:gap-3" role="img" :aria-label="accuracyDescription">
+            <div v-for="day in days" :key="day.key" class="min-w-0">
+              <div class="flex h-36 flex-col items-center justify-end gap-1">
+                <span>{{ day.attempted ? `${day.accuracy}%` : '—' }}</span>
+                <div class="w-full max-w-16 rounded-t bg-(--tracer-card-yellow)" :style="{ height: `${Math.max(1, day.accuracy / 100 * 116)}px` }" />
+              </div>
+              <p class="mt-2 border-t border-default pt-2 text-muted">{{ day.label }}</p>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <section class="tracer-panel tracer-dashboard-panel" aria-labelledby="tips-title">
+        <div class="tracer-dashboard-header">
+          <h2 id="tips-title" class="text-xl font-semibold">Study suggestions</h2>
+          <AppButton :disabled="tipsBusy" @click="refreshTips(true)">{{ tipsBusy ? 'Generating…' : 'Refresh tips' }}</AppButton>
+        </div>
+        <p v-if="tipsError" class="mt-3 text-sm text-warning">{{ tipsError }}</p>
+        <p v-else-if="tipsStatus" class="mt-3 text-sm text-muted" role="status">{{ tipsStatus }}</p>
+        <ul class="mt-4 grid gap-3 lg:grid-cols-3">
+          <li v-for="tip in tips" :key="tip" class="rounded-(--tracer-radius-control) bg-default p-4 text-sm leading-relaxed">{{ tip }}</li>
+        </ul>
+        <p v-if="!selected.length" class="mt-4 text-sm text-muted">No recorded sessions for this selection yet. Study time and accuracy will appear after a session.</p>
+      </section>
+
+      <section v-if="recentSessions.length" class="tracer-panel tracer-dashboard-panel" aria-labelledby="recent-insights-title">
+        <h2 id="recent-insights-title" class="text-xl font-semibold">Recent study</h2>
+        <ul class="mt-3 divide-y divide-default">
+          <li v-for="session in recentSessions" :key="session.id" class="flex flex-wrap items-center justify-between gap-3 py-3 text-sm">
+            <div>
+              <NuxtLink v-if="sets.some(set => set.id === session.setId)" :to="`/set/${session.setId}`" class="font-medium hover:underline">{{ setTitle(session.setId) }}</NuxtLink>
+              <p v-else class="font-medium">{{ setTitle(session.setId) }}</p>
+              <p class="mt-1 capitalize text-muted">{{ session.mode === 'practice' ? 'Learn' : session.mode }} · {{ formatDate(session.endedAt) }}</p>
+            </div>
+            <div class="text-right">
+              <p class="font-semibold">{{ session.attempted ? `${Math.round(session.correct / session.attempted * 100)}% accuracy` : 'Unrated session' }}</p>
+              <p class="mt-1 text-muted">{{ formatDuration(session.durationSeconds) }}</p>
+            </div>
+          </li>
+        </ul>
+      </section>
+    </template>
   </main>
 </template>
 <script setup lang="ts">

@@ -20,7 +20,7 @@ defineEmits<{ start: [] }>()
 const { t } = useAppLanguage()
 </script>
 <style scoped>
-.match-start { display:flex; flex:1; min-height:16rem; width:100%; flex-direction:column; align-items:center; justify-content:center; gap:22px; padding:24px; border-radius:12px; background:var(--ui-bg-muted); text-align:center; }
+.match-start { display:flex; flex:1; min-height:16rem; width:100%; flex-direction:column; align-items:center; justify-content:center; gap:22px; padding:24px; border-radius:var(--tracer-radius-control); background:var(--ui-bg-muted); text-align:center; }
 .match-start--fullscreen { background: transparent; }
 .match-demo { display:grid; grid-template-columns:repeat(2, 82px); gap:8px; transform:rotate(-7deg); }
 .match-demo-card { display:flex; height:56px; align-items:center; justify-content:center; border-radius:8px; background:var(--ui-bg-elevated); color:var(--ui-text-muted); font-size:11px; font-weight:600; animation:match-demo 5s ease-in-out infinite; }

@@ -34,7 +34,7 @@ defineProps<{ sessionMode: 'practice' | 'test'; choices: { kind: QuestionKind; l
 defineEmits<{ apply: []; clampCount: []; toggleType: [kind: QuestionKind]; 'update:sessionMode': [value: 'practice' | 'test']; 'update:questionCount': [value: number]; 'update:shuffle': [value: boolean]; 'update:timed': [value: boolean]; 'update:minutes': [value: number] }>()
 </script>
 <style scoped>
-.practice-settings input, .practice-settings h2, .practice-settings p, .settings-row { font-weight: 400; }
+.practice-settings input, .practice-settings h2, .practice-settings p, label.settings-row { font-weight: 400; }
 .practice-settings h2, .practice-settings p { color: var(--ui-text); }
 .settings-row { display:flex; min-height:36px; width:100%; align-items:center; justify-content:space-between; gap:.75rem; padding:.375rem .75rem; text-align:left; font-size:.875rem; color:var(--ui-text); }
 button.settings-row:hover { background:var(--ui-bg-elevated); }

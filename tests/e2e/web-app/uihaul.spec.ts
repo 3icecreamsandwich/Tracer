@@ -57,8 +57,15 @@ test('creation drafts, switches, dialogs and library filters work through real c
   await expect(page.getByRole('heading', { name: 'Biology 2', exact: true, level: 1 })).toBeVisible()
   await page.getByRole('banner').getByRole('link', { name: 'Home', exact: true }).click()
   await expect(page.locator('main h3').first()).toHaveText('Biology 2')
+  const libraryAction = await page.getByRole('link', { name: 'View library' }).evaluate(button => getComputedStyle(button).backgroundColor)
   await page.getByRole('link', { name: 'Basic', exact: true }).first().click()
   await page.mouse.move(700, 80)
+  const create = page.getByRole('button', { name: 'Create', exact: true })
+  const factCheck = page.getByRole('button', { name: 'Fact Check', exact: true })
+  await expect(create).toHaveCSS('font-weight', '525')
+  await expect(create).toHaveCSS('background-color', 'rgb(0, 0, 0)')
+  await expect(factCheck).toHaveCSS('font-weight', '525')
+  await expect(factCheck).toHaveCSS('background-color', libraryAction)
   await page.getByLabel('Title', { exact: true }).fill('My cached biology')
   await page.getByLabel('Term', { exact: true }).first().fill('Cell')
   await page.locator('input[type=file]').first().setInputFiles({ name: 'cell.svg', mimeType: 'image/svg+xml', buffer: Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16"><circle cx="8" cy="8" r="6"/></svg>') })
@@ -95,6 +102,8 @@ test('creation drafts, switches, dialogs and library filters work through real c
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0)
   await page.goto('/create/basic')
   await page.mouse.move(700, 80)
+  await expect(create).toHaveCSS('background-color', 'rgb(255, 255, 255)')
+  await expect(factCheck).toHaveCSS('background-color', 'rgb(28, 41, 64)')
   await page.getByRole('button', { name: 'Delete all inputs', exact: true }).click()
   await page.getByRole('dialog').getByRole('button', { name: 'Delete all inputs', exact: true }).click()
   await expect(page.getByLabel('Title', { exact: true })).toHaveValue('')
@@ -116,19 +125,29 @@ test('Home shows study metrics and Library adapts its card columns without metri
   await expect(page.getByRole('region', { name: 'Study summary' })).toContainText('Avg accuracy')
   await expect(page.getByRole('region', { name: 'Study summary' })).toContainText('Progress')
 
-  await page.goto('/library')
-  await expect(page.getByRole('heading', { name: 'Library', exact: true })).toBeVisible()
-  await expect(page).toHaveTitle('Tracer | Library')
-  await expect(page.getByRole('region', { name: 'Study summary' })).toHaveCount(0)
-  const grid = page.locator('[data-root-drop-zone]')
-  await expect(grid.locator('.library-card')).toHaveCount(8)
-
-  for (const [width, columns] of [[1440, 4], [1024, 4], [900, 3], [620, 2], [390, 1]]) {
+  await context.route('**/rest/v1/rpc/search_published_sets', route => route.fulfill({
+    json: [{ id: 'public-grid', title: 'Published card', description: '', publisher_name: 'Teacher', created_at: '2026-01-01' }],
+  }))
+  const viewports = [[1440, 4], [1024, 4], [900, 3], [620, 2], [390, 1]]
+  const homeWidths: number[] = []
+  for (const [width] of viewports) {
     await page.setViewportSize({ width, height: 900 })
-    await expect.poll(() => grid.evaluate(element =>
-      getComputedStyle(element).gridTemplateColumns.split(' ').length,
-    )).toBe(columns)
-    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
+    homeWidths.push(await page.locator('section[aria-labelledby=recent-heading] .library-card').first().evaluate(el => el.getBoundingClientRect().width))
+  }
+
+  for (const path of ['/library', '/public-sets']) {
+    await page.goto(path)
+    await expect(page.getByRole('region', { name: 'Study summary' })).toHaveCount(0)
+    const card = page.locator('main .library-card').first()
+    await expect(card).toBeVisible()
+    for (const [index, [width, columns]] of viewports.entries()) {
+      await page.setViewportSize({ width, height: 900 })
+      await expect.poll(() => card.evaluate(element =>
+        getComputedStyle(element.closest('.tracer-card-grid')!).gridTemplateColumns.split(' ').length,
+      )).toBe(columns)
+      expect(Math.abs((await card.boundingBox())!.width - homeWidths[index])).toBeLessThanOrEqual(1)
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
+    }
   }
 })
 
@@ -166,7 +185,38 @@ test('individual terms can be edited and saved on their set page', async ({ cont
   await expect(page.locator('.term-row').first()).toContainText('Updated definition')
   const widths = await page.locator('.mastery-filters button').evaluateAll(buttons => buttons.map(button => button.getBoundingClientRect().width))
   expect(widths[0]).toBeGreaterThan(widths[1])
+  const mastery = page.getByRole('group', { name: 'Filter terms by mastery' })
+  const learning = mastery.getByRole('button', { name: /^Learning/ })
+  const improving = mastery.getByRole('button', { name: /^Improving/ })
+  await expect(learning).toHaveCSS('border-top-left-radius', '12px')
+  await expect(improving).toHaveCSS('border-top-left-radius', '3px')
+  expect(await learning.evaluate(button => getComputedStyle(button).backgroundColor))
+    .not.toEqual(await improving.evaluate(button => getComputedStyle(button).backgroundColor))
+  await improving.click()
+  await expect(improving).toHaveAttribute('aria-pressed', 'true')
+  await improving.click()
+  await expect(improving).toHaveAttribute('aria-pressed', 'false')
   expect(errors).toEqual([])
+})
+
+test('inline study modes share header spacing and panel radii', async ({ context, page }) => {
+  await seed(context, page)
+  const setPath = '/set/00000000-0000-4000-8000-000000000082'
+  for (const [mode, surface] of [
+    ['flashcards', '.flashcard-surface'],
+    ['learn', '.tracer-practice-card'],
+    ['match', '.match-start'],
+    ['chat', '[role=log]'],
+  ]) {
+    await page.goto(`${setPath}?mode=${mode}`)
+    const panel = page.locator(surface)
+    const header = page.locator('.study-mode-header')
+    const fullscreen = header.getByRole('link', { name: /fullscreen/i })
+    await expect(panel).toHaveCSS('border-top-left-radius', '12px')
+    await expect(fullscreen).toHaveCSS('border-top-left-radius', '12px')
+    const [headerBox, panelBox] = await Promise.all([header.boundingBox(), panel.boundingBox()])
+    expect(panelBox!.y - headerBox!.y - headerBox!.height).toBeCloseTo(12, 0)
+  }
 })
 
 test('inline match restart returns to the start screen', async ({ context, page }) => {
@@ -274,6 +324,17 @@ test('class filters, search and actions share field height and padding', async (
   await page.mouse.move(800,80)
   await page.getByRole('link',{name:'Biology class',exact:true}).click()
   await expect(page).toHaveURL(/\/teacher\?class=class-1/)
+  const overview = page.getByRole('region', { name: 'Biology class' })
+  await expect(page.locator('main header').getByRole('combobox')).toBeVisible()
+  const actions = overview.getByRole('group', { name: 'Class actions' })
+  await expect(actions.getByRole('link', { name: 'Detailed View' })).toBeVisible()
+  await expect(overview.locator('article')).toHaveCount(3)
+  const desktopWidth = await overview.evaluate(el => el.clientWidth)
+  await page.setViewportSize({ width: 390, height: 844 })
+  await expect(overview).toBeVisible()
+  expect(await overview.evaluate(el => el.clientWidth)).toBeLessThan(desktopWidth)
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
+  await page.setViewportSize({ width: 1280, height: 900 })
   await page.getByRole('link', { name: 'Detailed View' }).click()
   await expect(page.getByRole('heading',{name:'Biology class',exact:true,level:1})).toBeVisible()
   const search = page.getByRole('searchbox',{name:'Search students'})
@@ -331,7 +392,10 @@ test('editor spacing, shared radii, original artwork and AI allowance are consis
   await addSource.click()
   await expect(selected).toContainText('Biology 2')
   await expect(create).toBeEnabled()
-  await selected.getByRole('button', { name: 'Remove Biology 2' }).click()
+  const removeSource = selected.getByRole('button', { name: 'Remove Biology 2' })
+  await expect(removeSource).toHaveText('')
+  await expect(removeSource.locator('svg')).toBeVisible()
+  await removeSource.click()
   await expect(create).toBeDisabled()
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
   await expect(page.getByRole('navigation', { name: 'Creation mode' })).toHaveCSS('border-radius', '12px')
@@ -378,7 +442,13 @@ test('home lays out recent and suggested sets in matching responsive grids', asy
   await expect(guide).toHaveCount(1)
   await expect(guide.getByRole('link', { name: 'Biology 0' })).toHaveAttribute('href', /\/study-guide\//)
   await expect(guide.getByRole('link', { name: 'Flashcards' })).toHaveCount(0)
+  await page.mouse.move(0, 0)
   for (const card of [recentSet, suggested.first()]) {
+    const shortcuts = card.locator('[data-card-actions]')
+    await page.mouse.move(0, 0)
+    await expect(shortcuts).toHaveCSS('opacity', '0')
+    await card.hover()
+    await expect(shortcuts).toHaveCSS('opacity', '1')
     for (const mode of ['Flashcards', 'Practice', 'Chat']) {
       await expect(card.getByRole('link', { name: mode }).locator('svg')).toBeVisible()
     }
@@ -434,18 +504,27 @@ test('flashcard settings use compact icon controls in inline and fullscreen view
 
 test('public catalog places popular topic rows before the remaining sets', async ({ context, page }) => {
   await seed(context, page)
-  const item = (id: string) => ({ id, title: `Public ${id}`, description: 'A set', publisher_name: 'Teacher', created_at: '2026-01-01', tags: ['science'] })
+  const longTitle = 'Middle School English: Figurative Language and Literary Devices with Examples and Practice Questions'
+  const item = (id: string) => ({ id, title: id === 'featured' ? longTitle : `Public ${id}`, description: 'A set', publisher_name: 'Teacher', created_at: '2026-01-01', tags: ['science'] })
   await context.route('**/rest/v1/rpc/popular_published_sets', route => route.fulfill({ json: [{ ...item('featured'), topic: 'science' }] }))
   await context.route('**/rest/v1/rpc/search_published_sets', route => route.fulfill({ json: [item('featured'), item('other')] }))
   await page.goto('/public-sets')
   await expect(page.getByRole('heading', { name: 'Science', exact: true })).toBeVisible()
   await expect(page.getByRole('heading', { name: 'More sets', exact: true })).toBeVisible()
-  await expect(page.getByRole('link', { name: /Public featured/ })).toHaveCount(1)
+  await expect(page.getByRole('link', { name: longTitle })).toHaveCount(1)
   await expect(page.getByRole('link', { name: /Public other/ })).toHaveCount(1)
-  const featured = page.locator('article.library-card').filter({ hasText: 'Public featured' })
-  await expect(featured.locator('svg')).toHaveCount(0)
-  await expect(featured.locator('.library-card__description p')).toHaveCSS('white-space', 'nowrap')
+  const featured = page.locator('article.library-card').filter({ hasText: longTitle })
+  await expect(featured.locator('[data-card-actions] svg')).toHaveCount(3)
+  await expect(featured.locator('p')).toHaveCSS('-webkit-line-clamp', '3')
   await expect(featured.getByRole('link', { name: 'Flashcards' })).toHaveAttribute('href', '/set/featured-flashcards?published=1')
+  const shortCard = page.locator('article.library-card').filter({ hasText: 'Public other' })
+  for (const width of [390, 1440]) {
+    await page.setViewportSize({ width, height: 900 })
+    const title = featured.getByRole('link', { name: longTitle })
+    await expect(title.locator('span')).toHaveCSS('-webkit-line-clamp', '2')
+    expect((await featured.boundingBox())!.height).toBe((await shortCard.boundingBox())!.height)
+    await expect(title).toHaveAttribute('href', '/public-sets/featured')
+  }
 })
 
 test('the set mode rail opens Practice and its compact settings menu', async ({ context, page }) => {
@@ -506,6 +585,7 @@ test('fullscreen written answers sit at the bottom with a soft disabled check bu
 test('home study shortcut has set page in back and forward history', async ({ context, page }) => {
   await seed(context, page)
   const card = page.locator('main .library-card').filter({ hasText: 'Biology 2' })
+  await card.hover()
   await card.getByRole('link', { name: 'Flashcards' }).click()
   await expect(page).toHaveURL(/-flashcards$/)
   await page.getByRole('button', { name: 'Back', exact: true }).click()
@@ -646,8 +726,9 @@ test('Update saves the linked personal and public sets from either editor', asyn
 
   await page.goto('/library')
   const card = page.locator('article.library-card').filter({ hasText: 'Updated personal set' })
-  await expect(card.locator('svg')).toHaveCount(0)
-  await expect(card.getByRole('link', { name: 'Flashcards' })).toBeVisible()
+  await expect(card.locator('[data-card-actions] svg')).toHaveCount(3)
+  await card.hover()
+  await expect(card.locator('[data-card-actions]')).toHaveCSS('opacity', '1')
 
   await page.goto(`/set/${publicId}/edit?published=1`)
   await page.getByLabel('Title', { exact: true }).fill('Updated public set')

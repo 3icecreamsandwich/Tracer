@@ -1,10 +1,23 @@
+.study-mode-header {
+  display: flex;
+  min-height: 44px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.study-mode-header .study-mode-tools {
+  gap: 10px;
+}
+
 .study-panel {
   height: clamp(440px, 65vh, 720px);
   min-height: clamp(440px, 65vh, 720px);
   max-height: min(80vh, 780px);
 }
 .study-panel .tracer-practice-card {
-  border-radius: 12px;
+  border-radius: var(--tracer-radius-control);
   background: var(--ui-bg-muted);
   border: 0;
   box-shadow: none;

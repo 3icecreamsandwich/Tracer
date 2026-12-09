@@ -6,7 +6,8 @@ import BookOpen from '@lucide/vue/dist/esm/icons/book-open.mjs'
 import { openStudyFromLibraryCard } from '~/src/composables/navigation/app-navigation'
 
 const props = defineProps<{
-  set: { id: string; title: string; description: string; author: string; to: string; kind: 'set' | 'study-guide'; published?: boolean }
+  set: { id: string; title: string; description?: string | null; author?: string | null; to: string; kind: 'set' | 'study-guide'; published?: boolean }
+  selected?: boolean
 }>()
 
 const router = useRouter()
@@ -16,7 +17,7 @@ const modes = [
   { key: 'chat', label: 'Chat', icon: MessageSquare, color: 'var(--tracer-card-orange)' },
 ] as const
 const authorInitials = computed(() =>
-  props.set.author.trim().split(/\s+/).slice(0, 2).map((word) => word[0]).join('').toUpperCase(),
+  (props.set.author ?? '').trim().split(/\s+/).slice(0, 2).map((word) => word[0]).join('').toUpperCase(),
 )
 const modePath = (mode: typeof modes[number]['key']) => mode === 'chat'
   ? `${props.set.to}?mode=chat`
@@ -24,11 +25,11 @@ const modePath = (mode: typeof modes[number]['key']) => mode === 'chat'
 </script>
 
 <template>
-  <article class="library-card relative min-h-[184px] min-w-0 justify-between p-4 max-[767px]:min-h-[145px] max-[767px]:p-3">
+  <article class="library-card relative h-(--tracer-card-height) min-w-0 justify-between p-4 max-[767px]:p-3" :class="{ 'library-card--selected': selected }">
     <div class="flex flex-col gap-2">
       <h3 class="m-0 min-w-0 wrap-break-word text-[17px] leading-[23px] font-semibold text-default max-[767px]:text-[19px]">
-        <NuxtLink :to="set.to" class="after:absolute after:inset-0 after:rounded-xl">
-          {{ set.title }}
+        <NuxtLink :to="set.to" :draggable="false" class="after:absolute after:inset-0 after:rounded-xl">
+          <span class="line-clamp-2">{{ set.title }}</span>
         </NuxtLink>
       </h3>
       <p v-if="set.description" class="m-0 line-clamp-3 text-[13px] leading-[18px] font-[400] text-muted max-[767px]:text-[15px]">
@@ -42,11 +43,12 @@ const modePath = (mode: typeof modes[number]['key']) => mode === 'chat'
         </span>
         <span class="truncate">{{ set.author }}</span>
       </div>
-      <div v-if="set.kind === 'set'" class="relative z-1 ml-auto flex shrink-0 items-center gap-2">
+      <div v-if="set.kind === 'set'" class="library-card__actions relative z-1 ml-auto flex shrink-0 items-center gap-2" data-card-actions @pointerdown.stop @click.stop>
         <NuxtLink
           v-for="mode in modes"
           :key="mode.key"
           :to="modePath(mode.key)"
+          :draggable="false"
           :aria-label="mode.label"
           :title="mode.label"
           class="inline-flex size-7 items-center justify-center rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2"
@@ -68,5 +70,19 @@ const modePath = (mode: typeof modes[number]['key']) => mode === 'chat'
   gap: 16px;
   border-radius: 12px;
   background: var(--ui-bg-muted);
+}
+.library-card--selected {
+  box-shadow: inset 0 0 0 2px var(--ui-primary);
+}
+@media (hover: hover) {
+  .library-card__actions {
+    opacity: 0;
+    pointer-events: none;
+  }
+  .library-card:hover .library-card__actions,
+  .library-card:focus-within .library-card__actions {
+    opacity: 1;
+    pointer-events: auto;
+  }
 }
 </style>

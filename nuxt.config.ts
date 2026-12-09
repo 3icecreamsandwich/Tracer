@@ -1,3 +1,5 @@
+const generatedDirectories = /(?:^|[\\/])(?:\.tracer-release[.-][^\\/]+|\.(?:nuxt|output)(?:-[^\\/]+)?|\.build)(?:[\\/]|$)/
+
 export default defineNuxtConfig({
   ssr: false,
   buildDir: process.env.TRACER_BUILD_DIR || '.build/nuxt/app',
@@ -24,7 +26,7 @@ export default defineNuxtConfig({
     ...(process.env.TRACER_CLOUDFLARE === '1' ? { preset: 'cloudflare-module', output: { dir: '.output-cloudflare' }, cloudflare: { deployConfig: false } } : {}),
   },
   compatibilityDate: '2026-07-10',
-  ignore: ['src-tauri/**'],
+  ignore: ['src-tauri/**', '/.tracer-release[.-]*', '/.build', '/.nuxt-*', '/.output-*'],
 
   modules: ['@nuxt/ui'],
   components: [{ path: '~/components', pathPrefix: false }],
@@ -32,6 +34,8 @@ export default defineNuxtConfig({
   css: ['~/assets/css/tailwind.css', 'katex/dist/katex.min.css'],
 
   experimental: {
+    // Reuse Vite's watcher so generated directories are skipped before traversal.
+    watcher: 'builder',
     defaults: {
       // Warm the destination on intent, rather than loading every visible link.
       nuxtLink: { prefetchOn: { visibility: false, interaction: true } }
@@ -54,7 +58,7 @@ export default defineNuxtConfig({
     server: {
       strictPort: true,
       watch: {
-        ignored: ['**/src-tauri/**']
+        ignored: ['**/src-tauri/**', generatedDirectories]
       }
     },
     optimizeDeps: {

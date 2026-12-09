@@ -1,5 +1,5 @@
 <template>
-  <main class="tracer-content library-content" :class="{ 'library-content--root': !isClassesPage && !isFolderPage }">
+  <main class="tracer-content tracer-card-page library-content" :class="{ 'library-content--root': !isClassesPage && !isFolderPage }">
     <header class="library-header mb-5 flex flex-wrap items-center justify-between gap-3">
       <div class="flex min-w-0 items-center gap-3">
         <NuxtLink
@@ -27,18 +27,18 @@
         <template v-if="isClassesPage">
           <AppButton
             ui
-            variant="solid"
+            color="secondary"
             v-if="accountRole === 'teacher' || accountRole === 'super'"
             to="/teacher"
             >Dashboard</AppButton
           >
-          <AppButton ui @click="joinOpen = true">{{
+          <AppButton @click="joinOpen = true">{{
             t("classroom.addClass")
           }}</AppButton>
         </template>
         <template v-else-if="!isFolderPage"
           ><AppButton
-            ui
+            color="secondary"
             :disabled="busy || isWebPreviewRuntime()"
             @click="addFolder"
             ><AppIcon name="add-folder" /><span class="hidden sm:inline">{{
@@ -76,11 +76,10 @@
       <div v-else-if="!classrooms.length" class="library-empty">
         {{ t("home.noClasses") }}
       </div>
-      <div v-else class="library-grid">
+      <div v-else class="tracer-card-grid">
         <LibraryCard
           v-for="classroom in classrooms"
           :key="classroom.id"
-          kind="class"
           :title="classroom.name"
           :description="classroomSummary(classroom)"
           :author="classroom.canTeach ? ownerName : 'Teacher'"
@@ -105,9 +104,8 @@
       <div
         v-else
         data-root-drop-zone
-        class="library-grid"
+        class="tracer-card-grid"
         :class="{
-          'library-grid--sets': !isFolderPage,
           'library-drop-active':
             !isFolderPage && dragState.active && dragState.overRoot,
         }"
@@ -135,6 +133,7 @@
                 'folder-card--target': dragState.dropFolderId === folder.id,
                 'folder-card--selected': selectedFolderId === folder.id,
               }"
+              @pointerdown="onFolderPointerDown(folder.id, $event)"
               @click="onFolderRowClick(folder.id, $event)"
             >
               <UInput
@@ -171,29 +170,17 @@
               </AppButton>
               <div class="folder-card__tools" @click.stop>
                 <AppButton
-                  ui
-                  variant="ghost"
-                  size="xs"
-                  aria-label="Drag folder"
-                  class="cursor-grab"
-                  @pointerdown.stop.prevent="
-                    onFolderPointerDown(folder.id, $event)
-                  "
-                  >Drag</AppButton>
-                <AppButton
-                  ui
-                  variant="ghost"
+                  color="secondary"
                   size="xs"
                   aria-label="Edit folder name"
                   @click.stop="beginFolderRename(folder)"
-                  >{{ t('common.edit') }}</AppButton>
+                  ><AppIcon name="edit" :size="16" /></AppButton>
                 <AppButton
-                  ui
-                  variant="ghost"
+                  color="secondary"
                   size="xs"
                   aria-label="Delete folder"
                   @click.stop="deleteFolder(folder)"
-                  >{{ t('common.delete') }}</AppButton>
+                  ><AppIcon name="trash" :size="16" /></AppButton>
               </div>
             </div>
             <div
@@ -208,7 +195,6 @@
             :key="itemKey(item)"
             :item="item"
             :to="itemTo(item)"
-            :formatted-date="formatDate(item.updatedAt ?? item.createdAt)"
             :selected="selectedSetIds.has(homeItemSetId(item))"
             :root-entry="!isFolderPage"
             :order="rootEntryPosition('set', item.setId ?? item.id)"
@@ -475,6 +461,7 @@ type FolderPointerCandidate = {
 let pointerCandidate: PointerCandidate | null = null
 let folderPointerCandidate: FolderPointerCandidate | null = null
 const rootDropTarget = ref<RootDropTarget | null>(null)
+let suppressNextFolderClickId: Uuid | null = null
 let suppressNextSetClickId: Uuid | null = null
 
 const query = computed(() =>
@@ -646,30 +633,6 @@ function initWebDemoItems() {
   ]
   const guide = items.value.find((item) => item.kind === "study-guide")
   if (guide) guide.title = createDemoStudyGuideTitle(t)
-}
-
-function formatDate(iso: string) {
-  const d = new Date(iso)
-  if (Number.isNaN(d.getTime())) return iso
-  const elapsedSeconds = Math.round((d.getTime() - Date.now()) / 1000)
-  const ranges: Array<[Intl.RelativeTimeFormatUnit, number]> = [
-    ["year", 31_536_000],
-    ["month", 2_592_000],
-    ["week", 604_800],
-    ["day", 86_400],
-    ["hour", 3_600],
-    ["minute", 60],
-  ]
-  const formatter = new Intl.RelativeTimeFormat(language.value, {
-    numeric: "auto",
-  })
-  const range = ranges.find(
-    ([, seconds]) => Math.abs(elapsedSeconds) >= seconds,
-  )
-  const relative = range
-    ? formatter.format(Math.round(elapsedSeconds / range[1]), range[0])
-    : formatter.format(0, "second")
-  return `Updated ${relative}`
 }
 
 function sortIsoDesc(a: string, b: string) {
@@ -891,6 +854,7 @@ function folderRowClass(folderId: Uuid) {
 }
 
 function onFolderRowClick(folderId: Uuid, event: MouseEvent) {
+  if (suppressNextFolderClickId === folderId && event.detail !== 0) return
   const target = event.target
   if (!(target instanceof Element) || target.closest("input, a")) return
   const button = target.closest("button")
@@ -978,17 +942,13 @@ function onFolderPointerDown(folderId: Uuid, event: PointerEvent) {
     editingFolderId.value === folderId
   )
     return
-  const handle = event.currentTarget
-  if (handle instanceof HTMLElement) handle.setPointerCapture(event.pointerId)
+  const target = event.target
+  if (!(target instanceof Element) || target.closest('input, a, .folder-card__tools')) return
   folderPointerCandidate = {
     folderId,
     pointerId: event.pointerId,
     startX: event.clientX,
     startY: event.clientY,
-  }
-  rootDropTarget.value = {
-    anchor: { kind: "folder", id: folderId },
-    placement: "before",
   }
 }
 
@@ -1381,7 +1341,10 @@ function onWindowPointerUp(event: PointerEvent) {
     folderPointerCandidate = null
     folderDragId.value = null
     rootDropTarget.value = null
-    if (wasDragging && target)
+    if (!wasDragging) return
+    suppressNextFolderClickId = folderCandidate.folderId
+    window.setTimeout(() => { suppressNextFolderClickId = null }, 0)
+    if (target)
       void reorderRootEntry(
         { kind: "folder", id: folderCandidate.folderId },
         target,
@@ -1544,12 +1507,7 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped>
-.library-content {
-  container: library / inline-size;
-}
-
 .library-content--root {
-  max-width: 78rem;
   padding-block: 4px 28px;
 }
 
@@ -1558,38 +1516,6 @@ onBeforeUnmount(() => {
   margin-block-end: 12px;
 }
 
-.library-grid {
-  display: grid;
-  grid-template-columns: repeat(var(--library-columns, 1), minmax(0, 1fr));
-  gap: 12px;
-  align-items: start;
-}
-
-@media (min-width: 640px) {
-  .library-grid:not(.library-grid--sets) {
-    --library-columns: 2;
-  }
-}
-@media (min-width: 1080px) {
-  .library-grid:not(.library-grid--sets) {
-    --library-columns: 3;
-  }
-}
-@container library (min-width: 28rem) {
-  .library-grid--sets {
-    --library-columns: 2;
-  }
-}
-@container library (min-width: 40rem) {
-  .library-grid--sets {
-    --library-columns: 3;
-  }
-}
-@container library (min-width: 54rem) {
-  .library-grid--sets {
-    --library-columns: 4;
-  }
-}
 .library-empty {
   padding: 24px 0;
   text-align: center;
@@ -1597,7 +1523,10 @@ onBeforeUnmount(() => {
 }
 .folder-card {
   position: relative;
-  height: 176px;
+  cursor: grab;
+  touch-action: pan-y;
+  user-select: none;
+  height: var(--tracer-card-height);
   padding: 16px;
   border-radius: var(--tracer-radius-surface);
   background: var(--ui-bg-muted);
@@ -1612,6 +1541,7 @@ onBeforeUnmount(() => {
   box-shadow: inset 0 0 0 2px var(--ui-primary);
 }
 .folder-card__open {
+  cursor: inherit;
   display: block;
   width: 100%;
   min-height: 112px;
@@ -1619,6 +1549,9 @@ onBeforeUnmount(() => {
   padding-right: 26px;
 }
 .folder-card__open h3 {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font-size: 1.125rem;
   font-weight: var(--font-weight-semibold);
   color: var(--ui-text-highlighted);
@@ -1635,12 +1568,7 @@ onBeforeUnmount(() => {
   bottom: 8px;
   right: 8px;
   display: flex;
-  opacity: 0;
-  transition: opacity 120ms;
-}
-.folder-card:hover .folder-card__tools,
-.folder-card:focus-within .folder-card__tools {
-  opacity: 1;
+  gap: 4px;
 }
 .library-root-drop {
   grid-column: 1 / -1;

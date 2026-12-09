@@ -339,6 +339,7 @@ export function useSetViewer(props: SetViewerProps) {
   })
   let activeAssignedMode: TrackedSetMode | null = null
   let inlineInsightStartedAt = ""
+  let inlineInsightWrite: Promise<unknown> = Promise.resolve()
   const matchLeaderboard = ref<AssignedMatchLeaderboardEntry[]>([])
   const matchLeaderboardLoading = ref(false)
   const matchLeaderboardError = ref(false)
@@ -366,7 +367,7 @@ export function useSetViewer(props: SetViewerProps) {
     } = {},
   ) {
     const setId = set.value?.id
-    if (!activeAssignedMode || !setId) return
+    if (!activeAssignedMode || !setId) return inlineInsightWrite
     const assignmentId = assignedAssignmentId.value
     const active = activeAssignedMode
     activeAssignedMode = null
@@ -382,6 +383,13 @@ export function useSetViewer(props: SetViewerProps) {
           attempted: score.attempted,
         }).catch((error) => console.warn("Could not save study session", error))
       : undefined
+    if (insightWrite) {
+      const pending = Promise.all([inlineInsightWrite, insightWrite])
+      inlineInsightWrite = pending
+      void pending.then(() => {
+        if (inlineInsightWrite === pending) inlineInsightWrite = Promise.resolve()
+      })
+    }
     void completeAssignedAttempt({
       assignmentId,
       setId,
@@ -395,7 +403,7 @@ export function useSetViewer(props: SetViewerProps) {
         if (active === "match" && options.completed) void loadMatchLeaderboard()
       })
       .catch((error) => console.warn("Could not submit assigned attempt", error))
-    await insightWrite
+    await inlineInsightWrite
   }
 
   function beginInlineAssignedMode(nextMode: SetMode) {
@@ -2072,6 +2080,7 @@ export function useSetViewer(props: SetViewerProps) {
     resumeIncorrect,
     toggleStarredOnly,
     cancelFlashcardAnswerFeedback,
+    waitForAnswer,
     markRating,
     markCorrect,
     markIncorrect,
@@ -2965,6 +2974,7 @@ export function useSetViewer(props: SetViewerProps) {
   })
 
   onBeforeRouteLeave(async () => {
+    await waitForAnswer()
     await flashcardProgressWrite
     await finishInlineAssignedMode()
   })

@@ -23,7 +23,7 @@
           <AppButton
             v-if="(publication || isPublishedEdit) && !isWebPreview"
             ui
-            color="error"
+            color="secondary"
             class="edit-icon-button"
             :disabled="busy || initialLoading"
             aria-label="Unpublish"
@@ -35,6 +35,7 @@
           <AppButton
             v-if="!isPublishedEdit"
             ui
+            color="secondary"
             class="edit-icon-button"
             :disabled="busy || factCheckBusy || initialLoading || !setId"
             :aria-label="t('factCheck.title')"
@@ -47,7 +48,7 @@
           <AppButton
             v-if="!isPublishedEdit"
             ui
-            color="error"
+            color="secondary"
             class="edit-icon-button"
             :disabled="busy || factCheckBusy || initialLoading || !setId"
             :aria-label="t('common.delete')"

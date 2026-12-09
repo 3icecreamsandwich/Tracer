@@ -10,6 +10,7 @@
   --font-weight-medium: 500;
   --font-weight-semibold: 600;
   --font-weight-bold: 650;
+  --tracer-button-weight: 525;
 }
 
 @theme static {
@@ -526,6 +527,12 @@ html.dark .tracer-library-scroll::-webkit-scrollbar-thumb {
     left: 16px !important;
   }
 }
+button,
+[role="button"],
+.app-button {
+  font-weight: var(--button-font-weight, var(--tracer-button-weight));
+}
+
 /* Shared action geometry is independent of old page-specific button classes. */
 [data-slot="base"]:where(button, a):not(
     :where([role="checkbox"], [role="switch"], [role="radio"])
@@ -539,7 +546,7 @@ html.dark .tracer-library-scroll::-webkit-scrollbar-thumb {
   border-radius: var(--tracer-radius-control);
   font-size: var(--tracer-text-sm);
   line-height: var(--tracer-leading-sm);
-  font-weight: var(--font-weight-medium);
+  font-weight: var(--button-font-weight, var(--tracer-button-weight));
   box-shadow: none;
 }
 [data-slot="base"]:where(button, a) > svg {
@@ -660,10 +667,10 @@ button.tracer-select[data-slot="base"] {
 
 /* Keep secondary actions distinct but quiet against both light and dark surfaces. */
 [data-slot="base"].bg-primary\/10:where(button, a) {
-  background-color: color-mix(in srgb, var(--ui-primary) 5%, transparent);
+  background-color: var(--ui-bg-elevated);
 }
 [data-slot="base"].bg-primary\/10:where(button, a):not(:disabled):hover {
-  background-color: color-mix(in srgb, var(--ui-primary) 9%, transparent);
+  background-color: var(--tracer-button-secondary-hover);
 }
 
 /* Study settings keep the frequently used controls together. */
@@ -786,7 +793,7 @@ button[role="checkbox"][data-state="checked"] [data-slot="indicator"]::after {
   :is([role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"]) {
   color: var(--ui-text);
   font-size: 0.875rem;
-  font-weight: 400;
+  font-weight: var(--tracer-button-weight);
 }
 .dark
   :is([role="menu"], [role="listbox"], .tracer-menu)

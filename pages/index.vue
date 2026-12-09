@@ -189,20 +189,26 @@ const metrics = computed<
     value: number | string
     unit?: string
     tone?: string
+    title?: string
   }>>
 >(() => {
   const now = Date.now()
-  const current = accuracy(
-    sessions.value.filter((row) => Date.parse(row.endedAt) >= now - weekMs),
-  )
+  const recent = sessions.value.filter((row) => {
+    const end = Date.parse(row.endedAt)
+    return row.attempted > 0 && end >= now - weekMs && end <= now
+  })
+  const current = accuracy(recent)
   const previous = accuracy(
     sessions.value.filter((row) => {
       const end = Date.parse(row.endedAt)
       return end >= now - 2 * weekMs && end < now - weekMs
     }),
   )
+  const first = recent.at(-1)
+  const baseline = previous ?? (first ? accuracy([first]) : null)
+  const comparison = previous !== null ? current : accuracy(recent.slice(0, -1))
   const progress =
-    current !== null && previous !== null ? current - previous : null
+    baseline !== null && comparison !== null ? comparison - baseline : null
   return [
     [
       { label: "Study streak", value: currentStreak.value, unit: "days" },
@@ -217,12 +223,16 @@ const metrics = computed<
         label: "Avg accuracy",
         value: current === null ? "—" : `${current}%`,
         tone: "accuracy",
+        title: "Accuracy over the last 7 days",
       },
       {
         label: "Progress",
         value:
           progress === null ? "—" : `${progress > 0 ? "+" : ""}${progress} pp`,
         tone: "progress",
+        title: previous !== null
+          ? "Accuracy change compared with the previous 7 days"
+          : "Accuracy change since your first rated session this week",
       },
     ],
   ]
@@ -241,7 +251,7 @@ onMounted(() => {
 </script>
 
 <template>
-  <main class="flex flex-col gap-7 pt-2 pb-6 text-default">
+  <main class="tracer-card-page flex flex-col gap-7 pt-2 pb-6 text-default">
     <h1 class="m-0 text-[32px] leading-9 font-bold tracking-[-0.03em]">
       {{ t("nav.home") }}
     </h1>
@@ -257,6 +267,7 @@ onMounted(() => {
         <div
           v-for="metric in pair"
           :key="metric.label"
+          :title="metric.title"
           class="metric min-w-0 not-first:ml-6 not-first:border-l not-first:border-default not-first:pl-6 max-[767px]:not-first:ml-3 max-[767px]:not-first:pl-3"
         >
           <span
@@ -317,7 +328,7 @@ onMounted(() => {
       <p v-else-if="!recentCards.length" class="text-sm text-muted">
         Create a set to start your library.
       </p>
-      <div v-else class="card-grid max-[767px]:min-w-0">
+      <div v-else class="tracer-card-grid">
         <SetCard v-for="set in recentCards" :key="set.to" :set="set" />
       </div>
     </section>
@@ -345,7 +356,7 @@ onMounted(() => {
       <p v-else-if="!suggested.length" class="text-sm text-muted">
         No suggestions available.
       </p>
-      <div v-else class="card-grid max-[767px]:min-w-0">
+      <div v-else class="tracer-card-grid">
         <SetCard v-for="set in suggested" :key="set.to" :set="set" />
       </div>
     </section>
@@ -358,7 +369,7 @@ onMounted(() => {
         <h2 id="activity-heading" class="text-2xl font-semibold">
           Recent student activity
         </h2>
-        <AppButton to="/teacher" color="secondary" class="h-11"
+        <AppButton to="/teacher" color="primary" class="h-11"
           >Dashboard</AppButton
         >
       </div>
@@ -411,19 +422,8 @@ onMounted(() => {
 .metric-progress {
   color: var(--tracer-progress);
 }
-.card-grid {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 14px;
-}
-@media (max-width: 1000px) {
-  .card-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
 @media (max-width: 767px) {
-  .library-metrics,
-  .card-grid {
+  .library-metrics {
     overflow-x: auto;
     overscroll-behavior-x: contain;
     scroll-snap-type: x proximity;
@@ -443,16 +443,5 @@ onMounted(() => {
     flex-basis: 320px;
   }
 
-  .card-grid {
-    display: grid;
-    grid-auto-flow: column;
-    grid-auto-columns: min(340px, 90%);
-    grid-template-columns: none;
-    gap: 6px;
-  }
-
-  .card-grid > * {
-    scroll-snap-align: start;
-  }
 }
 </style>

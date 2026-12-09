@@ -234,9 +234,8 @@
                             </p>
                         </div>
                         <div class="flex gap-2">
-                            <AppButton ui
+                            <AppButton color="secondary"
                                 type="button"
-                                class="px-3 py-2 text-sm font-medium hover:bg-slate-50 disabled:opacity-60 dark:hover:bg-slate-900"
                                 :disabled="
                                     busy || accountConnectionPending || isWebPreview
                                 "
@@ -244,9 +243,8 @@
                             >
                                 {{ t("settings.reconnect") }}
                             </AppButton>
-                            <AppButton ui
+                            <AppButton
                                 type="button"
-                                class="px-3 py-2 text-sm font-medium hover:bg-slate-50 disabled:opacity-60 dark:hover:bg-slate-900"
                                 :disabled="
                                     busy ||
                                     accountConnectionPending ||
@@ -438,18 +436,16 @@
                                 />
                             </div>
                             <div class="flex shrink-0 items-center gap-1">
-                                <AppButton ui
+                                <AppButton color="secondary"
                                     type="button"
-                                    class="border border-slate-200 px-2 py-1 text-xs disabled:opacity-40 dark:border-slate-800"
                                     :disabled="busy || index === 0"
                                     aria-label="Move model up"
                                     @click="moveModelRoute(index, -1)"
                                 >
                                     ↑
                                 </AppButton>
-                                <AppButton ui
+                                <AppButton color="secondary"
                                     type="button"
-                                    class="border border-slate-200 px-2 py-1 text-xs disabled:opacity-40 dark:border-slate-800"
                                     :disabled="
                                         busy || index === modelRouteIds.length - 1
                                     "
@@ -458,9 +454,8 @@
                                 >
                                     ↓
                                 </AppButton>
-                                <AppButton ui
+                                <AppButton
                                     type="button"
-                                    class="border border-red-200 px-2 py-1 text-xs text-red-700 dark:border-red-900 dark:text-red-300"
                                     :disabled="busy"
                                     @click="removeModelRoute(index)"
                                 >
@@ -784,16 +779,15 @@
                         </p>
                     </div>
                     <div class="shrink-0 flex gap-2">
-                        <AppButton ui
+                        <AppButton color="secondary"
                             type="button"
 
                             @click="closeModelPicker"
                          size="md">
                             {{ t("common.cancel") }}
                         </AppButton>
-                        <AppButton ui
+                        <AppButton
                             type="button"
-                            class="inline-flex items-center bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 focus-visible:ring-offset-2 disabled:opacity-60 dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-white dark:focus-visible:ring-slate-500 dark:focus-visible:ring-offset-slate-950"
                             :disabled="modelPickerEnterDisabled"
                             @click="onModelPickerEnter"
                         >
@@ -1000,9 +994,8 @@
                             {{ githubAuthUserCode }}
                         </p>
                         <div class="mt-3 flex flex-wrap gap-2">
-                            <AppButton ui
+                            <AppButton color="secondary"
                                 type="button"
-                                class="inline-flex items-center border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-900 shadow-sm hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 focus-visible:ring-offset-2 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-50 dark:hover:bg-slate-900 dark:focus-visible:ring-slate-500 dark:focus-visible:ring-offset-slate-950"
                                 @click="onGithubAuthCopyUrl"
                             >
                                 <AppIcon
@@ -1010,9 +1003,8 @@
                                     class="mr-1 inline-block align-middle"
                                 />{{ t("common.copy") }} URL
                             </AppButton>
-                            <AppButton ui
+                            <AppButton
                                 type="button"
-                                class="inline-flex items-center border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-900 shadow-sm hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 focus-visible:ring-offset-2 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-50 dark:hover:bg-slate-900 dark:focus-visible:ring-slate-500 dark:focus-visible:ring-offset-slate-950"
                                 @click="onGithubAuthCopyCode"
                             >
                                 <AppIcon

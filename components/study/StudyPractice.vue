@@ -5,8 +5,7 @@
     :class="{ 'practice-fullscreen': fullscreen }"
   >
     <div
-      class="items-center justify-between gap-2.5"
-      :class="fullscreen ? 'contents' : 'flex min-h-13.75'"
+      :class="fullscreen ? 'contents' : 'study-mode-header'"
     >
       <div v-if="!fullscreen">
         <p
@@ -133,7 +132,7 @@
       </p>
     </div>
 
-    <div v-else class="mt-2 flex flex-1 flex-col">
+    <div v-else class="flex flex-1 flex-col">
       <div
         v-if="!learnCurrentQuestion"
         class="rounded-(--tracer-radius-surface) border border-slate-200 bg-slate-50 p-4 text-sm text-slate-700 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200"

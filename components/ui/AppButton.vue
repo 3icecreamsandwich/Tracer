@@ -6,9 +6,9 @@
     class="app-button"
     :to="to"
     :type="type"
-    :color="ui ? (color || 'primary') : variant === 'danger' ? 'error' : color === 'secondary' ? 'neutral' : 'primary'"
+    :color="ui ? (color === 'secondary' ? 'neutral' : color || 'primary') : variant === 'danger' ? 'error' : color === 'secondary' ? 'neutral' : 'primary'"
     :variant="ui ? (variant || 'soft') : color ? 'soft' : !variant || variant === 'dark' ? 'solid' : 'soft'"
-    :class="!ui && color && `tracer-button tracer-button-${color}`"
+    :class="appearance && `tracer-button-${appearance}`"
     :size="size"
     :block="block"
     :disabled="disabled"
@@ -19,7 +19,7 @@
 </template>
 
 <script setup lang="ts">
-withDefaults(defineProps<{
+const props = withDefaults(defineProps<{
   native?: boolean
   ui?: boolean
   color?: 'primary' | 'secondary' | 'neutral' | 'error' | 'success' | 'warning' | 'info'
@@ -35,6 +35,14 @@ withDefaults(defineProps<{
   size: 'md',
 })
 
+const appearance = computed(() => {
+  const { color, ui, variant } = props
+  if (color === 'secondary') return 'secondary'
+  if (color && color !== 'primary') return
+  if (variant === 'white') return 'secondary'
+  if ((!variant && (!ui || color === 'primary')) || variant === 'dark' || variant === 'solid') return 'primary'
+})
+
 const buttonEl = ref<HTMLElement | { $el: HTMLElement } | null>(null)
 const element = () => {
   const target = buttonEl.value
@@ -48,17 +56,7 @@ defineExpose({
 
 <style scoped>
 .app-button {
-  border-radius: 12px !important;
-}
-
-.tracer-button[data-slot="base"] {
-  border: 0;
-  font-size: 14px;
-  font-weight: 600;
-  cursor: pointer;
-}
-.tracer-button[data-slot="base"]:disabled {
-  cursor: default;
+  border-radius: var(--app-button-radius, 12px) !important;
 }
 
 .tracer-button-primary[data-slot="base"] {
