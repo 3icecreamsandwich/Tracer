@@ -370,7 +370,7 @@ onMounted(() => {
           Recent student activity
         </h2>
         <AppButton to="/teacher" variant="white" class="shrink-0">
-          Dashboard <AppIcon name="chevron" />
+          Dashboard
         </AppButton>
       </div>
       <div class="tracer-panel tracer-dashboard-panel">
