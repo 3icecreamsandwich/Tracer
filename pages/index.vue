@@ -369,37 +369,42 @@ onMounted(() => {
         <h2 id="activity-heading" class="text-2xl font-semibold">
           Recent student activity
         </h2>
-        <AppButton to="/teacher" color="primary" class="h-11"
-          >Dashboard</AppButton
-        >
+        <AppButton to="/teacher" variant="white" class="shrink-0">
+          Dashboard <AppIcon name="chevron" />
+        </AppButton>
       </div>
-      <div class="rounded-[8px] bg-muted p-4">
+      <div class="tracer-panel tracer-dashboard-panel">
         <p v-if="activityError" role="alert" class="text-error">
           {{ activityError }}
         </p>
         <p v-else-if="!activity.length" class="text-sm text-muted">
           No recent activity
         </p>
-        <ul v-else class="divide-y divide-default">
+        <ul v-else>
           <li
             v-for="row in activity"
             :key="row.attemptId!"
-            class="flex items-center gap-3 py-2 first:pt-0 last:pb-0"
+            class="tracer-dashboard-row student-activity-row last:pb-0"
           >
-            <UAvatar :alt="row.displayName" size="sm" />
+            <UAvatar
+              :alt="row.displayName"
+              aria-hidden="true"
+              :ui="{ root: 'tracer-dashboard-icon !bg-tracer-nav-purple', fallback: '!text-tracer-nav-purple-text' }"
+            />
             <div class="min-w-0 flex-1">
               <p class="truncate font-semibold">{{ row.displayName }}</p>
               <p class="truncate text-sm text-muted">
                 {{ row.assignmentTitle }}
               </p>
             </div>
-            <time
-              v-if="row.submittedAt"
-              :datetime="row.submittedAt"
-              class="shrink-0 text-xs text-muted"
-            >
-              {{ new Date(row.submittedAt).toLocaleDateString() }}
-            </time>
+            <div class="shrink-0 text-end">
+              <p v-if="row.accuracyPercent !== null" class="text-sm font-semibold tabular-nums">
+                {{ Math.round(row.accuracyPercent) }}%
+              </p>
+              <time v-if="row.submittedAt" :datetime="row.submittedAt" class="text-xs text-muted">
+                {{ new Date(row.submittedAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) }}
+              </time>
+            </div>
           </li>
         </ul>
       </div>
@@ -408,6 +413,11 @@ onMounted(() => {
 </template>
 
 <style scoped>
+.student-activity-row:first-child {
+  border-top: 0;
+  padding-top: 0;
+}
+
 .library-metrics {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 466px));

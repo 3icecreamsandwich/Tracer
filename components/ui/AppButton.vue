@@ -7,7 +7,7 @@
     :to="to"
     :type="type"
     :color="ui ? (color === 'secondary' ? 'neutral' : color || 'primary') : variant === 'danger' ? 'error' : color === 'secondary' ? 'neutral' : 'primary'"
-    :variant="ui ? (variant || 'soft') : color ? 'soft' : !variant || variant === 'dark' ? 'solid' : 'soft'"
+    :variant="buttonVariant"
     :class="appearance && `tracer-button-${appearance}`"
     :size="size"
     :block="block"
@@ -33,6 +33,14 @@ const props = withDefaults(defineProps<{
 }>(), {
   type: 'button',
   size: 'md',
+})
+
+const buttonVariant = computed(() => {
+  const { color, ui, variant } = props
+  if (!ui) return !color && (!variant || variant === 'dark') ? 'solid' : 'soft'
+  if (variant === 'dark') return 'solid'
+  if (!variant || variant === 'white' || variant === 'danger') return 'soft'
+  return variant
 })
 
 const appearance = computed(() => {

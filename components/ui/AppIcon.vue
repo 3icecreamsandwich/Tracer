@@ -1,5 +1,26 @@
 <template>
   <ChatGlyph v-if="name === 'chat'" :size="size" />
+  <!-- Lucide 1.87.0 Certificate (ISC). The pinned package predates this icon. -->
+  <svg
+    v-else-if="name === 'certificate'"
+    xmlns="http://www.w3.org/2000/svg"
+    :width="size"
+    :height="size"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    :stroke-width="strokeWidth"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+    aria-hidden="true"
+    class="shrink-0"
+  >
+    <path d="M12 10H6" />
+    <path d="m20.69 15.479 1.29 4.88a.5.5 0 0 1-.698.591l-1.843-.849a1 1 0 0 0-.879.001l-1.846.85a.5.5 0 0 1-.692-.593l1.29-4.88" />
+    <path d="M22 6.675V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h8" />
+    <path d="M6 14h4" />
+    <circle cx="19" cy="13" r="3" />
+  </svg>
   <component v-else :is="icons[name]" :size="size" :stroke-width="strokeWidth" aria-hidden="true" class="shrink-0" />
 </template>
 <script setup lang="ts">
@@ -39,7 +60,7 @@ import Check from '@lucide/vue/dist/esm/icons/check.mjs'
 import Plus from '@lucide/vue/dist/esm/icons/plus.mjs'
 import Flag from '@lucide/vue/dist/esm/icons/flag.mjs'
 withDefaults(defineProps<{
-  name: 'flag' | 'close' | 'copy' | 'download' | 'select' | 'publish' | 'filter' | 'dashboard' | 'insights' | 'edit' | 'share' | 'add-folder' | 'settings' | 'crown' | 'cards' | 'classes' | 'chat' | 'guide' | 'practice' | 'chevron' | 'grip' | 'trash' | 'fullscreen' | 'match' | 'test' | 'chevron-down' | 'image-plus' | 'file-input' | 'arrow-left' | 'arrow-right' | 'arrow-up' | 'check' | 'plus'
+  name: 'flag' | 'close' | 'copy' | 'download' | 'select' | 'publish' | 'filter' | 'dashboard' | 'insights' | 'edit' | 'share' | 'add-folder' | 'settings' | 'crown' | 'cards' | 'classes' | 'chat' | 'guide' | 'practice' | 'chevron' | 'grip' | 'trash' | 'fullscreen' | 'match' | 'test' | 'chevron-down' | 'image-plus' | 'file-input' | 'arrow-left' | 'arrow-right' | 'arrow-up' | 'check' | 'plus' | 'certificate'
   size?: number
   strokeWidth?: number
 }>(), {

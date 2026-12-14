@@ -33,7 +33,7 @@ function updateAltText(side: CardImageSide, altText: string) {
   <div class="grid gap-4 md:grid-cols-2">
     <div v-for="field in cardFields" :key="field.id" class="grid min-w-0 content-start gap-2">
       <label class="text-sm font-bold" :for="`${field.id}-${card.key}`">{{ t(field.label) }}</label>
-      <div class="flex items-start gap-2" :class="{ 'card-entry-tall': !editableImages }">
+      <div class="card-entry-tall flex items-start gap-2">
         <UInput
           v-if="field.id === 'term'"
           :id="`${field.id}-${card.key}`"
@@ -50,7 +50,9 @@ function updateAltText(side: CardImageSide, altText: string) {
           :model-value="card.back"
           @update:model-value="card = { ...card, back: $event }"
           :rows="2"
-          class="min-w-0 flex-1 resize-y"
+          autoresize
+          :ui="{ base: 'resize-none [field-sizing:content]' }"
+          class="min-w-0 flex-1"
           @keydown="handleEntryKeydown"
         />
         <AppButton
@@ -58,28 +60,30 @@ function updateAltText(side: CardImageSide, altText: string) {
           ui
           variant="ghost"
           size="sm"
+          class="size-10 shrink-0 justify-center !p-0"
           :disabled="busy"
           :aria-label="`Add image to ${field.id} for card ${cardNumber}`"
-          :title="editableImages ? t('create.addImage') : undefined"
+          :title="t('create.addImage')"
           @click="$emit('openImagePicker', card.key, field.image)"
         >
-          {{ t('create.addImage') }}
+          <AppIcon name="image-plus" />
         </AppButton>
         <AppButton
           v-else-if="editableImages"
           ui
           variant="ghost"
           size="sm"
+          class="size-10 shrink-0 justify-center !p-0"
           :disabled="busy"
           :aria-label="`Remove image from ${field.id} for card ${cardNumber}`"
           :title="t('common.remove')"
           @click="$emit('removeImage', card.key, field.image)"
         >
-          {{ t('common.remove') }}
+          <AppIcon name="trash" />
         </AppButton>
       </div>
       <template v-if="card[field.image]">
-        <p class="truncate text-xs text-muted" :title="card[field.image].filename">{{ card[field.image].filename }}</p>
+        <p class="truncate text-xs text-muted" :title="card[field.image]?.filename">{{ card[field.image]?.filename }}</p>
         <label class="text-xs text-muted" :class="{ 'font-bold': editableImages }" :for="`${field.id}-image-alt-${card.key}`">Image description</label>
         <UInput
           :id="`${field.id}-image-alt-${card.key}`"

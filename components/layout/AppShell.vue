@@ -93,7 +93,7 @@
  }
 
  function goBack() {
-   navigateBack(router, route.path, window.history.state)
+   navigateBack(router, route.path, window.history.state, { published: route.query.published === '1' })
  }
 
  const { record } = useRecentLibrary()
@@ -153,7 +153,7 @@
    event.stopPropagation()
 
    if (action.type === 'back') {
-     navigateBack(router, route.path, window.history.state)
+     goBack()
      return
    }
 

@@ -19,6 +19,7 @@ async function signInFixture(context: BrowserContext, page: Page, userId = owner
   const expires = Math.floor(Date.now() / 1000) + 3600
   const token = `${Buffer.from(JSON.stringify({ alg: 'HS256', typ: 'JWT' })).toString('base64url')}.${Buffer.from(JSON.stringify({ sub: userId, exp: expires, role: 'authenticated' })).toString('base64url')}.fixture`
   await context.addInitScript(({ user, token, expires, basePath }) => {
+    if (window !== window.top) return
     const key = `tracer:${basePath}:auth`
     if (!sessionStorage.getItem('fixture-initialized')) {
       localStorage.setItem(key, JSON.stringify({ access_token: token, refresh_token: 'fixture-refresh', token_type: 'bearer', expires_at: expires, expires_in: 3600, user }))
@@ -59,6 +60,78 @@ async function createSet(page: Page) {
   await expect(page.getByRole('heading', { name: 'Persistent web set', exact: true })).toBeVisible()
   return page.url()
 }
+
+test('card shortcut inserts below the current card and Add card still appends', async ({ context, page }) => {
+  const id = '00000000-0000-4000-8000-000000000013'
+  const rows = new Map([[owner + ':set:' + id, {
+    owner_id: owner, kind: 'set', id, revision: 1, deleted: false,
+    payload: {
+      id, title: 'Card insertion test set', folderId: null, createdAt: '2026-01-01', updatedAt: '2026-01-01',
+      terms: ['Alpha', 'Beta', 'Gamma'].map(front => ({ id: front, front, back: front + ' definition' })),
+    },
+  }]])
+  await signInFixture(context, page, owner, rows)
+
+  const terms = page.locator('input[id^="term-"]')
+  const definitions = page.locator('textarea[id^="definition-"]')
+  const addCard = page.getByRole('button', { name: 'Add card', exact: true })
+  async function checkInsertion(shortcut: string) {
+    await definitions.nth(0).press(shortcut)
+    await expect(terms).toHaveCount(4)
+    await expect(terms.nth(1)).toHaveValue('')
+    await expect(terms.nth(1)).toBeFocused()
+    await expect(terms.nth(0)).toHaveValue('Alpha')
+    await expect(terms.nth(2)).toHaveValue('Beta')
+    await expect(definitions.nth(2)).toHaveValue('Beta definition')
+    await expect(terms.nth(3)).toHaveValue('Gamma')
+    await addCard.click()
+    await expect(terms).toHaveCount(5)
+    await expect(terms.nth(3)).toHaveValue('Gamma')
+    await expect(terms.nth(4)).toHaveValue('')
+    await expect(terms.nth(4)).toBeFocused()
+  }
+
+  await page.goto('create/basic')
+  for (const [index, front] of ['Alpha', 'Beta', 'Gamma'].entries()) {
+    if (index) await addCard.click()
+    await terms.nth(index).fill(front)
+    await definitions.nth(index).fill(front + ' definition')
+  }
+  await checkInsertion('Control+Enter')
+
+  await page.goto('set/' + id + '/edit')
+  await expect(terms.nth(2)).toHaveValue('Gamma')
+  await checkInsertion('Meta+Enter')
+})
+
+test('Back returns from direct set links and preserves in-app history', async ({ context, page }) => {
+  const id = '00000000-0000-4000-8000-000000000014'
+  const rows = new Map([[owner + ':set:' + id, {
+    owner_id: owner, kind: 'set', id, revision: 1, deleted: false,
+    payload: {
+      id, title: 'Back navigation fixture', folderId: null, createdAt: '2026-01-01', updatedAt: '2026-01-01',
+      terms: [{ id: 'alpha', front: 'Alpha', back: 'First letter' }],
+    },
+  }]])
+  await signInFixture(context, page, owner, rows)
+  const setPath = 'set/' + id
+  const back = page.locator('.desktop-back').getByRole('button', { name: 'Back', exact: true })
+  const setTitle = page.getByRole('heading', { name: 'Back navigation fixture', exact: true })
+
+  for (const subpage of ['edit', 'results?mode=learn&correct=1&attempted=1']) {
+    await page.goto(setPath + '/' + subpage)
+    await expect.poll(() => page.evaluate(() => window.history.state?.back)).toBeNull()
+    await back.click()
+    await expect(page).toHaveURL(new RegExp('/' + setPath + '$'))
+    await expect(setTitle).toBeVisible()
+  }
+
+  await page.getByRole('link', { name: 'Edit', exact: true }).click()
+  await expect(page).toHaveURL(new RegExp('/' + setPath + '/edit$'))
+  await back.click()
+  await expect(page).toHaveURL(new RegExp('/' + setPath + '$'))
+  await expect.poll(() => page.evaluate(() => window.history.state?.forward)).toContain('/edit')
+})
 
 test('inline study updates Insights and manual tips refresh returns new suggestions', async ({ context, page }) => {
   await signInFixture(context, page)

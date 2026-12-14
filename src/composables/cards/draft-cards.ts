@@ -40,10 +40,12 @@ export function useDraftCards(formError: Ref<string | null>) {
   let duplicateReviewContinuation: (() => void) | null = null
 
   async function appendCardAndFocus(nextIndex: number) {
-    cards.value = [...cards.value, createBlankDraftCard()]
+    const newCard = createBlankDraftCard()
+    const nextCards = cards.value.slice()
+    nextCards.splice(nextIndex, 0, newCard)
+    cards.value = nextCards
     await nextTick()
-    const next = cards.value[nextIndex]
-    const input = next && document.getElementById(`term-${next.key}`)
+    const input = document.getElementById(`term-${newCard.key}`)
     if (input instanceof HTMLInputElement) input.focus()
   }
 

@@ -55,7 +55,7 @@ function onBack() {
     emit('activate')
     return
   }
-  navigateBack(router, route.path, window.history.state)
+  navigateBack(router, route.path, window.history.state, { published: route.query.published === '1' })
 }
 
 function isMacPlatform() {

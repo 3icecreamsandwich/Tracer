@@ -51,7 +51,9 @@
             id="set-description"
             v-model="description"
             :rows="2"
-            class="w-full resize-y"
+            autoresize
+            :ui="{ base: 'min-h-16 resize-none [field-sizing:content]' }"
+            class="w-full"
           />
         </div>
       </div>
@@ -74,7 +76,7 @@
         <article
           v-for="(card, idx) in cards"
           :key="card.key"
-          class="basic-card tracer-panel grid gap-2.5 p-3"
+          class="basic-card tracer-panel grid gap-1.5 p-3"
         >
           <div class="flex items-center justify-between gap-2">
             <h3 class="text-sm text-muted">{{ t('create.card', { number: idx + 1 }) }}</h3>
@@ -85,14 +87,17 @@
               type="button"
               class="text-muted"
               :disabled="busy"
+              :aria-label="t('common.remove')"
+              :title="t('common.remove')"
               @click="removeCard(idx)"
             >
-              {{ t('common.remove') }}
+              <AppIcon name="trash" />
             </AppButton>
           </div>
 
           <DraftCardFields
-            v-model="cards[idx]"
+            :model-value="card"
+            @update:model-value="cards[idx] = $event"
             :card-number="idx + 1"
             :busy="busy"
             @insert-card="appendCardAndFocus(idx + 1)"

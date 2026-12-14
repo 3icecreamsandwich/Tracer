@@ -220,7 +220,6 @@
               class="flashcard-content-row flex w-full items-center justify-center overflow-y-auto text-center"
               :class="{
                 'flashcard-content-row--paired': viewerImage && viewerHasText,
-                'flashcard-content-row--definition': showingDefinition,
               }"
             >
               <img
@@ -539,7 +538,7 @@ button:where(.card-arrow, .card-face, .missed, .correct):disabled {
   max-height: 100%;
   align-items: safe center;
   font-size: clamp(20px, 2.5vw, 30px);
-  font-weight: 600;
+  font-weight: 400;
   line-height: 1.22;
 }
 .flashcard-surface {
@@ -554,9 +553,6 @@ button:where(.card-arrow, .card-face, .missed, .correct):disabled {
 }
 .flashcards-fullscreen .flashcard-content-row {
   font-size: clamp(20px, 3vw, 36px);
-}
-.card-face .flashcard-content-row--definition {
-  font-weight: 400;
 }
 .flashcard-feedback-correct::after,
 .flashcard-feedback-incorrect::after {
@@ -583,9 +579,6 @@ button:where(.card-arrow, .card-face, .missed, .correct):disabled {
     height: 80px;
     flex-basis: 40px;
     font-size: 32px;
-  }
-  .card-face .flashcard-content-row {
-    font-weight: 400;
   }
   .flashcard-surface {
     height: clamp(440px, 65vh, 720px);

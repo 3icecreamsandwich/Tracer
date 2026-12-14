@@ -13,7 +13,7 @@ async function seed(context: BrowserContext, page: Page, teacher: boolean | 'sup
     const url = route.request().url()
     const json = url.includes('user_roles') ? [{ role: teacher === 'super' ? 'super' : teacher ? 'teacher' : 'student' }]
       : teacher && /\/classes\?/.test(url) ? [{ id: 'class-1', name: 'Biology class', created_by: owner, created_at: '2026-01-01', class_memberships: [] }]
-      : teacher && url.includes('list_tracer_class_progress') ? [{ student_id: 'student-1', display_name: 'Ada', assignment_id: 'assignment-1', assignment_title: 'Cells', attempt_id: 'attempt-1', mode: 'test', score_earned: 9, score_possible: 10, submitted_at: '2026-11-05T12:00:00Z' }]
+      : teacher && url.includes('list_tracer_class_progress') ? [{ student_id: 'student-1', display_name: 'Ada', assignment_id: 'assignment-1', assignment_title: 'Cells', attempt_id: 'attempt-1', mode: 'test', score_earned: 9, score_possible: 10, accuracy_percent: 90, submitted_at: '2026-11-05T12:00:00Z' }]
       : []
     return route.fulfill({ headers, json })
   })
@@ -245,10 +245,11 @@ test('teachers see recent student activity on the homepage', async ({ context, p
   const errors = await seed(context, page, true)
   await expect(page.getByRole('heading', { name: 'Recent student activity' })).toBeVisible()
   const activity = page.getByRole('region', { name: 'Recent student activity' })
-  await expect(activity.locator(':scope > div').last()).toHaveCSS('border-radius', '8px')
-  await expect(page.locator('main')).toContainText('Ada')
-  await expect(page.locator('main')).toContainText('Cells')
-  await expect(page.getByRole('link', { name: 'Dashboard', exact: true }).last()).toBeVisible()
+  await expect(activity.getByRole('listitem').first()).toContainText('Ada')
+  await expect(activity.getByRole('listitem').first()).toContainText('Cells')
+  await expect(activity.getByRole('listitem').first()).toContainText('90%')
+  await expect(activity.getByRole('listitem').first()).toHaveCSS('border-top-width', '0px')
+  await expect(activity.getByRole('link', { name: 'Dashboard', exact: true })).toBeVisible()
   expect(errors).toEqual([])
 })
 
@@ -894,7 +895,17 @@ test('AI pressure does not claim users must wait and request link has dark hover
 
 test('assigned materials fit a phone and use compact dates', async ({ context, page }) => {
   await seed(context, page, true)
-  await context.route('**/rest/v1/assignments?*', route => route.fulfill({ json: [{ id: 'assignment-1', title: 'Study guide · A very long biology assignment title for a narrow phone screen', status: 'published', set_version_id: 'version-1', settings: { content_kind: 'study-guide', card_count: 58 }, created_at: '2026-09-15T21:51:00Z', set_version: { set_id: 'set-1', set: { title: 'Biology', description: null, local_source_id: null } } }] }))
+  await context.route('**/rest/v1/assignments?*', route => route.fulfill({
+    json: Array.from({ length: 7 }, (_, index) => ({
+      id: `assignment-${index + 1}`,
+      title: 'Study guide · A very long biology assignment title for a narrow phone screen',
+      status: 'published',
+      set_version_id: `version-${index + 1}`,
+      settings: { content_kind: 'study-guide', card_count: 58 },
+      created_at: '2026-09-15T21:51:00Z',
+      set_version: { set_id: 'set-1', set: { title: 'Biology', description: null, local_source_id: null } },
+    })),
+  }))
   await page.setViewportSize({ width: 320, height: 844 })
   await page.goto('/teacher')
   const section = page.getByRole('region', { name: 'Assigned sets and material' })
@@ -902,7 +913,108 @@ test('assigned materials fit a phone and use compact dates', async ({ context, p
   await expect(section).toContainText('Study guide ·')
   await expect(section).not.toContainText('58 cards')
   await expect(section).not.toContainText('9:51')
+  await expect(page.getByRole('group', { name: 'Your Classes' })).toHaveCount(0)
+  await expect(section.getByRole('listitem')).toHaveCount(7)
+  await expect(section).toHaveCSS('padding', '16px')
+  expect(await section.getByRole('list').evaluate(el => el.scrollHeight > el.clientHeight)).toBe(true)
+  await expect(page.getByRole('region', { name: 'Progress', exact: true }).locator('article').first()).toHaveCSS('border-inline-start-width', '0px')
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+})
+
+test('teacher class switcher scrolls and its chevron only indicates overflow', async ({ context, page }) => {
+  await seed(context, page, true)
+  const owner = '00000000-0000-4000-8000-000000000001'
+  await context.route(/\/rest\/v1\/classes\?/, route => route.fulfill({
+    json: Array.from({ length: 6 }, (_, index) => ({
+      id: `class-${index + 1}`,
+      name: `Biology period ${index + 1}`,
+      created_by: owner,
+      created_at: '2026-01-01',
+      class_memberships: [],
+    })),
+  }))
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/teacher')
+  const switcher = page.getByRole('group', { name: 'Your Classes' })
+  const scroller = switcher.locator('..')
+  const chevron = scroller.locator('..').locator(':scope > [aria-hidden="true"]')
+  await expect(chevron).toBeVisible()
+  await expect(chevron).toHaveCSS('pointer-events', 'none')
+  await scroller.evaluate(element => { element.scrollLeft = element.scrollWidth })
+  await expect(chevron).toHaveCount(0)
+  const lastClass = switcher.getByRole('button', { name: 'Biology period 6', exact: true })
+  await lastClass.click()
+  await expect(lastClass).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByRole('heading', { name: 'Biology period 6', level: 1 })).toBeVisible()
+
+  await page.setViewportSize({ width: 1440, height: 900 })
+  const materials = await page.getByRole('region', { name: 'Assigned sets and material' }).boundingBox()
+  const activity = await page.getByRole('region', { name: 'Recent activity' }).boundingBox()
+  expect(materials!.x + materials!.width).toBeLessThan(activity!.x)
+})
+
+test('Insights keeps the filters and both charts usable on a phone', async ({ context, page }) => {
+  await seed(context, page)
+  await page.setViewportSize({ width: 320, height: 844 })
+  await page.goto('/insights')
+  const filters = page.getByRole('group', { name: 'Insight filters' })
+  await expect(filters.getByRole('combobox', { name: 'Topic' })).toBeVisible()
+  await filters.getByRole('combobox', { name: 'Set' }).click()
+  await page.getByRole('option', { name: 'Biology 0', exact: true }).click()
+  await expect(filters.getByRole('combobox', { name: 'Set' })).toContainText('Biology 0')
+  const time = page.getByRole('region', { name: 'Study time', exact: true })
+  await expect(time.getByRole('img')).toBeVisible()
+  await expect(time).not.toContainText('undefined')
+  await expect(page.getByRole('region', { name: 'Study overview' }).locator('article').first()).toHaveCSS('border-inline-start-width', '0px')
+  await expect(page.getByRole('region', { name: 'Accuracy', exact: true }).getByRole('img')).toBeVisible()
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+})
+
+test('Basic and Edit descriptions and definitions grow and shrink', async ({ context, page }) => {
+  await seed(context, page)
+  for (const path of ['/create/basic', '/set/00000000-0000-4000-8000-000000000080/edit']) {
+    await page.goto(path)
+    const fields = [page.getByLabel('Description', { exact: true }), page.getByLabel('Definition', { exact: true }).first()]
+    for (const field of fields) {
+      await field.fill('Short')
+      const height = () => field.evaluate(el => el.clientHeight)
+      const short = await height()
+      await field.fill(Array.from({ length: 7 }, () => 'More content').join('\n'))
+      await expect.poll(height).toBeGreaterThan(short)
+      expect(await field.evaluate(el => el.scrollHeight <= el.clientHeight + 1)).toBe(true)
+      await field.fill('Short again')
+      await expect.poll(height).toBeLessThanOrEqual(short + 1)
+    }
+    await expect(page.getByRole('button', { name: 'Add image to term for card 1' }).locator('svg')).toBeVisible()
+  }
+})
+
+test('Edit Fact Check keeps the icon button square while waiting for results', async ({ context, page }) => {
+  await seed(context, page)
+  let finishResponse!: () => void
+  const waiting = new Promise<void>(resolve => { finishResponse = resolve })
+  await page.route('**/api/ai/requests', async route => {
+    await waiting
+    await route.fulfill({
+      contentType: 'text/event-stream',
+      body: 'data: {"type":"result","text":"No factual issues found."}\n\ndata: {"type":"done"}\n\n',
+    })
+  })
+  await page.goto('/set/00000000-0000-4000-8000-000000000080/edit')
+  const button = page.getByRole('button', { name: 'Fact Check', exact: true })
+  await expect(button).toBeEnabled()
+  const idle = await button.boundingBox()
+  try {
+    await button.click()
+    await expect(button).toHaveAttribute('aria-busy', 'true')
+    await expect(button).toHaveText('')
+    const loading = await button.boundingBox()
+    expect(loading?.width).toBe(idle?.width)
+    expect(loading?.height).toBe(idle?.height)
+  } finally {
+    finishResponse()
+  }
+  await expect(button).toHaveAttribute('aria-busy', 'false')
 })
 
 for (const width of [320, 390, 1440]) {

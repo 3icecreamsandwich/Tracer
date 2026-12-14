@@ -13,24 +13,25 @@
       @close="closeFactCheckAiError"
       @retry="retryFactCheck"
     />
-    <div class="tracer-content tracer-content-form">
-      <div class="tracer-page-toolbar flex flex-wrap items-center justify-between gap-4">
-        <div>
+    <div class="tracer-content tracer-content-form grid gap-4">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div class="flex min-w-0 items-center gap-3">
+          <CreateModeIcon name="basic" class="size-10 shrink-0" />
           <h1 class="tracer-page-title">{{ t('common.edit') }} {{ t('home.setKind') }}</h1>
         </div>
 
-        <div class="flex shrink-0 flex-wrap items-center gap-1.5">
+        <div class="flex flex-wrap items-center gap-1.5">
           <AppButton
             v-if="(publication || isPublishedEdit) && !isWebPreview"
             ui
             color="secondary"
             class="edit-icon-button"
-            :disabled="busy || initialLoading"
+            :disabled="busy || factCheckBusy || unpublishBusy || initialLoading"
             aria-label="Unpublish"
             title="Unpublish"
             @click="unpublishOpen = true"
           >
-            <AppIcon name="publish" :size="22" />
+            <AppIcon name="publish" />
           </AppButton>
           <AppButton
             v-if="!isPublishedEdit"
@@ -38,12 +39,13 @@
             color="secondary"
             class="edit-icon-button"
             :disabled="busy || factCheckBusy || initialLoading || !setId"
+            :aria-busy="factCheckBusy"
             :aria-label="t('factCheck.title')"
             :title="t('factCheck.title')"
             @click="onFactCheck"
           >
-            <LoadingSpinner v-if="factCheckBusy" size="sm" :label="t('factCheck.loading')" />
-            <AppIcon v-else name="check" :size="22" />
+            <LoadingSpinner v-if="factCheckBusy" size="sm" :label="t('factCheck.loading')" :show-label="false" />
+            <AppIcon v-else name="certificate" />
           </AppButton>
           <AppButton
             v-if="!isPublishedEdit"
@@ -55,16 +57,20 @@
             :title="t('common.delete')"
             @click="openDelete"
           >
-            <AppIcon name="trash" :size="22" />
+            <AppIcon name="trash" />
           </AppButton>
           <AppButton
-            color="primary"
-            class="edit-update-button"
-            :busy="busy"
-            :disabled="factCheckBusy || initialLoading || Boolean(loadError) || !setId"
+            ui
+            variant="solid"
+            class="relative"
+            :aria-busy="saving"
+            :disabled="busy || factCheckBusy || initialLoading || Boolean(loadError) || !setId"
             @click="onUpdate()"
           >
-            {{ t('common.update') }}
+            <span :class="{ 'opacity-0': saving }">{{ t('common.update') }}</span>
+            <span v-if="saving" aria-hidden="true" class="absolute inset-0 grid place-items-center">
+              <LoadingSpinner size="sm" :show-label="false" />
+            </span>
           </AppButton>
         </div>
       </div>
@@ -81,103 +87,84 @@
       </p>
 
       <LoadingSpinner v-else-if="initialLoading" screen />
-      <fieldset v-else :disabled="busy || factCheckBusy" class="mt-6 min-w-0 space-y-4">
+      <fieldset v-else :disabled="busy || factCheckBusy" class="grid min-w-0 gap-4">
         <p
           v-if="isWebPreview"
-          class="rounded-[var(--tracer-radius-control)] border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-900/40 dark:bg-amber-950/30 dark:text-amber-100"
+          class="rounded-(--tracer-radius-control) border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-900/40 dark:bg-amber-950/30 dark:text-amber-100"
         >
           Changes in this demo are not saved.
         </p>
 
-        <div>
-          <label class="block text-sm font-bold" for="set-title">{{ t('create.title') }}</label>
-          <UInput
-            id="set-title"
-            ref="titleEl"
-            v-model="title"
-            type="text"
-            autocomplete="off"
-            class="w-full"
-          />
+        <div class="tracer-panel grid gap-3 p-3">
+          <div>
+            <label class="mb-1.5 block text-sm font-bold" for="set-title">{{ t('create.title') }}</label>
+            <UInput id="set-title" ref="titleEl" v-model="title" type="text" autocomplete="off" class="w-full" />
+          </div>
+          <div>
+            <label class="mb-1.5 block text-sm font-bold" for="set-description">{{ t('create.description') }}</label>
+            <UTextarea
+              id="set-description"
+              v-model="description"
+              :rows="2"
+              autoresize
+              :ui="{ base: 'min-h-16 resize-none [field-sizing:content]' }"
+              class="w-full"
+            />
+          </div>
         </div>
 
-        <div>
-          <label class="block text-sm font-bold" for="set-description">{{ t('create.description') }}</label>
-          <UTextarea
-            id="set-description"
-            ref="descriptionEl"
-            v-model="description"
-            :rows="2"
-            class="w-full"
-          />
-        </div>
-
-        <FactCheckPanel
+        <LazyFactCheckPanel
+          v-if="factCheckBusy || factCheckResponse"
           :busy="factCheckBusy"
           :response="factCheckResponse"
         />
 
-        <div class="pt-4">
-          <div class="flex items-center justify-between gap-3">
-            <h2 class="text-sm font-bold text-slate-700 dark:text-slate-200">{{ t('create.cards') }}</h2>
-            <span class="rounded-full border border-slate-200 bg-slate-50 px-2 py-1 text-xs font-medium text-slate-700 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200">
-              {{ cards.length }}
-            </span>
-          </div>
+        <section class="grid gap-3" aria-labelledby="edit-cards-heading">
+          <h2 id="edit-cards-heading" class="text-base font-semibold">{{ t('create.cards') }}</h2>
 
-          <p v-if="formError" class="mt-3 text-sm text-red-700 dark:text-red-300">
-            {{ formError }}
-          </p>
+          <p v-if="formError" class="text-sm text-error" role="alert">{{ formError }}</p>
 
-          <div class="mt-4 space-y-4">
-            <div
-              v-for="(card, idx) in cards"
-              :key="card.key"
-              class="tracer-panel p-4"
-            >
-              <div class="flex items-start justify-between gap-3">
-                <p class="text-xs font-medium text-slate-500 dark:text-slate-400">{{ t('create.card', { number: idx + 1 }) }}</p>
-                <AppButton
-                  v-if="cards.length > 1"
-                  ui
-                  variant="ghost"
-                  size="sm"
-                  :disabled="busy"
-                  :aria-label="t('common.remove')"
-                  :title="t('common.remove')"
-                  @click="removeCard(idx)"
-                >
-                  {{ t('common.remove') }}
-                </AppButton>
-              </div>
-
-              <DraftCardFields
-                v-model="cards[idx]"
-                :card-number="idx + 1"
-                :busy="busy"
-                class="mt-3"
-                editable-images
-                @insert-card="appendCardAndFocus(idx + 1)"
-                @open-image-picker="openImagePicker"
-                @image-picked="onImagePicked"
-                @remove-image="removeImage"
-              />
+          <article v-for="(card, idx) in cards" :key="card.key" class="tracer-panel grid gap-1.5 p-3">
+            <div class="flex items-center justify-between gap-2">
+              <h3 class="text-sm text-muted">{{ t('create.card', { number: idx + 1 }) }}</h3>
+              <AppButton
+                v-if="cards.length > 1"
+                ui
+                variant="ghost"
+                class="text-muted"
+                size="sm"
+                :disabled="busy || factCheckBusy"
+                :aria-label="t('common.remove')"
+                :title="t('common.remove')"
+                @click="removeCard(idx)"
+              >
+                <AppIcon name="trash" />
+              </AppButton>
             </div>
-          </div>
 
-          <div class="pt-4">
-            <AppButton
-              ui
-              class="edit-icon-button"
-              :disabled="busy"
-              :aria-label="t('create.addCard')"
-              :title="t('create.addCard')"
-              @click="appendCardAndFocus(cards.length)"
-            >
-              <AppIcon name="plus" :size="22" />
-            </AppButton>
-          </div>
-        </div>
+            <DraftCardFields
+              :model-value="card"
+              @update:model-value="cards[idx] = $event"
+              :card-number="idx + 1"
+              :busy="busy || factCheckBusy"
+              editable-images
+              @insert-card="appendCardAndFocus(idx + 1)"
+              @open-image-picker="openImagePicker"
+              @image-picked="onImagePicked"
+              @remove-image="removeImage"
+            />
+          </article>
+
+          <AppButton
+            ui
+            class="justify-self-start"
+            :disabled="busy || factCheckBusy"
+            @click="appendCardAndFocus(cards.length)"
+          >
+            <AppIcon name="plus" />
+            {{ t('create.addCard') }}
+          </AppButton>
+        </section>
       </fieldset>
     </div>
 
@@ -288,22 +275,10 @@ let draftWrites = Promise.resolve()
 let savedDraft = ''
 const title = ref('')
 const description = ref('')
-const descriptionEl = ref<{ textareaRef: HTMLTextAreaElement } | null>(null)
-function resizeDescription() {
-  const el = descriptionEl.value?.textareaRef
-  if (!el) return
-  el.style.height = 'auto'
-  el.style.height = `${el.scrollHeight + el.offsetHeight - el.clientHeight}px`
-}
-watch(description, () => nextTick(resizeDescription), { flush: 'post' })
-onMounted(() => {
-  nextTick(resizeDescription)
-  window.addEventListener('resize', resizeDescription)
-})
-onBeforeUnmount(() => window.removeEventListener('resize', resizeDescription))
 const iconKey = ref<SetIconKey>('default')
 const iconTone = ref<SetIconTone>('original')
 const busy = ref(true)
+const saving = ref(false)
 const initialLoading = ref(true)
 const defaultModelId = ref<string | null>(null)
 const fallbackModelIds = ref<string[]>([])
@@ -528,6 +503,7 @@ async function onUpdate(skipDuplicateReview = false) {
     const validated = validateInputs()
     if (!skipDuplicateReview && requestDuplicateReview(() => void onUpdate(true))) return
     busy.value = true
+    saving.value = true
     const terms = normalizeTerms(validated.termInputs)
     const snapshot = {
       id, folderId: null, title: validated.title, description: validated.description,
@@ -568,6 +544,7 @@ async function onUpdate(skipDuplicateReview = false) {
         ? err.message
         : toErrorMessage(err, 'Failed to update set.')
   } finally {
+    saving.value = false
     busy.value = false
   }
 }
@@ -642,19 +619,10 @@ onMounted(async () => {
 
 
 <style scoped>
-.edit-icon-button[data-slot="base"][aria-label] {
-  width: 36px;
-  min-width: 36px;
-  min-height: 36px;
+.edit-icon-button[data-slot="base"] {
+  width: var(--tracer-control-height);
+  height: var(--tracer-control-height);
   justify-content: center;
   padding: 0;
-}
-.edit-icon-button[data-slot="base"] :deep(svg) {
-  width: 22px;
-  height: 22px;
-}
-.edit-update-button[data-slot="base"] {
-  min-height: 36px;
-  padding-block: 6px;
 }
 </style>

@@ -48,7 +48,7 @@
               class="h-11"
               :to="`/set/${set.id}/edit${isPublicSet ? '?published=1' : ''}`"
             >
-              <Pencil :size="20" aria-hidden="true" /> {{ t("common.edit") }}
+              {{ t("common.edit") }}
             </AppButton>
             <AppButton
               v-if="set && isPublicSet && publicSetReportable"
@@ -64,7 +64,7 @@
               :disabled="busy || !set"
               @click="openExport"
             >
-              <Share2 :size="20" aria-hidden="true" /> {{ t("public.share") }}
+              {{ t("public.share") }}
             </AppButton>
           </div>
         </header>
@@ -311,7 +311,7 @@
                   :key="term.id"
                   class="term-row min-h-14 items-center px-4 py-2.75 text-sm"
                 >
-                  <div class="min-w-0 wrap-break-word font-semibold">
+                  <div class="min-w-0 wrap-break-word font-normal">
                     <textarea
                       v-if="editingTermId === term.id"
                       v-model="termEditFront"
@@ -408,7 +408,6 @@ import type { Uuid } from "~/src/composables/db/types"
 import Check from "@lucide/vue/dist/esm/icons/check.mjs"
 import Pencil from "@lucide/vue/dist/esm/icons/pencil.mjs"
 import Flag from "@lucide/vue/dist/esm/icons/flag.mjs"
-import Share2 from "@lucide/vue/dist/esm/icons/share-2.mjs"
 import MarkdownRenderer from "~/components/content/MarkdownRenderer.vue"
 import { useSetViewer, type SetViewerProps } from "~/src/composables/use-set-viewer"
 

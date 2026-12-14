@@ -273,7 +273,7 @@ describe('teacher classroom routes', () => {
     expect(dashboardPageSource).toContain('classroomAssignmentMaterialPath(assignment.kind, localSetId)')
     expect(dashboardPageSource).not.toMatch(/openAssignedMaterial[\s\S]*query:\s*\{\s*assignment:/)
     expect(dashboardPageSource.indexOf('assigned-materials-title'))
-      .toBeGreaterThan(dashboardPageSource.indexOf('activity-title'))
+      .toBeLessThan(dashboardPageSource.indexOf('activity-title'))
     expect(dashboardPageSource.indexOf('assigned-materials-title'))
       .toBeGreaterThan(dashboardPageSource.indexOf("t('classroom.classActions')"))
   })

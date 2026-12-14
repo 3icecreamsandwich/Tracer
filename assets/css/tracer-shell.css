@@ -164,14 +164,56 @@
 
 .tracer-dashboard-panel {
   min-width: 0;
-  padding: clamp(16px, 2.5vw, 28px);
+  padding: 16px;
 }
 
-.tracer-dashboard-metric {
+.tracer-dashboard-metrics {
+  display: grid;
+  gap: 16px 0;
+}
+
+.tracer-dashboard-metrics > article {
   min-width: 0;
+}
+
+@media (min-width: 640px) {
+  .tracer-dashboard-metrics > article + article {
+    border-inline-start: 1px solid var(--ui-border);
+    padding-inline-start: 16px;
+  }
+
+  .tracer-dashboard-metrics > article:not(:last-child) {
+    padding-inline-end: 16px;
+  }
+}
+
+@media (640px <= width < 1024px) {
+  .tracer-dashboard-metrics--four > article:nth-child(odd) {
+    border-inline-start: 0;
+    padding-inline-start: 0;
+  }
+}
+
+.tracer-dashboard-accuracy {
+  color: var(--tracer-card-yellow);
+}
+
+.tracer-dashboard-icon {
+  display: grid;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  place-items: center;
   border-radius: var(--tracer-radius-control);
-  background: var(--ui-bg);
-  padding: clamp(12px, 1.7vw, 20px);
+}
+
+.tracer-dashboard-row {
+  display: flex;
+  align-items: center;
+  min-height: 64px;
+  gap: 12px;
+  padding-block: 10px;
+  border-top: 1px solid var(--ui-border);
 }
 
 .tracer-dashboard-value {
