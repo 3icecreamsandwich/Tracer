@@ -1,9 +1,9 @@
 // Deterministic provider failures at the transport boundary; no live credentials.
 export async function fixtureFetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
   init?.signal?.throwIfAborted()
-  const url = String(input)
+  const url = input instanceof Request ? input.url : String(input)
   const scenario = localStorage.getItem('ai-fixture-scenario') || 'recover'
-  const ollama = url.includes('ollama.com')
+  const ollama = new URL(url).origin === 'https://ollama.com'
   if (ollama && scenario === 'recover') return Response.json({ error: 'Provider quota exhausted' }, { status: 429 })
   if (scenario === 'error') return Response.json({ error: { message: 'Provider unavailable' } }, { status: 503 })
   if (scenario === 'partial' && ollama) return new Response(

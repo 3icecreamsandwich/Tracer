@@ -46,7 +46,7 @@ test('configured models are tested individually and chat recovers from an exhaus
   await context.route('**/api/web/ai', async route => {
     const body = route.request().postDataJSON()
     calls.push(body.url)
-    if (body.url.includes('ollama.com')) return route.fulfill({ status: 429, json: { error: { message: 'Provider quota exhausted' } } })
+    if (new URL(body.url).origin === 'https://ollama.com') return route.fulfill({ status: 429, json: { error: { message: 'Provider quota exhausted' } } })
     const result = geminiAnswer('Recovered answer from fallback.')
     return route.fulfill({ contentType: 'text/event-stream', body: `data: ${JSON.stringify(result)}\n\n` })
   })
@@ -58,7 +58,7 @@ test('configured models are tested individually and chat recovers from an exhaus
   await expect(models.getByText('Ready', { exact: true })).toHaveCount(0)
   await models.getByRole('button', { name: 'Test connection for Ollama Cloud' }).click()
   await expect(models.getByRole('status')).toContainText('rate limited')
-  expect(calls.every(url => url.includes('ollama.com'))).toBe(true)
+  expect(calls.every(url => new URL(url).origin === 'https://ollama.com')).toBe(true)
   await models.getByRole('button', { name: 'Test connection for Gemini' }).click()
   await expect(models.getByText(/Response verified at/)).toBeVisible()
   calls.length = 0
@@ -67,7 +67,7 @@ test('configured models are tested individually and chat recovers from an exhaus
   await page.getByRole('region', { name: 'Chat', exact: true }).getByRole('button', { name: 'Send message', exact: true }).click()
   await expect(page.getByRole('log')).toContainText('Recovered answer from fallback.')
   expect(calls[0]).toContain('ollama.com')
-  expect(calls.some(url => url.includes('generativelanguage.googleapis.com'))).toBe(true)
+  expect(calls.some(url => new URL(url).origin === 'https://generativelanguage.googleapis.com')).toBe(true)
   await expect(page.getByRole('dialog', { name: 'AI request failed' })).toHaveCount(0)
 })
 
@@ -75,8 +75,9 @@ test('empty streams surface a retryable error in chat and cannot masquerade as a
   await fixture(context, page)
   await context.route('**/api/web/ai', route => {
     const { url } = route.request().postDataJSON()
-    return route.fulfill({ contentType: url.includes('ollama.com') ? 'application/x-ndjson' : 'text/event-stream',
-      body: url.includes('ollama.com') ? JSON.stringify({ model: 'gpt-oss:20b', created_at: '2026-01-01T00:00:00Z', message: { role: 'assistant', content: '' }, done: true, done_reason: 'stop' }) + '\n'
+    const ollama = new URL(url).origin === 'https://ollama.com'
+    return route.fulfill({ contentType: ollama ? 'application/x-ndjson' : 'text/event-stream',
+      body: ollama ? JSON.stringify({ model: 'gpt-oss:20b', created_at: '2026-01-01T00:00:00Z', message: { role: 'assistant', content: '' }, done: true, done_reason: 'stop' }) + '\n'
         : `data: ${JSON.stringify(geminiAnswer(''))}\n\n` })
   })
   await page.goto(`set/${setId}?mode=chat`)
@@ -113,5 +114,5 @@ test('interrupted answers remain visible without mixing in a fallback in both ch
   await expect(page.getByText(/Response interrupted\./)).toBeVisible()
   await expect(page.getByText('Partial answer preserved.', { exact: true })).toHaveCount(2)
   expect(calls).toHaveLength(2)
-  expect(calls.every(url => url.includes('ollama.com'))).toBe(true)
+  expect(calls.every(url => new URL(url).origin === 'https://ollama.com')).toBe(true)
 })
