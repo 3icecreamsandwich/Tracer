@@ -1557,6 +1557,7 @@ onBeforeUnmount(() => {
   color: var(--ui-text-highlighted);
 }
 .folder-card__preview {
+  font-weight: 400;
   display: block;
   margin-top: 10px;
   line-height: 1.6;

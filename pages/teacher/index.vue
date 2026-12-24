@@ -26,7 +26,7 @@
       </section>
 
       <template v-else>
-        <div v-if="classes.length > 1" class="relative mx-auto w-fit min-w-0 max-w-full rounded-(--tracer-radius-surface) bg-muted">
+        <div v-if="classes.length > 1" class="relative mx-auto w-fit min-w-0 max-w-full rounded-(--tracer-radius-surface) bg-(--tracer-switcher)">
           <div ref="classScroller" class="overflow-x-auto rounded-(--tracer-radius-surface)" @scroll.passive="updateClassOverflow">
             <div ref="classChoices" class="flex w-max gap-1 p-1" role="group" :aria-label="t('classroom.dashboardTitle')">
               <AppButton
@@ -78,7 +78,7 @@
           <div class="tracer-dashboard-metrics mt-4 sm:grid-cols-3">
             <article>
               <p class="text-sm text-muted">{{ t('classroom.meanAccuracy') }}</p>
-              <p class="tracer-dashboard-value tracer-dashboard-accuracy">{{ formatPercent(progressSummary.meanAccuracy) }}</p>
+              <p class="tracer-dashboard-value" :class="accuracyClass(progressSummary.meanAccuracy)">{{ formatPercent(progressSummary.meanAccuracy) }}</p>
             </article>
             <article>
               <p class="text-sm text-muted">{{ t('classroom.scoreSpread') }}</p>
@@ -145,7 +145,7 @@
                   <p class="truncate text-sm text-muted">{{ row.assignmentTitle }} · {{ modeLabel(row.mode) }}</p>
                 </div>
                 <div class="shrink-0 text-right">
-                  <p class="font-semibold">{{ formatPercent(row.accuracyPercent) }}</p>
+                  <p class="font-semibold" :class="accuracyClass(row.accuracyPercent)">{{ formatPercent(row.accuracyPercent) }}</p>
                   <p class="text-xs text-muted">{{ formatActivityDate(row.submittedAt) }}</p>
                 </div>
               </li>
@@ -172,6 +172,7 @@
 </template>
 
 <script setup lang="ts">
+import { accuracyClass } from '~/src/utils/accuracy'
 import {
   ClassroomError,
   classroomAssignmentMaterialPath,
@@ -199,7 +200,8 @@ const loading = ref(true)
 const loadError = ref<string | null>(null)
 const loadErrorCode = ref<ClassroomErrorCode | null>(null)
 const classes = ref<Classroom[]>([])
-const selectedClassId = ref(typeof useRoute().query.class === 'string' ? String(useRoute().query.class) : '')
+const route = useRoute()
+const selectedClassId = ref('')
 const memberCount = ref(0)
 const assignmentCount = ref(0)
 const assignments = ref<ClassroomAssignment[]>([])
@@ -301,9 +303,8 @@ async function runDashboardLoad() {
       return
     }
     classes.value = role === 'super' ? nextClasses.filter((item) => item.canTeach) : nextClasses
-    if (!classes.value.some((item) => item.id === selectedClassId.value)) {
-      selectedClassId.value = classes.value[0]?.id ?? ''
-    }
+    const requested = route.query.class ?? selectedClassId.value
+    selectedClassId.value = classes.value.find(item => item.id === requested)?.id ?? classes.value[0]?.id ?? ''
   } catch (error) {
     loadErrorCode.value = error instanceof ClassroomError ? error.code : 'unknown'
     loadError.value = t(classroomErrorKey(error))

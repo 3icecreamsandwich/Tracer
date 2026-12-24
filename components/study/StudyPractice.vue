@@ -28,7 +28,7 @@
           <AppButton
             native
             type="button"
-            class="flashcard-tool flex size-11 items-center justify-center bg-elevated text-default disabled:opacity-60"
+            class="flashcard-tool flex size-11 items-center justify-center bg-tracer-button-secondary hover:enabled:bg-tracer-button-secondary-hover text-default disabled:opacity-60"
             :disabled="practiceAnswerBusy"
             :aria-expanded="practiceSettingsOpen"
             aria-label="Practice settings"
@@ -96,7 +96,7 @@
 
     <div
       v-else-if="learnIsFinished"
-      class="tracer-result-surface mt-4 flex flex-1 flex-col justify-center select-none p-5"
+      class="tracer-result-surface flex flex-1 flex-col justify-center select-none p-5"
     >
       <StudyResultOverview
         mode="learn"
@@ -317,7 +317,7 @@
               <AppButton
                 ui
                 type="submit"
-                class="inline-flex h-12 shrink-0 items-center border border-slate-950 bg-slate-950 px-5 text-sm font-semibold text-white shadow-sm transition hover:bg-slate-800 dark:border-white dark:bg-white dark:text-slate-950 disabled:cursor-not-allowed disabled:opacity-60"
+                color="primary"
                 :disabled="
                   !practiceWrittenAnswer.trim() ||
                   practiceAnswerBusy ||
@@ -359,7 +359,7 @@
           <AppButton
             ui
             type="button"
-            class="bg-slate-950 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-slate-800 disabled:opacity-60 dark:bg-white dark:text-slate-950 dark:hover:bg-slate-100"
+            color="primary"
             :disabled="practiceAnswerBusy"
             @click="continueAfterWrittenFeedback"
           >
@@ -452,7 +452,7 @@ const {
 }
 
 
-.study-panel--practice { overflow: hidden; }
+.study-panel--practice:not(:has(.tracer-menu)) { overflow: hidden; }
 @media (max-width: 639px) {
   .tracer-practice-choice { padding-inline: 0.75rem; }
 }

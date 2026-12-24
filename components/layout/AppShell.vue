@@ -29,7 +29,7 @@
       <div v-if="mobileMenuOpen" id="mobile-navigation" ref="mobileMenu" class="mobile-menu fixed inset-x-4 z-30 rounded-xl bg-muted p-3">
         <AppSidebar mobile class="w-full" @navigate="closeMobileMenu" />
       </div>
-      <nav class="mobile-bottom-nav fixed inset-x-0 bottom-0 z-30 justify-between bg-default" aria-label="Mobile navigation">
+      <nav class="mobile-bottom-nav fixed inset-x-0 bottom-0 z-30 justify-between pointer-events-none" aria-label="Mobile navigation">
         <AppButton color="secondary" class="mobile-nav-button" :aria-label="t('common.back')" :disabled="hideFloatingBackButton" @click="goBack">
           <ArrowLeft :size="20" aria-hidden="true" />
         </AppButton>
@@ -228,6 +228,7 @@
   padding: 6px 16px calc(6px + env(safe-area-inset-bottom));
   margin-bottom: 1vh;
 }
+.mobile-bottom-nav .mobile-nav-button { pointer-events: auto; }
 .mobile-bottom-nav > span { display: flex; }
 @media (max-width: 1000px) {
   .set-shell .workspace-with-nav { gap: 0; padding-inline: 16px; padding-bottom: calc(64px + env(safe-area-inset-bottom)); }
@@ -256,7 +257,7 @@
   height: 45px;
   border: 0;
   border-radius: calc(var(--ui-radius) * 1.5);
-  background: var(--ui-bg-elevated);
+  background: var(--tracer-button-secondary);
   color: var(--ui-text);
   box-shadow: none;
 }

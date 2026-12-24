@@ -21,27 +21,27 @@
     </header>
     <div :class="fullscreen ? 'study-fullscreen-body' : 'set-layout relative'">
       <div
-        class="flex min-w-0 flex-col gap-5"
+        class="flex min-w-0 flex-col gap-5 max-[767px]:gap-3"
         :class="fullscreen ? 'w-full' : 'mx-auto max-w-6xl lg:mr-auto lg:ml-0'"
       >
         <header
           v-if="!fullscreen"
-          class="flex items-center justify-between gap-4 max-[600px]:flex-wrap max-[600px]:items-start"
+          class="flex items-center justify-between gap-4 max-[600px]:gap-2 max-[600px]:flex-wrap max-[600px]:items-start"
         >
           <div class="min-w-0 flex-1">
             <h1
-              class="m-0 text-[28px] leading-8.5 font-bold tracking-[-0.03em]"
+              class="m-0 wrap-anywhere text-[28px] leading-8.5 max-[767px]:text-xl max-[767px]:leading-6 max-[767px]:line-clamp-2 font-bold tracking-[-0.03em]"
             >
               {{ set?.title ?? t("home.setKind") }}
             </h1>
             <p
               v-if="set?.description"
-              class="mt-1.25 line-clamp-3 max-w-full wrap-break-word text-[15px] leading-5 font-normal text-muted"
+              class="mt-1.25 line-clamp-3 max-[767px]:line-clamp-1 max-w-full wrap-break-word text-[15px] leading-5 font-normal text-muted"
             >
               {{ translateAppGeneratedText(set.description) }}
             </p>
           </div>
-          <div class="flex shrink-0 items-center gap-2.5">
+          <div class="flex shrink-0 items-center gap-2.5 max-[600px]:gap-1.5">
             <AppButton
               v-if="set && (!isPublicSet || canEditPublishedSet)"
               color="secondary"
@@ -159,7 +159,7 @@
             Set not found.
           </div>
 
-          <div v-else class="flex min-w-0 flex-col gap-5" :class="{ 'flex-1': fullscreen }">
+          <div v-else class="flex min-w-0 flex-col gap-5 max-[767px]:gap-3" :class="{ 'flex-1': fullscreen }">
             <StudyFlashcards
               v-if="mode === 'flashcards'"
               :view="flashcardsView"
@@ -190,7 +190,7 @@
 
             <nav
               v-if="!fullscreen"
-              class="study-modes fixed top-1/2 right-5 z-10 h-fit w-50 p-2 max-[1000px]:static max-[1000px]:w-full"
+              class="study-modes fixed top-1/2 right-5 z-10 h-fit w-50 p-2"
               :aria-label="t('set.studyModes')"
             >
               <NuxtLink
@@ -198,6 +198,8 @@
                 :key="item.key"
                 :to="item.to"
                 :replace="item.replace"
+                :aria-label="item.title"
+                :title="item.title"
                 class="mode h-12.5 items-center px-2 py-1.5 text-left text-[15px] font-normal"
                 :class="[`study-tone-${item.tone}`, { active: item.active }]"
                 :aria-current="item.active ? 'page' : undefined"
@@ -207,18 +209,9 @@
                 >
                   <component :is="item.icon" :size="19" aria-hidden="true" />
                 </span>
-                {{ item.title }}
+                <span class="mode-label">{{ item.title }}</span>
               </NuxtLink>
             </nav>
-            <HorizontalSwitcher
-              v-if="!fullscreen"
-              navigation
-              class="study-mode-switcher"
-              :label="t('set.studyModes')"
-              :options="studyModes.map(item => ({ value: item.key, label: item.title, to: item.to, replace: item.replace }))"
-              :selected="mode"
-            />
-
             <section
               v-if="!fullscreen"
               aria-labelledby="terms-heading"
@@ -240,20 +233,21 @@
                     native
                     ref="termsFilterButtonEl"
                     type="button"
-                    class="flex size-10 items-center justify-center bg-elevated text-default disabled:opacity-50"
+                    class="flex size-10 items-center justify-center bg-tracer-button-secondary hover:enabled:bg-tracer-button-secondary-hover text-default disabled:opacity-50"
                     :aria-label="t('set.filterTerms')"
                     :title="t('set.filterTerms')"
                     :aria-expanded="termsFilterMenuOpen"
                     :disabled="set.terms.length === 0"
                     aria-haspopup="menu"
-                    @click="termsFilterMenuOpen = !termsFilterMenuOpen"
+                    @click="toggleTermsMenu"
                   >
                     <AppIcon name="filter" :size="20" :stroke-width="1.8" />
                   </AppButton>
 
                   <div
                     v-if="termsFilterMenuOpen"
-                    class="absolute inset-e-0 top-full z-50 mt-2 w-40 overflow-hidden rounded-(--tracer-radius-surface) border border-slate-200 bg-white py-1 shadow-lg shadow-slate-900/10 dark:border-slate-800 dark:bg-slate-950 dark:shadow-black/30"
+                    :class="filterAbove ? 'bottom-full mb-2' : 'top-full mt-2'"
+                    class="absolute inset-e-0 z-50 w-40 max-h-[calc(50dvh-5rem)] overflow-y-auto rounded-(--tracer-radius-surface) border border-slate-200 bg-white py-1 shadow-lg shadow-slate-900/10 dark:border-slate-800 dark:bg-slate-950 dark:shadow-black/30"
                     role="menu"
                     :aria-label="t('set.filterTerms')"
                   >
@@ -469,6 +463,13 @@ const {
   translateAppGeneratedText,
   unlinkCurrentFolder,
 } = useSetViewer(props)
+
+const filterAbove = ref(false)
+function toggleTermsMenu() {
+  const button = termsFilterMenuRoot.value?.getBoundingClientRect()
+  filterAbove.value = !!button && button.bottom + button.top > window.innerHeight
+  termsFilterMenuOpen.value = !termsFilterMenuOpen.value
+}
 </script>
 
 <style scoped>
@@ -533,7 +534,7 @@ const {
   opacity: 1;
 }
 .mode:hover {
-  background: var(--ui-bg-elevated);
+  background: var(--tracer-button-secondary-hover);
 }
 .mode.active,
 .mode.active:hover {
@@ -546,10 +547,6 @@ const {
   border-radius: 9px;
   background: var(--study-mode-fill);
   color: var(--study-mode-text);
-}
-.study-mode-switcher {
-  display: none;
-  --button-font-weight: var(--font-weight-medium);
 }
 .mastery-filters {
   display: flex;
@@ -591,10 +588,36 @@ const {
   }
 
   .study-modes {
-    display: none;
+    position: static;
+    transform: none;
+    width: 100%;
+    flex-direction: row;
+    gap: 4px;
+    padding: 4px;
+    border-radius: var(--tracer-radius-surface);
   }
-  .study-mode-switcher {
-    display: flex;
+  .mode {
+    flex: 1 1 0;
+    min-width: 0;
+    height: 44px;
+    padding: 0;
+    justify-content: center;
+    border-radius: 9px;
+  }
+  .mode-label { display: none; }
+  .mode-icon {
+    background: transparent;
+  }
+  .mode.active .mode-icon {
+    color: var(--study-mode-fill);
+  }
+  .mode.active {
+    background: var(--tracer-button-primary);
+    color: var(--tracer-button-primary-text);
+  }
+  .mode.active:hover {
+    background: var(--tracer-button-primary-hover);
+    color: var(--tracer-button-primary-text);
   }
 }
 @media (max-width: 600px) {

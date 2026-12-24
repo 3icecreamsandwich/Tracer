@@ -23,7 +23,7 @@ async function seed(context: BrowserContext, page: Page, teacher: boolean | 'sup
   rows.set(`${owner}:preferences:app`, { owner_id: owner, kind: 'preferences', id: 'app', revision: 1, deleted: false, payload: { aiMode: 'builtin', defaultModelId: null, fallbackModelIds: [] } })
   for (let i = 0; i < 8; i++) {
     const id = `00000000-0000-4000-8000-00000000008${i}`
-    rows.set(`${owner}:set:${id}`, { owner_id: owner, kind: 'set', id, revision: 1, deleted: false, payload: { id, title: `Biology ${i}`, description: 'Explore cells, genetics and the living world.', ...(i === 2 ? { iconKey: 'biology', iconTone: 'purple' } : {}), terms: [{ id: 't1', front: 'Cell', back: 'The basic unit of life' }], folderId: null, createdAt: `2026-01-0${i + 1}`, updatedAt: `2026-01-0${i + 1}` } })
+    rows.set(`${owner}:set:${id}`, { owner_id: owner, kind: 'set', id, revision: 1, deleted: false, payload: { id, title: `Biology ${i}`, description: 'Explore cells, genetics and the living world.', ...(i === 2 ? { iconKey: 'biology', iconTone: 'purple' } : {}), terms: [{ id: 't1', front: 'Cell', back: 'The basic unit of life' }, ...(i === 7 ? [{ id: 't2', front: 'Nucleus', back: 'Contains DNA' }] : [])], folderId: null, createdAt: `2026-01-0${i + 1}`, updatedAt: `2026-01-0${i + 1}` } })
   }
   if (withGuide) {
     const setId = '00000000-0000-4000-8000-000000000080'
@@ -232,7 +232,7 @@ test('inline match restart returns to the start screen', async ({ context, page 
     start.boundingBox(),
   ])
   expect(ready!.height).toBeGreaterThan(panel!.height * 0.8)
-  expect(button!.width).toBeCloseTo(instructions!.width, 0)
+  expect(button!.width / instructions!.width).toBeCloseTo(0.88, 2)
   await start.click()
   await expect(match.locator('[data-match-tile="true"]')).not.toHaveCount(0)
   await match.getByRole('button', { name: 'Restart', exact: true }).click()
@@ -240,6 +240,48 @@ test('inline match restart returns to the start screen', async ({ context, page 
   await expect(match.locator('[data-match-tile="true"]')).toHaveCount(0)
   expect(errors).toEqual([])
 })
+
+test('an incorrect match leaves the other tiles unchanged', async ({ context, page }) => {
+  await seed(context, page)
+  await page.goto('/set/00000000-0000-4000-8000-000000000087?mode=match')
+  await page.getByRole('button', { name: 'Start', exact: true }).click()
+  const tiles = page.locator('[data-match-tile]')
+  await expect(tiles).toHaveCount(4)
+  const colors = await tiles.evaluateAll(async nodes => {
+    const read = (node: Element) => {
+      const style = getComputedStyle(node)
+      return [style.backgroundColor, style.color, style.opacity]
+    }
+    const others = nodes.filter(node => !/Cell|Nucleus/.test(node.textContent!))
+    const before = others.map(read)
+    const selected = nodes.filter(node => !others.includes(node))
+    selected.forEach(node => (node as HTMLElement).click())
+    await new Promise(resolve => setTimeout(resolve, 250))
+    return { before, after: others.map(read), selected: selected.map(read) }
+  })
+  expect(colors.after).toEqual(colors.before)
+  expect(colors.selected).toHaveLength(2)
+  for (const tile of colors.selected) expect(tile[0]).not.toEqual(colors.before[0]![0])
+})
+
+for (const [current, previous, tone] of [[80, 70, 'positive'], [65, 60, 'neutral'], [70, 75, 'neutral'], [55, 70, 'negative']] as const) {
+  test(`home colors accuracy and progress for ${previous}% to ${current}%`, async ({ context, page }) => {
+    await seed(context, page)
+    await context.route('**/rest/v1/study_sessions?**', route => route.fulfill({
+      json: [current, previous].map((correct, index) => {
+        const end = Date.now() - (1 + index * 7) * 86400000
+        return {
+          id: String(index), set_id: '00000000-0000-4000-8000-000000000082', mode: 'practice',
+          started_at: new Date(end - 60000).toISOString(), ended_at: new Date(end).toISOString(),
+          duration_seconds: 60, correct_count: correct, attempted_count: 100,
+        }
+      }),
+    }))
+    await page.reload()
+    await expect(page.locator('.metric-value').nth(2)).toHaveText(current + '%')
+    await expect(page.locator('.metric-' + tone)).toHaveCount(2)
+  })
+}
 
 test('teachers see recent student activity on the homepage', async ({ context, page }) => {
   const errors = await seed(context, page, true)
@@ -249,6 +291,8 @@ test('teachers see recent student activity on the homepage', async ({ context, p
   await expect(activity.getByRole('listitem').first()).toContainText('Cells')
   await expect(activity.getByRole('listitem').first()).toContainText('90%')
   await expect(activity.getByRole('listitem').first()).toHaveCSS('border-top-width', '0px')
+  await expect(activity.locator('.tracer-dashboard-icon').first()).toHaveCSS('width', '48px')
+  await expect(activity.getByText('90%').first()).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
   const dashboard = activity.getByRole('link', { name: 'Dashboard', exact: true })
   await expect(dashboard).toBeVisible()
   await expect(dashboard.locator('svg')).toHaveCount(0)
@@ -330,6 +374,8 @@ test('class filters, search and actions share field height and padding', async (
   await expect(page.getByRole('heading', { name: 'Biology class', exact: true, level: 1 })).toBeVisible()
   await expect(page.getByRole('group', { name: 'Your Classes', exact: true })).toHaveCount(0)
   const overview = page.getByRole('region', { name: 'Progress', exact: true })
+  await expect(page.getByText('Ada', { exact: true }).first()).toBeVisible()
+  await expect(overview.locator('.metric-positive')).toContainText('90%')
   const details = overview.getByRole('link', { name: 'Detailed View' })
   await expect(details).toBeVisible()
   await expect(overview.locator('article')).toHaveCount(3)
@@ -519,11 +565,13 @@ test('public catalog places popular topic rows before the remaining sets', async
   await expect(page.getByRole('link', { name: /Public other/ })).toHaveCount(1)
   const featured = page.locator('article.library-card').filter({ hasText: longTitle })
   await expect(featured.locator('[data-card-actions] svg')).toHaveCount(3)
-  await expect(featured.locator('p')).toHaveCSS('-webkit-line-clamp', '3')
+  await expect(page.locator('#catalog-search')).toHaveCSS('background-color', await page.locator('input.searchbar').first().evaluate(el => getComputedStyle(el).backgroundColor))
   await expect(featured.getByRole('link', { name: 'Flashcards' })).toHaveAttribute('href', '/set/featured-flashcards?published=1')
   const shortCard = page.locator('article.library-card').filter({ hasText: 'Public other' })
   for (const width of [390, 1440]) {
     await page.setViewportSize({ width, height: 900 })
+    await expect(featured.locator('p')).toHaveCSS('-webkit-line-clamp', width < 768 ? '1' : '2')
+    expect(await featured.locator('p').evaluate(el => el.clientWidth === el.parentElement!.clientWidth)).toBe(true)
     const title = featured.getByRole('link', { name: longTitle })
     await expect(title.locator('span')).toHaveCSS('-webkit-line-clamp', '2')
     expect((await featured.boundingBox())!.height).toBe((await shortCard.boundingBox())!.height)
@@ -553,6 +601,12 @@ test('the set mode rail opens Practice and its compact settings menu', async ({ 
   const menu = page.getByRole('dialog', { name: 'Practice and test settings' })
   await expect(menu).toBeVisible()
   expect((await menu.boundingBox())!.width).toBeLessThan(320)
+  await expect(menu.getByText('Practice settings', { exact: true })).toHaveCount(0)
+  await page.locator('html').evaluate(el => el.classList.add('dark'))
+  const restart = menu.getByRole('button', { name: 'Restart practice' })
+  await restart.hover()
+  await expect(restart).toHaveCSS('background-color', 'rgb(233, 238, 245)')
+  await expect(restart).toHaveCSS('color', 'rgb(17, 23, 34)')
   await menu.getByRole('button', { name: 'Written', exact: true }).click()
   await expect(menu.getByRole('button', { name: 'Written', exact: true })).toHaveAttribute('aria-pressed', 'false')
   await page.keyboard.press('Escape')
@@ -582,8 +636,8 @@ test('fullscreen written answers sit at the bottom with a soft disabled check bu
   expect(checkBox!.x - (answerBox!.x + answerBox!.width)).toBeGreaterThanOrEqual(15)
   expect(cardBox!.y + cardBox!.height - (checkBox!.y + checkBox!.height)).toBeLessThanOrEqual(36)
   const colors = await check.evaluate(el => ({ color: getComputedStyle(el).color, background: getComputedStyle(el).backgroundColor }))
-  expect(colors.color).toBe('rgb(100, 116, 139)')
-  expect(colors.background).toBe('rgb(241, 245, 249)')
+  expect(colors.color).toBe('rgb(86, 102, 123)')
+  expect(colors.background).toBe('rgb(231, 235, 240)')
 })
 
 test('home study shortcut has set page in back and forward history', async ({ context, page }) => {
@@ -618,6 +672,9 @@ test('completed flashcards share the result overview inline and fullscreen', asy
   expect(feedback).toEqual({ fill: normalFill, outline: 'rgb(34, 197, 94)' })
   await expect(page.locator('.inline-flashcards').getByRole('heading', { name: 'Good job!' })).toBeVisible()
   await expect(page.locator('.inline-flashcards').getByRole('img', { name: /1 correct/ })).toBeVisible()
+  const results = page.locator('.inline-flashcards .tracer-result-surface')
+  await expect(results.locator('.result-main')).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
+  await expect(results.locator('nav .tracer-button-secondary')).toHaveCount(3)
   await page.goto('/set/00000000-0000-4000-8000-000000000081-flashcards')
   await page.getByRole('button', { name: 'Got it', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Good job!' })).toBeVisible()
@@ -871,11 +928,16 @@ test('signup checkboxes and mobile study cards render correctly', async ({ conte
   expect(await check.evaluate(el => getComputedStyle(el, '::after').content)).not.toBe('none')
   await seed(context, page)
   await page.goto('/set/00000000-0000-4000-8000-000000000080')
+  await expect(page.locator('.mobile-bottom-nav')).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
+  await expect(page.locator('.set-layout header p').first()).toHaveCSS('-webkit-line-clamp', '1')
   const card = page.locator('.card-face:visible')
   await expect(card).toBeVisible()
   const geometry = await card.evaluate(el => ({ card: el.getBoundingClientRect().height, container: el.parentElement!.getBoundingClientRect().height }))
   expect(Math.abs(geometry.card - geometry.container)).toBeLessThanOrEqual(1)
   await page.goto('/create/generate')
+  for (const id of ['gen-title', 'gen-instructions']) {
+    await expect(page.locator('label[for="' + id + '"]')).toHaveCSS('font-weight', '650')
+  }
   await expect(page.getByRole('button', { name: 'Link Folder' })).toHaveCount(0)
 })
 
@@ -1111,4 +1173,80 @@ test('desktop inline and fullscreen flashcards use their respective typography',
   expect(surface!.height).toBeLessThan(650)
   expect(surface!.width).toBeGreaterThan(1180)
   expect(surface!.width).toBeLessThan(1280)
+})
+
+test('study controls adapt to their surface and menus share spacing', async ({ context, page }) => {
+  await seed(context, page)
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto('/set/00000000-0000-4000-8000-000000000082')
+  await expect(page.locator('.card-arrow').first()).toHaveCSS('background-color', 'rgb(243, 245, 247)')
+  await expect(page.locator('.study-modes')).toHaveCSS('background-color', 'rgb(247, 248, 250)')
+  await expect(page.getByRole('link', { name: 'Edit', exact: true })).toHaveCSS('background-color', 'rgb(243, 245, 247)')
+  await page.setViewportSize({ width: 360, height: 740 })
+  const switcher = page.locator('.study-modes')
+  for (const width of [320, 360]) {
+    await page.setViewportSize({ width, height: 740 })
+    await expect(switcher.locator('a svg')).toHaveCount(5)
+    await expect(switcher.locator('.mode-label:visible')).toHaveCount(0)
+    await expect(switcher.getByRole('link', { name: 'Study guide' })).toBeVisible()
+    expect(await switcher.evaluate(el => el.scrollWidth <= el.clientWidth && el.clientHeight <= 52)).toBe(true)
+  }
+  await expect(switcher).toBeVisible()
+  for (const dark of [false, true]) {
+    await page.locator('html').evaluate((el, enabled) => el.classList.toggle('dark', enabled), dark)
+    const colors = await switcher.locator('a svg').evaluateAll(icons => icons.map(icon => getComputedStyle(icon).color))
+    expect(new Set(colors).size).toBe(5)
+    expect(colors[0]).toBe(dark ? 'rgb(85, 70, 18)' : 'rgb(255, 245, 196)')
+  }
+  await page.locator('html').evaluate(el => el.classList.remove('dark'))
+  const nav = page.locator('.mobile-bottom-nav')
+  expect(await switcher.evaluate(el => el.getBoundingClientRect().bottom)).toBeLessThan((await nav.boundingBox())!.y)
+  for (const name of ['Flashcard settings', 'Filter terms', 'Practice settings']) {
+    if (name === 'Practice settings') await page.getByRole('link', { name: 'Practice', exact: true }).click()
+    const trigger = page.getByRole('button', { name, exact: true })
+    await trigger.click()
+    const menu = page.locator('[role="menu"]:visible, .tracer-menu[role="dialog"]:visible')
+    await expect(menu).toHaveCSS('padding', '4px')
+    const row = menu.locator('.settings-row, [role="menuitemradio"]').first()
+    await expect(row).toHaveCSS('font-weight', '400')
+    await expect(row).toHaveCSS('padding', '8px')
+    const box = (await menu.boundingBox())!
+    expect(box.x).toBeGreaterThanOrEqual(0)
+    expect(box.x + box.width).toBeLessThanOrEqual(360)
+    expect(box.y).toBeGreaterThanOrEqual(0)
+    expect(box.y + box.height).toBeLessThanOrEqual(740 - 60)
+    if (name === 'Practice settings') {
+      await expect(menu.locator('.horizontal-switcher')).toHaveCSS('background-color', 'rgb(231, 235, 240)')
+    } else await trigger.click()
+  }
+})
+
+test('student activity keeps recent submissions readable on desktop and phones', async ({ context, page }) => {
+  await seed(context, page, true)
+  const names = ['Ada Chen', 'Mateo Rivera', 'Lena Morrison', 'Emma Li', 'Owen Brooks', 'Older submission']
+  const assignments = ['Cell structure', 'Genetics and inheritance', 'Photosynthesis', 'Cellular respiration and energy transfer', 'Plant anatomy']
+  await context.route('**/rest/v1/rpc/list_tracer_class_progress', route => route.fulfill({
+    json: names.map((name, i) => ({
+      student_id: 'student-' + i, display_name: name, assignment_id: 'assignment-' + i,
+      assignment_title: assignments[i] ?? 'Older assignment', attempt_id: 'attempt-' + i,
+      mode: ['practice', 'test', 'match', 'flashcards'][i % 4],
+      accuracy_percent: [90, 72, 55, 100, null, 65][i],
+      submitted_at: new Date(Date.UTC(2026, 10, 6, 17 - i, 15)).toISOString(),
+    })).reverse(),
+  }))
+  await page.reload()
+  const feed = page.getByRole('region', { name: 'Recent student activity' })
+  await expect(feed.locator('.activity-feed')).toHaveCSS('background-color', 'rgb(247, 248, 250)')
+  const rows = feed.getByRole('listitem')
+  await expect(rows).toHaveCount(5)
+  await expect(rows.first()).toContainText('Ada Chen')
+  await expect(rows.last()).toContainText('Unrated')
+  await expect(rows.first().getByRole('link')).toHaveAttribute('href', '/teacher?class=class-1')
+  for (const width of [1280, 390, 320]) {
+    await page.setViewportSize({ width, height: 900 })
+    await expect.poll(() => feed.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true)
+    await expect(rows.first().locator('.activity-score')).toBeVisible()
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))
+    await expect(rows.last().locator('time')).toBeInViewport()
+  }
 })

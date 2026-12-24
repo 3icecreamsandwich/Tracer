@@ -1,14 +1,14 @@
 <template>
-  <div class="flex items-center justify-between px-1 py-1">
+  <div class="flex items-center justify-between px-2 pb-1">
     <AppButton native type="button" role="menuitemcheckbox" :aria-checked="shuffle" :aria-label="shuffleLabel" :title="shuffleLabel" :disabled="empty" class="settings-icon" @click="$emit('shuffle')"><Shuffle :size="16" /></AppButton>
     <AppButton native type="button" role="menuitem" :aria-label="frontLabel" :title="frontLabel" :disabled="frontBusy" class="settings-icon" @click="$emit('front')"><ArrowLeftRight :size="16" /></AppButton>
     <AppButton native type="button" role="menuitemcheckbox" :aria-checked="starred" :aria-label="starredLabel" :title="starredLabel" :disabled="starDisabled" class="settings-icon" @click="$emit('star')"><Star :size="16" :fill="starred ? 'currentColor' : 'none'" /></AppButton>
   </div>
-  <div class="border-t border-slate-200 py-1 dark:border-slate-800">
+  <div class="border-t border-slate-200 pt-1 dark:border-slate-800">
     <AppButton native v-for="filter in filters" :key="filter.value" type="button" role="menuitemradio" :aria-checked="selected === filter.value" class="settings-row" @click="$emit('filter', filter.value)"><span>{{ filter.label }}</span><Check v-if="selected === filter.value" :size="16" aria-hidden="true" /></AppButton>
     <AppButton native type="button" role="menuitem" :disabled="restartDisabled" class="settings-row" @click="$emit('restart')">{{ restartLabel }}</AppButton>
   </div>
-  <div class="border-t border-slate-200 py-1 dark:border-slate-800"><AppButton native type="button" role="menuitemcheckbox" :aria-checked="smartReview" class="settings-row" @click="$emit('smart')"><span>Smart Review</span><Check v-if="smartReview" :size="16" aria-hidden="true" /></AppButton></div>
+  <div class="border-t border-slate-200 pt-1 dark:border-slate-800"><AppButton native type="button" role="menuitemcheckbox" :aria-checked="smartReview" class="settings-row" @click="$emit('smart')"><span>Smart Review</span><Check v-if="smartReview" :size="16" aria-hidden="true" /></AppButton></div>
 </template>
 <script setup lang="ts">
 import Check from "@lucide/vue/dist/esm/icons/check.mjs"
@@ -20,8 +20,6 @@ defineEmits<{ shuffle: []; front: []; star: []; smart: []; filter: [value: 'lear
 </script>
 <style scoped>
 .settings-icon { display:flex; align-items:center; justify-content:center; width:32px; min-height:32px; border-radius:8px; }
-.settings-icon:hover, .settings-row:hover { background:var(--ui-bg-elevated); }
-.settings-icon[aria-checked="true"] { background:var(--ui-bg-elevated); }
+.settings-icon[aria-checked="true"] { background:var(--tracer-button-secondary); }
 .settings-icon:disabled, .settings-row:disabled { opacity:.5; }
-.settings-row { display:flex; width:100%; align-items:center; justify-content:space-between; padding:.375rem .75rem; text-align:start; font-size:.875rem; }
 </style>

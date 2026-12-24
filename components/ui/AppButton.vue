@@ -74,13 +74,14 @@ defineExpose({
 
 .tracer-button-primary[data-slot="base"]:hover:not(:disabled) {
   background: var(--tracer-button-primary-hover);
+  color: var(--tracer-button-primary-text);
 }
 
 .tracer-button-primary[data-slot="base"]:active:not(:disabled) {
   background: var(--tracer-button-primary-active);
 }
 .tracer-button-secondary[data-slot="base"] {
-  background: var(--ui-bg-elevated);
+  background: var(--tracer-button-secondary);
   color: var(--ui-text);
 }
 .tracer-button-secondary[data-slot="base"]:hover:not(:disabled) {

@@ -64,7 +64,7 @@
                     class="mb-10"
                     aria-label="Test results"
                 >
-                    <div class="grid gap-6">
+                    <div class="tracer-result-surface grid gap-6 p-5">
                         <StudyResultOverview mode="test" :set-id="set?.id" :correct="correctCount" :attempted="answeredCount" :total="testQuestions.length" :missed="(set?.terms ?? []).filter(term => testQuestions.some(question => question.termId === term.id && hasResponse(question.id) && !questionIsCorrect(question)))"  :back-to="`/set/${set?.id}`" @restart="restartTest" />
 <p v-if="testTimedOut" class="mt-2 text-sm text-amber-700 dark:text-amber-300">Time expired. Unanswered questions were counted as incorrect.</p>
 

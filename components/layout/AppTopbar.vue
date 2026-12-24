@@ -58,7 +58,7 @@
           </div>
           <ul
             v-else-if="searchResults.length > 0"
-            class="max-h-80 overflow-auto py-1"
+            class="max-h-80 overflow-auto"
           >
             <li v-for="item in searchResults" :key="searchItemKey(item)">
               <NuxtLink
@@ -68,7 +68,7 @@
               >
                 <span class="min-w-0">
                   <span
-                    class="block truncate font-medium text-slate-900 dark:text-slate-50"
+                    class="block truncate font-normal text-slate-900 dark:text-slate-50"
                   >
                     {{ searchResultTitle(item) }}
                   </span>

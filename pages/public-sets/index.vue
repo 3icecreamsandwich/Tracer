@@ -6,6 +6,7 @@
         <label class="sr-only" for="catalog-search">{{ t('public.search') }}</label>
         <UInput
           id="catalog-search"
+          :ui="{ base: '!bg-elevated' }"
           v-model="search"
           type="search"
           :placeholder="t('public.search')"

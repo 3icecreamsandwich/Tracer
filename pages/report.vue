@@ -28,7 +28,7 @@
         <p v-if="error" role="alert" class="text-sm text-red-700 dark:text-red-300">{{ error }}</p>
         <p v-if="submitted" role="status" class="text-sm text-emerald-700 dark:text-emerald-300">Your report was sent. Thank you.</p>
 
-        <AppButton ui type="submit" :disabled="busy || submitted" class="inline-flex bg-slate-950 px-4 py-2 text-sm font-medium text-white disabled:opacity-60 dark:bg-white dark:text-slate-950">
+        <AppButton ui type="submit" :disabled="busy || submitted" color="primary">
           {{ busy ? 'Sending…' : 'Send report' }}
         </AppButton>
       </form>

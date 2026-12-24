@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { accuracyClass, accuracyTone } from "~/src/utils/accuracy"
 import Library from "@lucide/vue/dist/esm/icons/library.mjs"
 import Plus from "@lucide/vue/dist/esm/icons/plus.mjs"
 import Globe from "@lucide/vue/dist/esm/icons/globe.mjs"
@@ -43,7 +44,25 @@ const loading = ref(true)
 const error = ref("")
 const isTeacher = ref(false)
 const ownerName = useState("library-owner-name", () => "")
-const activity = ref<ClassroomProgressRow[]>([])
+type StudentActivity = ClassroomProgressRow & {
+  classId: string
+  className: string
+  submittedAt: string
+}
+const activity = ref<StudentActivity[]>([])
+const activityLoading = ref(true)
+const activityDate = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric" })
+const activityTime = new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" })
+const avatarTones = [
+  "!bg-tracer-nav-purple !text-tracer-nav-purple-text",
+  "!bg-tracer-nav-green !text-tracer-nav-green-text",
+  "!bg-tracer-nav-orange !text-tracer-nav-orange-text",
+  "!bg-tracer-nav-yellow !text-tracer-nav-yellow-text",
+]
+function avatarTone(id: string) {
+  const hash = Array.from(id).reduce((sum, char) => sum + char.charCodeAt(0), 0)
+  return avatarTones[hash % avatarTones.length]
+}
 const activityError = ref("")
 const sessions = ref<StudySession[]>([])
 const itemPath = (item: HomeDashboardItem) =>
@@ -136,18 +155,22 @@ async function load() {
       const rows = await Promise.all(
         classes
           .filter((c) => c.canTeach)
-          .map((c) => listClassroomProgress(c.id)),
+          .map(async (c) => {
+            const progress = await listClassroomProgress(c.id)
+            return progress.flatMap(row => row.attemptId && row.submittedAt
+              ? [{ ...row, submittedAt: row.submittedAt, classId: c.id, className: c.name }]
+              : [])
+          }),
       )
       activity.value = rows
         .flat()
-        .filter((r) => r.attemptId && r.submittedAt)
-        .sort((a, b) =>
-          (b.submittedAt ?? "").localeCompare(a.submittedAt ?? ""),
-        )
+        .sort((a, b) => Date.parse(b.submittedAt) - Date.parse(a.submittedAt))
         .slice(0, 5)
     }
   } catch {
     if (isTeacher.value) activityError.value = "Could not load student activity"
+  } finally {
+    activityLoading.value = false
   }
 }
 
@@ -222,14 +245,14 @@ const metrics = computed<
       {
         label: "Avg accuracy",
         value: current === null ? "—" : `${current}%`,
-        tone: "accuracy",
+        tone: accuracyTone(current),
         title: "Accuracy over the last 7 days",
       },
       {
         label: "Progress",
         value:
           progress === null ? "—" : `${progress > 0 ? "+" : ""}${progress} pp`,
-        tone: "progress",
+        tone: progress === null ? undefined : Math.abs(progress) <= 5 ? "neutral" : progress > 0 ? "positive" : "negative",
         title: previous !== null
           ? "Accuracy change compared with the previous 7 days"
           : "Accuracy change since your first rated session this week",
@@ -360,51 +383,58 @@ onMounted(() => {
         <SetCard v-for="set in suggested" :key="set.to" :set="set" />
       </div>
     </section>
-    <section
-      v-if="isTeacher"
-      class="flex flex-col gap-3.5"
-      aria-labelledby="activity-heading"
-    >
-      <div class="flex min-h-11 items-center justify-between gap-3">
-        <h2 id="activity-heading" class="text-2xl font-semibold">
+    <section v-if="isTeacher" class="activity" aria-labelledby="activity-heading">
+      <header class="flex items-center justify-between gap-3">
+        <h2 id="activity-heading" class="text-xl font-semibold tracking-tight sm:text-2xl">
           Recent student activity
         </h2>
-        <AppButton to="/teacher" variant="white" class="shrink-0">
-          Dashboard
-        </AppButton>
-      </div>
-      <div class="tracer-panel tracer-dashboard-panel">
-        <p v-if="activityError" role="alert" class="text-error">
-          {{ activityError }}
-        </p>
-        <p v-else-if="!activity.length" class="text-sm text-muted">
-          No recent activity
-        </p>
-        <ul v-else>
-          <li
-            v-for="row in activity"
-            :key="row.attemptId!"
-            class="tracer-dashboard-row student-activity-row last:pb-0"
-          >
+        <AppButton to="/teacher" color="primary" class="shrink-0">Dashboard</AppButton>
+      </header>
+      <LoadingSpinner v-if="activityLoading" centered />
+      <p v-else-if="activityError" role="alert" class="text-error">{{ activityError }}</p>
+      <p v-else-if="!activity.length" class="rounded-xl bg-muted p-5 text-sm text-muted">
+        Student submissions will appear here once someone completes an assignment.
+      </p>
+      <div v-else class="activity-feed tracer-panel">
+        <div class="activity-grid activity-labels" aria-hidden="true">
+          <span>Student</span>
+          <span>Assignment</span>
+          <span>Accuracy</span>
+          <span class="text-end">Submitted</span>
+        </div>
+        <ul>
+          <li v-for="row in activity" :key="row.attemptId!" class="activity-grid activity-entry">
             <UAvatar
               :alt="row.displayName"
               aria-hidden="true"
-              :ui="{ root: 'tracer-dashboard-icon !bg-tracer-nav-purple', fallback: '!text-tracer-nav-purple-text' }"
+              :ui="{ root: 'tracer-dashboard-icon !size-12 !rounded-full ' + avatarTone(row.studentId), fallback: '!text-base !text-inherit' }"
             />
-            <div class="min-w-0 flex-1">
-              <p class="truncate font-semibold">{{ row.displayName }}</p>
-              <p class="truncate text-sm text-muted">
-                {{ row.assignmentTitle }}
-              </p>
+            <div class="activity-student">
+              <p class="truncate font-semibold" :title="row.displayName">{{ row.displayName }}</p>
+              <NuxtLink :to="{ path: '/teacher', query: { class: row.classId } }"
+                class="block truncate text-sm text-muted hover:underline" :title="row.className">
+                {{ row.className }}
+              </NuxtLink>
             </div>
-            <div class="shrink-0 text-end">
-              <p v-if="row.accuracyPercent !== null" class="text-sm font-semibold tabular-nums">
-                {{ Math.round(row.accuracyPercent) }}%
-              </p>
-              <time v-if="row.submittedAt" :datetime="row.submittedAt" class="text-xs text-muted">
-                {{ new Date(row.submittedAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) }}
-              </time>
+            <div class="activity-assignment">
+              <p class="truncate font-medium" :title="row.assignmentTitle">{{ row.assignmentTitle }}</p>
+              <p v-if="row.mode" class="text-sm text-muted capitalize">{{ row.mode }}</p>
             </div>
+            <div class="activity-score" :class="accuracyClass(row.accuracyPercent)">
+              <span class="sr-only">Accuracy</span>
+              <template v-if="row.accuracyPercent !== null">
+                <span class="activity-percent">{{ Math.round(row.accuracyPercent) }}%</span>
+                <span class="activity-track" aria-hidden="true">
+                  <span :style="{ width: Math.min(100, Math.max(0, row.accuracyPercent)) + '%' }" />
+                </span>
+              </template>
+              <span v-else class="text-sm font-normal text-muted">Unrated</span>
+            </div>
+            <time :datetime="row.submittedAt" class="activity-time">
+              <span class="sr-only">Submitted</span>
+              {{ activityDate.format(new Date(row.submittedAt)) }}
+              <span class="text-sm text-muted">{{ activityTime.format(new Date(row.submittedAt)) }}</span>
+            </time>
           </li>
         </ul>
       </div>
@@ -413,11 +443,81 @@ onMounted(() => {
 </template>
 
 <style scoped>
-.student-activity-row:first-child {
-  border-top: 0;
-  padding-top: 0;
+.activity {
+  container-type: inline-size;
+  margin-bottom: 64px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
 }
-
+.activity-feed {
+  padding-inline: 16px;
+}
+.activity-grid {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr) minmax(0, 1.2fr) minmax(100px, 16%) 90px;
+  column-gap: 16px;
+  align-items: center;
+  padding-inline: 0;
+}
+.activity-labels {
+  padding-block: 14px 10px;
+  border-bottom: 1px solid var(--ui-border);
+  color: var(--ui-text-muted);
+  font-size: 13px;
+  font-weight: 500;
+}
+.activity-labels > :first-child { grid-column: span 2; }
+.activity-entry {
+  padding-block: 14px;
+  line-height: 1.5;
+}
+.activity-entry + .activity-entry { border-top: 1px solid var(--ui-border); }
+.activity-student, .activity-assignment { min-width: 0; }
+.activity-score {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.activity-percent { min-width: 5ch; }
+.activity-track {
+  flex: 1;
+  max-width: 84px;
+  height: 5px;
+  background: var(--tracer-control-contrast);
+  border-radius: 5px;
+}
+.activity-track > span {
+  display: block;
+  height: 100%;
+  background: currentColor;
+  border-radius: inherit;
+}
+.activity-time {
+  display: grid;
+  text-align: end;
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+}
+@container (max-width: 680px) {
+  .activity-feed { padding-inline: 12px; }
+  .activity-labels, .activity-track { display: none; }
+  .activity-percent { min-width: 0; }
+  .activity-entry {
+    grid-template-columns: 48px minmax(0, 1fr) auto;
+    gap: 4px 12px;
+    padding-block: 12px;
+    align-items: start;
+  }
+  .activity-entry > :first-child { grid-row: span 2; }
+  .activity-assignment { grid-column: 2; font-size: 14px; }
+  .activity-assignment > p + p { display: none; }
+  .activity-score { grid-area: 1 / 3; justify-content: end; }
+  .activity-time { grid-area: 2 / 3; margin-top: -15px; font-size: 12px; }
+  .activity-time > :last-child { font-size: inherit; }
+}
 .library-metrics {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 466px));
@@ -425,12 +525,6 @@ onMounted(() => {
 }
 .metric {
   flex: 1;
-}
-.metric-accuracy {
-  color: var(--tracer-accuracy);
-}
-.metric-progress {
-  color: var(--tracer-progress);
 }
 @media (max-width: 767px) {
   .library-metrics {

@@ -154,6 +154,67 @@ test('inline study updates Insights and manual tips refresh returns new suggesti
   await expect(page.getByRole('status')).toContainText('refreshed just now')
 })
 
+test('Insights overview uses one seven-day window without hiding older history', async ({ context, page }) => {
+  const folderId = 'weekly-folder'
+  const rows = new Map<string, any>()
+  rows.set(owner + ':folder:' + folderId, { owner_id: owner, kind: 'folder', id: folderId, revision: 1, deleted: false,
+    payload: { id: folderId, name: 'Weekly fixture folder', sortOrder: 0, createdAt: '2026-01-01', updatedAt: '2026-01-01' } })
+  for (const [id, title, folder] of [
+    ['inside-set', 'Weekly fixture set', folderId],
+    ['outside-set', 'Another fixture set', null],
+    ['empty-set', 'Set with no answers', folderId],
+  ]) {
+    rows.set(owner + ':set:' + id, { owner_id: owner, kind: 'set', id, revision: 1, deleted: false,
+      payload: { id, title, folderId: folder, terms: [], createdAt: '2026-01-01', updatedAt: '2026-01-01' } })
+  }
+  function dayStart(daysAgo: number) {
+    const date = new Date()
+    date.setDate(date.getDate() - daysAgo)
+    date.setHours(0, 0, 0, 0)
+    return date.getTime()
+  }
+  const makeSession = (id: string, setId: string, ended: number, correct: number, attempted: number, mode = 'practice') => ({
+    id, set_id: setId, mode, started_at: new Date(ended - 60_000).toISOString(), ended_at: new Date(ended).toISOString(),
+    duration_seconds: 60, correct_count: correct, attempted_count: attempted,
+  })
+  await signInFixture(context, page, owner, rows, async () => {
+    await context.route('**/rest/v1/study_sessions?**', route => route.fulfill({
+      json: route.request().method() === 'GET' ? [
+        makeSession('weekly-new', 'inside-set', dayStart(1), 1, 2),
+        makeSession('weekly-edge', 'outside-set', dayStart(6), 3, 3),
+        makeSession('weekly-old', 'inside-set', dayStart(6) - 1, 8, 8, 'match'),
+      ] : [],
+    }))
+    await context.route('**/api/ai/requests', route => route.fulfill({
+      contentType: 'text/event-stream',
+      body: 'data: {"type":"result","text":"Try a short review."}\n\ndata: {"type":"done","usage":{}}\n\n',
+    }))
+  })
+  await page.getByRole('link', { name: 'Insights', exact: true }).click()
+  const overview = page.getByRole('region', { name: 'Study overview' })
+  const metric = (label: string) => overview.getByRole('article').filter({ hasText: label }).locator('.tracer-dashboard-value')
+  await expect(overview.getByText('in the past week')).toHaveCount(4)
+  await expect(metric('Accuracy')).toHaveText('80%')
+  await expect(metric('Accuracy')).toHaveClass(/metric-positive/)
+  await expect(metric('Questions answered')).toHaveText('5')
+  await expect(metric('Sessions')).toHaveText('2')
+
+  await page.getByRole('combobox', { name: 'Topic', exact: true }).click()
+  await page.getByRole('option', { name: 'Weekly fixture folder', exact: true }).click()
+  await expect(metric('Accuracy')).toHaveText('50%')
+  await expect(metric('Accuracy')).toHaveClass(/metric-negative/)
+  await expect(metric('Questions answered')).toHaveText('2')
+  await expect(metric('Sessions')).toHaveText('1')
+  await expect(metric('Study time')).toHaveText('1 min')
+  await expect(page.getByText(/^match · /i)).toBeVisible()
+
+  await page.getByRole('combobox', { name: 'Set', exact: true }).click()
+  await page.getByRole('option', { name: 'Set with no answers', exact: true }).click()
+  await expect(metric('Accuracy')).toHaveText('—')
+  await expect(metric('Questions answered')).toHaveText('0')
+  await expect(metric('Sessions')).toHaveText('0')
+})
+
 test('Home updates accuracy and progress from the user’s study sessions', async ({ context, page }) => {
   const earlier = new Date(Date.now() - 8 * 86_400_000).toISOString()
   await signInFixture(context, page, owner, undefined, async () => {
@@ -347,6 +408,97 @@ test('practice and results remain usable at desktop and phone widths', async ({ 
     await expect(page.getByRole('link', { name: 'Restart practice' })).toBeVisible()
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
   }
+})
+
+test('empty Smart Review queue fills when cards become due without replacing an active pass', async ({ context, page }) => {
+  const id = '00000000-0000-4000-8000-000000000031'
+  const terms = [
+    { id: '00000000-0000-4000-8000-000000000032', front: 'First due term', back: 'First due definition' },
+    { id: '00000000-0000-4000-8000-000000000033', front: 'Second due term', back: 'Second due definition' },
+  ]
+  const rows = new Map([[owner + ':set:' + id, {
+    owner_id: owner, kind: 'set', id, revision: 1, deleted: false,
+    payload: {
+      id, title: 'Smart Review clock fixture', folderId: null, createdAt: '2026-01-01',
+      updatedAt: '2026-01-01', terms,
+    },
+  }]])
+  await signInFixture(context, page, owner, rows)
+  await page.clock.install({ time: new Date() })
+  await page.evaluate(({ id, terms, storageOwner }) => {
+    const now = Date.now()
+    localStorage.setItem(`tracer:smart-review:${storageOwner}:${id}`, 'true')
+    localStorage.setItem(`tracer:smart-review-cards:${storageOwner}:${id}`, JSON.stringify(
+      Object.fromEntries(terms.map((term, index) => [term.id, {
+        schedulerVersion: 3, lastReviewAt: now, nextReviewAt: now + (index + 1) * 120_000,
+        repetitions: 3, stability: 1, difficulty: 5, lapses: 0,
+      }])),
+    ))
+  }, { id, terms, storageOwner: `tracer:${basePath}:study:${owner}` })
+
+  await page.goto(`set/${id}?mode=flashcards`)
+  const viewer = page.getByRole('region', { name: 'Flashcards' })
+  const firstCard = viewer.locator('.flashcard-content-row').getByText('First due term', { exact: true })
+  const ready = (count: number) => viewer.getByRole('button', { name: `Ready now (${count})`, exact: true })
+  await viewer.getByRole('button', { name: 'Review now (0)', exact: true }).click()
+  await expect(firstCard).toHaveCount(0)
+
+  await page.clock.fastForward(150_000)
+  await expect(ready(1)).toHaveAttribute('aria-pressed', 'true')
+  await expect(firstCard).toBeVisible()
+  await viewer.getByRole('button', { name: 'Show back of card', exact: true }).click()
+  const definition = viewer.locator('.flashcard-content-row').getByText('First due definition', { exact: true })
+  await expect(definition).toBeVisible()
+
+  await page.clock.fastForward(120_000)
+  await expect(ready(2)).toHaveAttribute('aria-pressed', 'true')
+  await expect(definition).toBeVisible()
+})
+
+test('public Practice resumes only for the same published revision', async ({ context, page }) => {
+  await signInFixture(context, page)
+  const id = '00000000-0000-4000-8000-000000000021'
+  const storageKey = `tracer:practice-progress:${id}`
+  const originalVersion = '2026-12-01T00:00:00.000Z'
+  const updatedVersion = '2026-12-02T00:00:00.000Z'
+  const termId = '00000000-0000-4000-8000-000000000022'
+  let updatedAt = originalVersion
+  await context.route('**/rest/v1/published_sets?*', route => route.fulfill({
+    json: {
+      id, title: 'Public Practice revision test', description: '',
+      publisher_name: 'Fixture author', publisher_username: 'fixture', publisher_is_dev: false,
+      tags: [], allow_copying: true, card_count: 1, created_at: originalVersion,
+      updated_at: updatedAt, icon_key: null, icon_tone: null,
+      terms: [{
+        id: termId, front: updatedAt === originalVersion ? 'Original term' : 'Current term',
+        back: updatedAt === originalVersion ? 'Original definition' : 'Corrected definition',
+      }],
+    },
+  }))
+  await page.evaluate(({ storageKey, originalVersion, termId }) => {
+    localStorage.setItem(storageKey, JSON.stringify({
+      setUpdatedAt: originalVersion,
+      currentQuestionId: 'resume-fixture',
+      questions: [{
+        id: 'resume-fixture', kind: 'true_false', prompt: 'Original Practice question',
+        answer: true, termId,
+      }],
+      answersByQuestionId: {},
+    }))
+  }, { storageKey, originalVersion, termId })
+
+  await page.goto(`public-sets/${id}?mode=learn&seed=1`)
+  const question = page.locator('.tracer-practice-card')
+  await expect(question).toContainText('Original Practice question')
+
+  updatedAt = updatedVersion
+  await page.reload()
+  await expect(question).toContainText('Current term')
+  await expect(question).not.toContainText('Original Practice question')
+  await expect.poll(() => page.evaluate(key => {
+    const raw = localStorage.getItem(key)
+    return raw ? JSON.parse(raw).setUpdatedAt : null
+  }, storageKey)).toBe(updatedVersion)
 })
 
 test('local practice settings open a generated fullscreen test', async ({ context, page }) => {
@@ -802,7 +954,7 @@ for (const fullscreen of [false, true]) {
       await page.getByRole('link', { name: 'Open Flashcards fullscreen', exact: true }).click()
       await expect(page).toHaveURL(/-flashcards$/)
     }
-    const card = page.getByRole('region', { name: 'Flashcards' }).locator('.flashcard-content-row:visible')
+    const card = page.locator(fullscreen ? '.study-fullscreen-body' : '.set-layout').locator('.flashcard-content-row:visible')
     const parent = card.locator('..')
     await expect(card).toContainText('First term')
     if (!fullscreen) await expect(card).toHaveCSS('font-weight', '400')

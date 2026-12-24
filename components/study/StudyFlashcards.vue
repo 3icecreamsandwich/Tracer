@@ -2,7 +2,7 @@
   <section
     aria-labelledby="flashcards-heading"
     class="inline-flashcards flex flex-col"
-    :class="{ 'flashcards-fullscreen': fullscreen }"
+    :class="{ 'flashcards-fullscreen': fullscreen, 'study-panel': isFinished && !fullscreen }"
   >
     <div
       :class="fullscreen ? 'contents' : 'study-mode-header'"
@@ -25,7 +25,7 @@
               native
               ref="flashcardSettingsButtonEl"
               type="button"
-              class="flashcard-tool flex size-11 items-center justify-center bg-elevated text-default"
+              class="flashcard-tool flex size-11 items-center justify-center bg-tracer-button-secondary hover:enabled:bg-tracer-button-secondary-hover text-default"
               :aria-label="t('set.flashcardSettings')"
               :title="t('set.flashcardSettings')"
               :aria-expanded="flashcardSettingsOpen"
@@ -37,7 +37,7 @@
 
             <div
               v-if="flashcardSettingsOpen"
-              class="flashcard-settings-menu absolute inset-e-0 top-full z-50 mt-2 w-52 overflow-hidden rounded-(--tracer-radius-surface) border border-slate-200 bg-white py-1 shadow-lg shadow-slate-900/10 dark:border-slate-800 dark:bg-slate-950 dark:shadow-black/30"
+              class="flashcard-settings-menu absolute inset-e-0 top-full z-50 mt-2 w-52 max-h-[65dvh] overflow-y-auto rounded-(--tracer-radius-surface) border border-slate-200 bg-white py-1 shadow-lg shadow-slate-900/10 dark:border-slate-800 dark:bg-slate-950 dark:shadow-black/30"
               role="menu"
               :aria-label="t('set.flashcardSettings')"
             >
@@ -111,7 +111,7 @@
       </p>
     </div>
 
-    <div v-if="isFinished" class="mt-4 select-none">
+    <div v-if="isFinished" class="tracer-result-surface flex flex-1 flex-col justify-center select-none p-5">
       <StudyResultOverview
         mode="flashcards"
         :inline="!fullscreen"
@@ -156,7 +156,7 @@
       <AppButton
         ui
         type="button"
-        class="mt-3 inline-flex items-center bg-slate-900 px-3 py-2 text-sm font-medium text-white shadow-sm hover:bg-slate-800 dark:bg-slate-100 dark:text-slate-900"
+        color="primary" class="mt-3"
         @click="restartAllFlashcards"
       >
         {{ t("common.restart") }}
@@ -503,7 +503,7 @@ button:where(.card-arrow, .card-face, .missed, .correct, .flashcard-tool),
 .mode {
   cursor: pointer;
 }
-button:where(.card-arrow, .card-face, .missed, .correct):disabled {
+button:where(.card-face, .missed, .correct):disabled {
   cursor: default;
   opacity: 0.45;
 }
@@ -570,9 +570,6 @@ button:where(.card-arrow, .card-face, .missed, .correct):disabled {
 .flashcard-feedback-incorrect {
   --flashcard-feedback-color: #f65b4c;
 }
-.flashcard-tool:hover {
-  background: var(--ui-bg-elevated);
-}
 
 @media (max-width: 600px) {
   .card-arrow {
@@ -580,8 +577,9 @@ button:where(.card-arrow, .card-face, .missed, .correct):disabled {
     flex-basis: 40px;
     font-size: 32px;
   }
+  .card-face { padding-inline: 6px; }
   .flashcard-surface {
-    height: clamp(440px, 65vh, 720px);
+    height: clamp(260px, min(51dvh, 100dvh - 396px), 440px);
   }
 }
 </style>

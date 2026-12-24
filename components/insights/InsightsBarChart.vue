@@ -11,7 +11,7 @@
         <div class="relative h-33">
           <div
             class="absolute inset-x-0 bottom-0 mx-auto w-full max-w-8 rounded-t-sm"
-            :class="point.value === null ? 'bg-accented' : index === points.length - 1 ? 'bg-[var(--chart-accent)]' : 'bg-[var(--chart-bar)]'"
+            :class="point.color ? [point.color, 'bg-current'] : point.value === null ? 'bg-accented' : index === points.length - 1 ? 'bg-[var(--chart-accent)]' : 'bg-[var(--chart-bar)]'"
             :style="{ height: `max(1px, ${(point.value ?? 0) / maximum * 7}rem)` }"
           >
             <span class="absolute bottom-full left-1/2 mb-0.5 -translate-x-1/2 whitespace-nowrap text-[10px] font-medium tabular-nums sm:text-xs">{{ point.value === null ? '—' : `${point.value}${suffix}` }}</span>
@@ -26,7 +26,7 @@
 <script setup lang="ts">
 withDefaults(defineProps<{
   description: string
-  points: { key: string; label: string; value: number | null }[]
+  points: { key: string; label: string; value: number | null; color?: string }[]
   maximum: number
   suffix?: string
 }>(), { suffix: '' })

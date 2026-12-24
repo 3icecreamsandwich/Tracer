@@ -30,8 +30,8 @@
         <article v-for="metric in metrics" :key="metric.label">
           <p class="text-sm text-muted">{{ metric.label }}</p>
           <div class="flex flex-wrap items-baseline gap-x-2">
-            <p class="tracer-dashboard-value" :class="{ 'tracer-dashboard-accuracy': metric.label === 'Accuracy' }">{{ metric.value }}</p>
-            <span v-if="metric.weekly" class="text-xs text-muted">in the past week</span>
+            <p class="tracer-dashboard-value" :class="metric.color">{{ metric.value }}</p>
+            <span class="text-xs text-muted">in the past week</span>
           </div>
         </article>
       </section>
@@ -42,7 +42,7 @@
           <p class="mt-1 text-sm text-muted">Minutes per day · Last 7 days</p>
           <InsightsBarChart :description="timeDescription" :points="timePoints" :maximum="maxMinutes" />
         </section>
-        <section class="tracer-panel tracer-dashboard-panel insights-accuracy" aria-labelledby="accuracy-title">
+        <section class="tracer-panel tracer-dashboard-panel" aria-labelledby="accuracy-title">
           <h2 id="accuracy-title" class="text-xl font-semibold">Accuracy</h2>
           <p class="mt-1 text-sm text-muted">Correct answers · Last 7 days</p>
           <InsightsBarChart :description="accuracyDescription" :points="accuracyPoints" :maximum="100" suffix="%" />
@@ -63,7 +63,7 @@
                 <p class="mt-1 text-sm capitalize text-muted">{{ session.mode === 'practice' ? 'Learn' : session.mode }} · {{ formatDate(session.endedAt) }}</p>
               </div>
               <div class="shrink-0 text-right text-sm">
-                <p class="font-semibold">{{ session.attempted ? `${Math.round(session.correct / session.attempted * 100)}% accuracy` : 'Unrated session' }}</p>
+                <p class="font-semibold" :class="accuracyClass(session.attempted ? session.correct / session.attempted * 100 : null)">{{ session.attempted ? `${Math.round(session.correct / session.attempted * 100)}% accuracy` : 'Unrated session' }}</p>
                 <p class="mt-1 text-muted">{{ formatDuration(session.durationSeconds) }}</p>
               </div>
             </li>
@@ -90,6 +90,7 @@
   </main>
 </template>
 <script setup lang="ts">
+import { accuracyClass } from '~/src/utils/accuracy'
 import Sparkles from '@lucide/vue/dist/esm/icons/sparkles.mjs'
 import { createFoldersRepo, createProfileRepo, createSetsRepo, createSettingsRepo, useTracerDb, type FlashcardSetListItem, type SetFolder } from '~/src/composables/db'
 import { listStudySessions, type StudySession } from '~/src/composables/study-insights'
@@ -116,6 +117,7 @@ const days = computed(() => streak.week.value.map(day => {
   const next = new Date(date); next.setDate(next.getDate() + 1)
   const rows = selected.value.filter(s => { const time = new Date(s.endedAt).getTime(); return time >= date.getTime() && time < next.getTime() })
   const attempted = rows.reduce((n, s) => n + s.attempted, 0)
+  const correct = rows.reduce((n, s) => n + s.correct, 0)
   const seconds = !setId.value && !folderId.value ? day.seconds : rows.reduce((n, s) => n + s.durationSeconds, 0)
   return {
     key: date.toISOString(),
@@ -124,20 +126,26 @@ const days = computed(() => streak.week.value.map(day => {
     minutes: Number((seconds / 60).toFixed(1)),
     sessions: rows.length,
     attempted,
-    accuracy: attempted ? Math.round(rows.reduce((n, s) => n + s.correct, 0) / attempted * 100) : 0,
+    correct,
+    accuracy: attempted ? Math.round(correct / attempted * 100) : 0,
   }
 }))
 const metrics = computed(() => {
-  const seconds = days.value.reduce((sum, day) => sum + day.seconds, 0)
+  const { seconds, sessions, attempted, correct } = days.value.reduce((sum, day) => ({
+    seconds: sum.seconds + day.seconds,
+    sessions: sum.sessions + day.sessions,
+    attempted: sum.attempted + day.attempted,
+    correct: sum.correct + day.correct,
+  }), { seconds: 0, sessions: 0, attempted: 0, correct: 0 })
   return [
-    { label: 'Study time', value: seconds >= 3600 ? `${(seconds / 3600).toFixed(1)} h` : formatDuration(seconds), weekly: true },
-    { label: 'Accuracy', value: accuracy.value },
-    { label: 'Sessions', value: String(days.value.reduce((sum, day) => sum + day.sessions, 0)), weekly: true },
-    { label: 'Questions answered', value: String(total.value.attempted) },
+    { label: 'Study time', value: seconds >= 3600 ? `${(seconds / 3600).toFixed(1)} h` : formatDuration(seconds) },
+    { label: 'Accuracy', color: accuracyClass(attempted ? correct / attempted * 100 : null), value: attempted ? `${Math.round(correct / attempted * 100)}%` : '—' },
+    { label: 'Sessions', value: String(sessions) },
+    { label: 'Questions answered', value: String(attempted) },
   ]
 })
 const timePoints = computed(() => days.value.map(({ key, label, minutes }) => ({ key, label, value: minutes })))
-const accuracyPoints = computed(() => days.value.map(day => ({ key: day.key, label: day.label, value: day.attempted ? day.accuracy : null })))
+const accuracyPoints = computed(() => days.value.map(day => ({ key: day.key, label: day.label, color: accuracyClass(day.attempted ? day.accuracy : null), value: day.attempted ? day.accuracy : null })))
 const maxMinutes = computed(() => {
   const peak = Math.max(1, ...days.value.map(day => day.minutes))
   const step = peak <= 10 ? 2 : 10
@@ -208,15 +216,5 @@ async function refreshTips(force: boolean) {
 .insights-time {
   --chart-bar: #e9aa99;
   --chart-accent: var(--tracer-accuracy);
-}
-
-.insights-accuracy {
-  --chart-bar: #bdb3e3;
-  --chart-accent: #514188;
-}
-
-:global(.dark) .insights-accuracy {
-  --chart-bar: #8476b5;
-  --chart-accent: #ded6ff;
 }
 </style>

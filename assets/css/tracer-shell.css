@@ -42,9 +42,11 @@
   --tracer-button-primary-text: #ffffff;
   --tracer-button-primary-hover: #293241;
   --tracer-button-primary-active: #374151;
-  --tracer-button-secondary: #ffffff;
-  --tracer-button-secondary-hover: #f3f5f7;
-  --tracer-button-secondary-active: #e5e7eb;
+  --tracer-button-secondary: var(--ui-bg-elevated);
+  --tracer-switcher: var(--ui-bg-muted);
+  --tracer-control-contrast: #e7ebf0;
+  --tracer-button-secondary-hover: #dae1e9;
+  --tracer-button-secondary-active: #cdd6e1;
   --tracer-accuracy: #b64b2b;
   --tracer-progress: #187a3a;
   --tracer-library-yellow: #edc978;
@@ -92,9 +94,9 @@
   --tracer-button-primary-text: #111722;
   --tracer-button-primary-hover: #e9eef5;
   --tracer-button-primary-active: #d6dfea;
-  --tracer-button-secondary: #1c2940;
-  --tracer-button-secondary-hover: #293952;
-  --tracer-button-secondary-active: #354760;
+  --tracer-control-contrast: #30415b;
+  --tracer-button-secondary-hover: #405370;
+  --tracer-button-secondary-active: #4a607e;
   --tracer-accuracy: #ffab90;
   --tracer-progress: #81e6a0;
   --tracer-library-yellow: #e8b64d;
@@ -119,6 +121,14 @@
   --tracer-improving-text: #c4e0ff;
   --tracer-mastered-bg: #24503a;
   --tracer-mastered-text: #bdf1c9;
+}
+
+/* Controls on shaded surfaces inherit a contrasting fill. */
+:where(.tracer-panel, .tracer-result-surface, .tracer-practice-card, .library-card,
+       .bg-muted:not(.app-button), .bg-elevated:not(.app-button),
+       .tracer-menu, [role="menu"], [role="listbox"]) {
+  --tracer-button-secondary: var(--tracer-control-contrast);
+  --tracer-switcher: var(--tracer-control-contrast);
 }
 
 .tracer-content {
@@ -194,8 +204,14 @@
   }
 }
 
-.tracer-dashboard-accuracy {
-  color: var(--tracer-card-yellow);
+.metric-negative {
+  color: var(--tracer-missed-text);
+}
+.metric-neutral {
+  color: var(--tracer-learning-text);
+}
+.metric-positive {
+  color: var(--tracer-progress);
 }
 
 .tracer-dashboard-icon {
@@ -254,7 +270,7 @@
 }
 
 @media (max-width: 767px) {
-  .tracer-card-grid { --tracer-card-height: 176px; }
+  .tracer-card-grid { --tracer-card-height: 156px; }
 }
 
 @container (min-width: 28rem) {

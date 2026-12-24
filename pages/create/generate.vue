@@ -84,7 +84,7 @@
         >
           <div class="grid gap-4">
             <div>
-              <label class="block text-sm font-medium" for="gen-title">{{ t('create.title') }} ({{ t('common.optional') }})</label>
+              <label class="block text-sm font-bold" for="gen-title">{{ t('create.title') }} ({{ t('common.optional') }})</label>
               <UInput
                 id="gen-title"
                 v-model="title"
@@ -97,7 +97,7 @@
             </div>
 
             <div>
-              <label class="block text-sm font-medium" for="gen-instructions">Prompt</label>
+              <label class="block text-sm font-bold" for="gen-instructions">Prompt</label>
               <UTextarea
                 id="gen-instructions"
                 maxlength="4000"

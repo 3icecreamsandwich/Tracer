@@ -3,14 +3,13 @@
     <div class="result-main">
       <div class="result-message">
         <h2 class="text-2xl font-semibold tracking-tight sm:text-3xl">{{ attempted === 0 ? 'Keep trying!' : percent >= 80 ? 'Good job!' : percent >= 50 ? 'Getting there!' : 'Keep trying!' }}</h2>
-        <p v-if="time" class="mt-2 text-sm text-slate-500 dark:text-slate-400">Time: {{ time }}</p>
-        <HorizontalSwitcher
-          v-if="setId"
-          navigation
-          label="Study modes"
-          class="mt-4"
-          :options="otherModes.map(item => ({ value: item.mode, label: item.label, to: item.to }))"
-        />
+        <p class="mt-2 text-sm text-muted">
+          {{ safeCorrect }} correct · {{ wrong }} incorrect · {{ untested }} not tested
+          <span v-if="time"> · Time: {{ time }}</span>
+        </p>
+        <nav v-if="setId" class="result-actions" aria-label="Study modes">
+          <AppButton v-for="item in otherModes" :key="item.mode" color="secondary" :to="item.to">{{ item.label }}</AppButton>
+        </nav>
         <div class="result-actions">
           <AppButton v-if="resume" color="secondary" @click="$emit('resume')">Review missed</AppButton>
           <slot name="actions" />
@@ -35,19 +34,20 @@ const chartStyle = computed(() => { const total = Math.max(1, safeCorrect.value 
 const otherModes = computed(() => ([{ mode:'flashcards', label:'Flashcards' }, { mode:'learn', label:'Practice' }, { mode:'match', label:'Match' }, { mode:'chat', label:'Chat' }] as const).filter(item => item.mode !== props.mode).map(item => ({ ...item, to: item.mode === 'chat' || props.inline ? `${props.published ? '/public-sets' : '/set'}/${props.setId}?mode=${item.mode}` : `/set/${props.setId}-${item.mode}${props.published ? '?published=1' : ''}` })))
 </script>
 <style scoped>
-.result-layout { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:1.5rem; width:100%; text-align:left; }
-.result-main { display:flex; align-items:center; justify-content:space-between; gap:2rem; min-width:0; padding:clamp(1rem,3vw,2rem); border:1px solid var(--ui-border); border-radius:1.25rem; background:var(--ui-bg); box-shadow:0 1px 3px rgb(0 0 0 / .06); }
+.result-layout { display:grid; grid-template-columns:minmax(0,1fr); gap:1.5rem; width:100%; text-align:left; }
+.result-main { display:flex; align-items:center; justify-content:space-between; gap:2rem; min-width:0; padding:clamp(1rem,3vw,2rem); border:1px solid var(--ui-border); border-radius:1.25rem; }
+.result-layout:has(.result-missed) { grid-template-columns:minmax(0,1fr) auto; }
 .result-message { min-width:0; }
 .result-actions { display:flex; flex-wrap:wrap; gap:.5rem; margin-top:1rem; }
 .result-chart { display:grid; place-items:center; width:clamp(130px, 19vw, 220px); aspect-ratio:1; flex-shrink:0; border-radius:50%; }
-.result-chart > div { display:grid; place-items:center; width:82%; aspect-ratio:1; border-radius:50%; background:var(--ui-bg); font-size:clamp(1.5rem,3vw,2.25rem); font-weight:700; }
-.result-missed { width:min(22rem,30vw); border:1px solid var(--ui-border); border-radius:1.25rem; padding:1.25rem; background:var(--ui-bg); box-shadow:0 1px 3px rgb(0 0 0 / .06); align-self:start; }
+.result-chart > div { display:grid; place-items:center; width:82%; aspect-ratio:1; border-radius:50%; background:var(--ui-bg-muted); font-size:clamp(1.5rem,3vw,2.25rem); font-weight:700; }
+.result-missed { width:min(22rem,30vw); border:1px solid var(--ui-border); border-radius:1.25rem; padding:1.25rem; align-self:start; }
 .result-missed h3 { font-size:1.125rem; font-weight:700; }
 .result-missed ul { margin-top:.5rem; }
 .result-missed li { padding:.75rem 0; border-bottom:1px solid var(--ui-border); }
 .result-missed li:last-child { border-bottom:0; }
 .result-term { font-weight:650; color:var(--ui-text-highlighted); overflow-wrap:anywhere; }
 .result-definition { margin-top:.25rem; font-size:.875rem; line-height:1.5; color:var(--ui-text-muted); overflow-wrap:anywhere; }
-@media(max-width:850px) { .result-layout { grid-template-columns:1fr; } .result-missed { width:100%; } }
+@media(max-width:1000px) { .result-layout:has(.result-missed) { grid-template-columns:1fr; } .result-missed { width:100%; } }
 @media(max-width:560px) { .result-main { flex-direction:column-reverse; align-items:flex-start; } .result-chart { align-self:center; } }
 </style>

@@ -1,7 +1,7 @@
 <template>
   <component
     :is="navigation ? 'nav' : 'div'"
-    class="horizontal-switcher flex w-fit max-w-full gap-1 overflow-x-auto rounded-(--tracer-radius-surface) bg-muted p-1"
+    class="horizontal-switcher flex w-fit max-w-full gap-1 overflow-x-auto rounded-(--tracer-radius-surface) bg-(--tracer-switcher) p-1"
     :role="navigation ? undefined : tabs ? 'tablist' : 'group'"
     :aria-label="label"
   >

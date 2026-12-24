@@ -99,12 +99,12 @@
         :class="{ 'max-sm:grid-cols-2': fullscreen }"
       >
         <AppButton
-          ui
+          native
           v-for="tile in matchTiles"
           :key="tile.id"
           type="button"
           data-match-tile="true"
-          class="relative min-h-0 w-full overflow-hidden border p-1 text-left shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 focus-visible:ring-offset-2 disabled:cursor-not-allowed dark:focus-visible:ring-slate-500 dark:focus-visible:ring-offset-slate-950"
+          class="relative flex min-h-0 w-full justify-center overflow-hidden border p-2 text-center shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 focus-visible:ring-offset-2 disabled:cursor-not-allowed dark:focus-visible:ring-slate-500 dark:focus-visible:ring-offset-slate-950"
           :class="matchTileClass(tile)"
           :disabled="matchTileDisabled(tile) || matchBusy"
           @click.stop="onMatchTileClick(tile)"

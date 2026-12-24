@@ -1100,6 +1100,7 @@ export function useSetViewer(props: SetViewerProps) {
   })
 
   const studyTermIds = computed(() => {
+    if (smartReviewEnabled.value) void reviewClock.value
     let ids = allStudyTermIds.value.filter((id) =>
       flashcardStudyFilter.value === "all"
         ? true
@@ -2007,10 +2008,12 @@ export function useSetViewer(props: SetViewerProps) {
     if (!currentSet) return
     practiceProgressReady.value = false
     const saved = await loadPracticeProgress(currentSet.id, isWebPreview.value)
+    // The demo creates a fresh timestamp on load; published sets have a real revision.
+    const allowUnversionedResume = isWebPreview.value && !isPublicSet.value
     if (
       !options?.forceNew &&
       saved &&
-      (isWebPreview.value || saved.setUpdatedAt === currentSet.updatedAt) &&
+      (allowUnversionedResume || saved.setUpdatedAt === currentSet.updatedAt) &&
       saved.questions.length > 0 &&
       saved.questions.some(
         (question) => saved.answersByQuestionId[question.id] === undefined,
@@ -2961,7 +2964,19 @@ export function useSetViewer(props: SetViewerProps) {
 
   onMounted(async () => {
     window.addEventListener("tracer:cloud-library-changed", onCloudSetChanged)
-    reviewClockTimer = setInterval(() => (reviewClock.value = Date.now()), 30_000)
+    reviewClockTimer = setInterval(() => {
+      reviewClock.value = Date.now()
+      // Fill an empty Ready queue without changing the cards in an active pass.
+      if (
+        mode.value === "flashcards" &&
+        smartReviewEnabled.value &&
+        reviewFilter.value === "due" &&
+        order.value.length === 0 &&
+        studyTermIds.value.length > 0
+      ) {
+        startConfiguredRun()
+      }
+    }, 30_000)
     window.addEventListener("pagehide", onAssignedPageHide)
     await openSetPage()
     beginInlineAssignedMode(mode.value)

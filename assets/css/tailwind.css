@@ -588,6 +588,11 @@ button.tracer-select[data-slot="base"] {
 textarea[data-slot="base"] {
   padding: 12px 14px;
 }
+.tracer-result-surface {
+  justify-content: safe center;
+  overflow: auto;
+  min-height: 0;
+}
 .tracer-panel,
 .tracer-result-surface {
   border-radius: var(--tracer-radius-surface);
@@ -667,39 +672,12 @@ button.tracer-select[data-slot="base"] {
 
 /* Keep secondary actions distinct but quiet against both light and dark surfaces. */
 [data-slot="base"].bg-primary\/10:where(button, a) {
-  background-color: var(--ui-bg-elevated);
+  background-color: var(--tracer-button-secondary);
 }
 [data-slot="base"].bg-primary\/10:where(button, a):not(:disabled):hover {
   background-color: var(--tracer-button-secondary-hover);
 }
 
-/* Study settings keep the frequently used controls together. */
-.flashcard-settings-menu {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  padding: 8px;
-  gap: 4px;
-}
-.flashcard-settings-menu > * {
-  grid-column: 1 / -1;
-}
-.flashcard-settings-menu > button:nth-child(1) {
-  grid-column: 1;
-  grid-row: 1;
-}
-.flashcard-settings-menu > button:nth-child(3) {
-  grid-column: 2;
-  grid-row: 1;
-}
-.flashcard-settings-menu > button:nth-child(2) {
-  grid-row: 20;
-  border-top: 1px solid var(--ui-border);
-  padding-top: 12px;
-}
-.flashcard-settings-menu > button {
-  border-radius: var(--tracer-radius-control);
-  min-height: 40px;
-}
 .tracer-fullscreen-study .tracer-result-surface {
   width: 100%;
   min-height: 50dvh;
@@ -710,30 +688,21 @@ button[data-slot="base"]:disabled:not(.tracer-practice-choice):not(
     [data-match-tile]
   ):not([aria-pressed]) {
   opacity: 1;
-  background-color: #f1f5f9;
+  background-color: var(--tracer-button-secondary);
   border-color: transparent;
-  color: #64748b;
+  color: #56667b;
   box-shadow: none;
 }
 html.dark
   button[data-slot="base"]:disabled:not(.tracer-practice-choice):not(
     [data-match-tile]
   ):not([aria-pressed]) {
-  background-color: #1e293b;
+  background-color: var(--tracer-button-secondary);
   border-color: transparent;
-  color: #94a3b8;
+  color: #b7c4d8;
 }
 
-button.flashcard-navigation:disabled {
-  opacity: 1 !important;
-  background-color: white !important;
-  border-color: #e2e8f0;
-}
-html.dark button.flashcard-navigation:disabled {
-  background-color: #020617 !important;
-  border-color: #1e293b;
-}
-button.flashcard-navigation--previous {
+button.flashcard-navigation--previous:enabled {
   color: #ff7043 !important;
   border-color: transparent !important;
 }
@@ -788,12 +757,29 @@ button[role="checkbox"][data-state="checked"] [data-slot="indicator"]::after {
   border: 0 !important;
   background: var(--ui-bg-muted) !important;
   box-shadow: 0 8px 24px rgb(0 0 0 / 0.14);
+  --button-font-weight: 400;
+  padding: 4px;
+  font-weight: 400;
 }
-:is([role="menu"], .tracer-menu)
-  :is([role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"]) {
+:is([role="menu"], [role="listbox"], .tracer-menu)
+  :is([role^="menuitem"]:not(.settings-icon), [role="option"], .settings-row, li > a) {
+  min-height: 36px;
+  padding: 8px;
   color: var(--ui-text);
   font-size: 0.875rem;
-  font-weight: var(--tracer-button-weight);
+  line-height: 20px;
+  font-weight: 400;
+}
+:is([role="menu"], .tracer-menu) .settings-row {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  text-align: start;
+}
+.tracer-menu button.settings-row:hover {
+  background: var(--tracer-button-secondary-hover);
 }
 .dark
   :is([role="menu"], [role="listbox"], .tracer-menu)
