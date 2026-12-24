@@ -6,7 +6,7 @@ index b51b6706001b936099a834e37cad22383389023a..1ea912fb214ef27a61c0f3380f770362
  var errorUtil;
  (function (errorUtil) {
      errorUtil.errToObj = (message) => typeof message === "string" ? { message } : message || {};
--    // biome-ignore lint:
+-    // biome-ignore lint/suspicious/noShadowRestrictedNames: renaming churns 31 v3 call sites
 -    errorUtil.toString = (message) => typeof message === "string" ? message : message?.message;
 +    Object.defineProperty(errorUtil, "toString", {
 +        value: (message) => typeof message === "string" ? message : message?.message,
@@ -23,7 +23,7 @@ index e1640d1a4f696b5268518f3e15fa10ca5c8e61b8..78cebcf247be4a628de8c48a2aab5ced
  export var errorUtil;
  (function (errorUtil) {
      errorUtil.errToObj = (message) => typeof message === "string" ? { message } : message || {};
--    // biome-ignore lint:
+-    // biome-ignore lint/suspicious/noShadowRestrictedNames: renaming churns 31 v3 call sites
 -    errorUtil.toString = (message) => typeof message === "string" ? message : message?.message;
 +    Object.defineProperty(errorUtil, "toString", {
 +        value: (message) => typeof message === "string" ? message : message?.message,
