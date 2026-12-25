@@ -47,7 +47,7 @@
     "pdfjs-dist": "^6.3.289",
     "sql.js": "1.17.0",
     "tesseract.js": "^7.0.0",
-    "vue": "3.5.42",
+    "vue": "3.5.47",
     "zod": "4.6.6"
   },
   "devDependencies": {
@@ -72,6 +72,7 @@
     "wrangler": "4.131.0"
   },
   "overrides": {
+    "vue": "3.5.47",
     "cross-spawn": "7.1.0",
     "tar": "7.5.22",
     "shell-quote": "1.11.0",
