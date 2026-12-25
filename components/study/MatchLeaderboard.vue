@@ -55,19 +55,7 @@
                 <span class="w-5 text-center text-sm font-semibold text-slate-500 dark:text-slate-400">
                     {{ entry.rank }}
                 </span>
-                <img
-                    v-if="avatarSource(entry.avatarPath)"
-                    :src="avatarSource(entry.avatarPath)!"
-                    alt=""
-                    class="h-9 w-9 shrink-0 rounded-full object-cover"
-                />
-                <span
-                    v-else
-                    class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-orange-100 text-xs font-bold text-orange-800 dark:bg-orange-950/60 dark:text-orange-200"
-                    aria-hidden="true"
-                >
-                    {{ initials(entry.displayName) }}
-                </span>
+                <UserAvatar :name="entry.displayName" :path="entry.avatarPath" class="size-9" />
                 <span class="min-w-0 flex-1 truncate text-sm font-medium text-slate-900 dark:text-slate-100">
                     {{ entry.displayName }}
                 </span>
@@ -95,14 +83,4 @@ defineEmits<{ retry: [] }>()
 
 const { t } = useAppLanguage()
 
-function initials(name: string) {
-    const parts = name.trim().split(/\s+/).filter(Boolean)
-    if (parts.length === 0) return "?"
-    return parts.slice(0, 2).map((part) => part[0]?.toUpperCase()).join("")
-}
-
-function avatarSource(path: string | null) {
-    if (!path) return null
-    return /^(https:\/\/|data:image\/)/i.test(path) ? path : null
-}
 </script>

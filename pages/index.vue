@@ -53,16 +53,6 @@ const activity = ref<StudentActivity[]>([])
 const activityLoading = ref(true)
 const activityDate = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric" })
 const activityTime = new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" })
-const avatarTones = [
-  "!bg-tracer-nav-purple !text-tracer-nav-purple-text",
-  "!bg-tracer-nav-green !text-tracer-nav-green-text",
-  "!bg-tracer-nav-orange !text-tracer-nav-orange-text",
-  "!bg-tracer-nav-yellow !text-tracer-nav-yellow-text",
-]
-function avatarTone(id: string) {
-  const hash = Array.from(id).reduce((sum, char) => sum + char.charCodeAt(0), 0)
-  return avatarTones[hash % avatarTones.length]
-}
 const activityError = ref("")
 const sessions = ref<StudySession[]>([])
 const itemPath = (item: HomeDashboardItem) =>
@@ -404,11 +394,7 @@ onMounted(() => {
         </div>
         <ul>
           <li v-for="row in activity" :key="row.attemptId!" class="activity-grid activity-entry">
-            <UAvatar
-              :alt="row.displayName"
-              aria-hidden="true"
-              :ui="{ root: 'tracer-dashboard-icon !size-12 !rounded-full ' + avatarTone(row.studentId), fallback: '!text-base !text-inherit' }"
-            />
+            <UserAvatar :name="row.displayName" :student="row.studentId" class="size-12" />
             <div class="activity-student">
               <p class="truncate font-semibold" :title="row.displayName">{{ row.displayName }}</p>
               <NuxtLink :to="{ path: '/teacher', query: { class: row.classId } }"

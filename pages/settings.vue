@@ -32,12 +32,7 @@
                     :aria-label="t('settings.profile')"
                 >
                     <div class="flex items-center gap-4">
-                        <div
-                            class="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-slate-900 text-sm font-semibold text-white dark:bg-slate-100 dark:text-slate-900"
-                            aria-hidden="true"
-                        >
-                            {{ avatarText }}
-                        </div>
+                        <AvatarPicker :name="profile?.name || t('common.user')" />
 
                         <LoadingSpinner v-if="localSettingsPending" size="sm" />
                         <div v-else class="min-w-0 flex-1">
@@ -1026,6 +1021,7 @@
 </template>
 
 <script setup lang="ts">
+import { accountName } from '~/src/composables/avatars'
 import { toErrorMessage } from '~/src/utils/error-message'
 import { getAccountRole } from '../src/composables/classrooms'
 import type { AccountRole } from '../src/composables/auth/account'
@@ -1165,6 +1161,7 @@ async function onSaveProfileIdentity() {
     usernameDraft.value = identity.username
     savedDisplayName.value = identity.displayName
     savedUsername.value = identity.username
+    accountName.value = identity.displayName
     if (profile.value) profile.value = { ...profile.value, name: identity.displayName }
     profileEditing.value = false
   } catch (e: unknown) {
@@ -1398,12 +1395,6 @@ function dismissGateMessage() {
   router.replace({ path: route.path, query: rest }).catch(() => {})
 }
 
-const avatarText = computed(() => {
-  const name = profile.value?.name?.trim() ?? ''
-  if (!name) return 'U'
-  const first = name[0]
-  return typeof first === 'string' ? first.toUpperCase() : 'U'
-})
 
 function providerLabel(providerId: string) {
   if (providerId === 'openai_compat') return `OpenAI ${t('settings.compatible')}`

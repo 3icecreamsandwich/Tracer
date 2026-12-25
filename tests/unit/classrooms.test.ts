@@ -336,7 +336,7 @@ describe('classroom progress migration', () => {
     expect(setViewerSource).toContain('<StudyMatch')
     expect(readFileSync(new URL('../../components/study/StudyMatch.vue', import.meta.url), 'utf8')).toContain('<MatchLeaderboard')
     expect(matchLeaderboardComponentSource).toContain('entries.slice(0, 6)')
-    expect(matchLeaderboardComponentSource).toContain('initials(entry.displayName)')
+    expect(matchLeaderboardComponentSource).toContain(':path="entry.avatarPath"')
     expect(matchLeaderboardComponentSource).toContain('formatMatchTime(entry.durationMs)')
   })
 
