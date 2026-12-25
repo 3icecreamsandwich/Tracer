@@ -27,7 +27,7 @@
         "base-uri": "'none'",
         "connect-src": "'self' ipc: http://ipc.localhost https: wss:",
         "font-src": "'self' data:",
-        "frame-src": "https://challenges.cloudflare.com about:",
+        "frame-src": "https://challenges.cloudflare.com https://www.youtube-nocookie.com about:",
         "img-src": "'self' asset: http://asset.localhost blob: data:",
         "media-src": "'self' blob: data:",
         "object-src": "'none'",

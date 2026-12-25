@@ -21,6 +21,7 @@ const STATIC_PAGE_TITLES: Record<string, string> = {
   '/parent-consent-request': 'Parent Consent Request',
   '/privacy': 'Privacy Policy',
   '/public-sets': 'Explore Sets',
+  '/scrollist': 'Scrollist',
   '/settings': 'Settings',
   '/teacher': 'Teacher Dashboard',
   '/terms': 'Terms of Service',

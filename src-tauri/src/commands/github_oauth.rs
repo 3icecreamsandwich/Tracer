@@ -55,6 +55,7 @@ fn validated_external_auth_url(raw: &str) -> Result<tauri::Url, security::AppLoc
     let host = url.host_str().unwrap_or_default().to_ascii_lowercase();
     let is_loopback = host == "localhost" || host == "127.0.0.1" || host == "::1";
     let allowed_host = host == "github.com"
+        || (host == "www.youtube.com" && url.path() == "/watch" && url.port().is_none())
         || host == "accounts.google.com"
         || host.ends_with(".supabase.co")
         || is_loopback;

@@ -73,6 +73,7 @@ import Send from "@lucide/vue/dist/esm/icons/send.mjs"
 import LayoutDashboard from "@lucide/vue/dist/esm/icons/layout-dashboard.mjs"
 import Lightbulb from "@lucide/vue/dist/esm/icons/lightbulb.mjs"
 import Globe from "@lucide/vue/dist/esm/icons/globe.mjs"
+import Clapperboard from "@lucide/vue/dist/esm/icons/clapperboard.mjs"
 import { useAppLanguage } from "~/src/composables/language"
 import { createSetsRepo, useTracerDb } from "~/src/composables/db"
 import { listClassrooms, getAccountRole } from "~/src/composables/classrooms"
@@ -165,6 +166,7 @@ const links = [
   },
   { label: "nav.insights", to: "/insights", icon: Lightbulb, tone: "purple" },
   { label: "nav.publicSets", to: "/public-sets", icon: Globe, tone: "purple" },
+  { label: "Scrollist", to: "/scrollist", icon: Clapperboard, tone: "purple" },
 ] as const
 
 const tileColors: Record<string, string> = {
