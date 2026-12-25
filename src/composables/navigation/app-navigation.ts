@@ -18,20 +18,27 @@ type ShortcutEvent = Pick<
 >
 
 export function flashcardSetIdFromPath(path: string): string | null {
-  const fullscreenMatch = path.match(/^\/set\/(.+)-(?:flashcards|learn|match|test)\/?$/)
+  const fullscreenMatch = path.match(/^\/set\/(.+)-(?:flashcards|learn|match|test|chat)\/?$/)
   if (fullscreenMatch?.[1]) return fullscreenMatch[1]
 
   const setMatch = path.match(/^\/set\/([^/]+)(?:\/(?:edit|results))?\/?$/)
   return setMatch?.[1] ?? null
 }
 
+function parentSetFromSubpage(path: string, published = false): string | null {
+  const match = path.match(/^\/set\/([^/]+)\/(edit|results)\/?$/)
+  if (!match) return null
+  const collection = published && match[2] === 'edit' ? '/public-sets' : '/set'
+  return collection + '/' + match[1]
+}
+
 export function fallbackBackTarget(path: string): string {
-  const fullscreenMatch = path.match(/^\/(set|study-guide)\/(.+)-(?:flashcards|learn|match|test)\/?$/)
+  const fullscreenMatch = path.match(/^\/(set|study-guide)\/(.+)-(?:flashcards|learn|match|test|chat)\/?$/)
   if (fullscreenMatch?.[1] && fullscreenMatch[2]) {
     return `/${fullscreenMatch[1]}/${fullscreenMatch[2]}`
   }
 
-  return '/'
+  return parentSetFromSubpage(path) ?? '/'
 }
 
 export function hasInAppBackEntry(historyState: unknown): boolean {
@@ -44,8 +51,9 @@ export function navigateBack(
   router: AppRouter,
   path: string,
   historyState: unknown,
+  { published = false }: { published?: boolean } = {},
 ) {
-  if (/^\/set\/[^/]+-(?:flashcards|learn|match|test)\/?$/.test(path)) {
+  if (/^\/set\/[^/]+-(?:flashcards|learn|match|test|chat)\/?$/.test(path)) {
     const previous = (historyState as { back?: unknown } | null)?.back
     if (typeof previous === 'string' && previous.split('?')[0] === fallbackBackTarget(path)) {
       router.back()
@@ -57,6 +65,13 @@ export function navigateBack(
 
   if (hasInAppBackEntry(historyState)) {
     router.back()
+    return
+  }
+
+  const parentSet = parentSetFromSubpage(path, published)
+  if (parentSet) {
+    // Don't leave the directly opened subpage behind the parent in history.
+    void router.replace(parentSet)
     return
   }
 
@@ -128,4 +143,16 @@ export function resolveAppShortcut(
 
 
   return null
+}
+
+export async function openStudyFromLibraryCard(
+  event: MouseEvent,
+  router: Pick<AppRouter, 'push'>,
+  setPath: string,
+  studyPath: string,
+) {
+  if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+  event.preventDefault()
+  await router.push(setPath)
+  await router.push(studyPath)
 }

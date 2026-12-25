@@ -2,7 +2,7 @@ import { fileURLToPath } from 'node:url'
 
 // Opt-in development layer only. Never include in a production build.
 export default defineNuxtConfig({
-  vite: { cacheDir: fileURLToPath(new URL('../../../../.nuxt-native-ai-test/vite', import.meta.url)) },
+  vite: { cacheDir: fileURLToPath(new URL('../../../../.build/nuxt/native-ai-test/vite', import.meta.url)) },
   hooks: {
     'vite:extendConfig'(config) {
       config.plugins ||= []

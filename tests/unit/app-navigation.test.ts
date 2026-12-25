@@ -78,6 +78,26 @@ describe('app navigation', () => {
     expect(shortcut({ code: 'Digit3', key: '#', shiftKey: true })).toBeNull()
   })
 
+  it.each(['edit', 'results'])('backs out of a directly opened set %s page without looping', (subpage) => {
+    const router = { back: vi.fn(), forward: vi.fn(), push: vi.fn(), replace: vi.fn() }
+    const path = '/set/id-with-hyphens/' + subpage
+    expect(fallbackBackTarget(path + '/')).toBe('/set/id-with-hyphens')
+    navigateBack(router, path, { back: null })
+    expect(router.replace).toHaveBeenCalledExactlyOnceWith('/set/id-with-hyphens')
+    expect(router.push).not.toHaveBeenCalled()
+    expect(router.back).not.toHaveBeenCalled()
+
+    navigateBack(router, path, { back: '/library' })
+    expect(router.back).toHaveBeenCalledOnce()
+    expect(router.replace).toHaveBeenCalledTimes(1)
+  })
+
+  it('returns to the public set when Back is used in a directly opened public editor', () => {
+    const router = { back: vi.fn(), forward: vi.fn(), push: vi.fn(), replace: vi.fn() }
+    navigateBack(router, '/set/public-id/edit', { back: null }, { published: true })
+    expect(router.replace).toHaveBeenCalledExactlyOnceWith('/public-sets/public-id')
+  })
+
   it('prevents only bare Escape from triggering the native fullscreen exit', () => {
     expect(shouldPreventFullscreenExit(shortcutEvent({ key: 'Escape' }))).toBe(true)
     expect(shouldPreventFullscreenExit(shortcutEvent({ key: 'Escape', shiftKey: true }))).toBe(false)

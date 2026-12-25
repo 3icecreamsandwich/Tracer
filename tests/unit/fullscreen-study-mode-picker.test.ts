@@ -12,20 +12,22 @@ describe('fullscreen study mode picker', () => {
       ['flashcards', '../../pages/set/[id]-flashcards.vue'],
       ['learn', '../../pages/set/[id]-learn.vue'],
       ['match', '../../pages/set/[id]-match.vue'],
-      ['test', '../../pages/set/[id]-test.vue'],
+      ['chat', '../../pages/set/[id]-chat.vue'],
     ] as const
 
     for (const [mode, path] of routes) {
-      expect(source(path)).toContain(`<FullscreenStudyModePicker mode="${mode}"`)
+      expect(source(path)).toContain(`fullscreen-mode="${mode}"`)
     }
+    expect(source('../../components/study/SetViewer.vue')).toContain('<FullscreenStudyModePicker :mode="fullscreenMode"')
+    expect(source('../../pages/set/[id]-test.vue')).toContain('<FullscreenStudyModePicker mode="test"')
   })
 
   it('renders responsive choices and preserves the current query', () => {
-    const picker = source('../../components/FullscreenStudyModePicker.vue')
+    const picker = source('../../components/study/FullscreenStudyModePicker.vue')
 
-    expect(picker).toContain("'flashcards' | 'learn' | 'match' | 'test'")
+    expect(picker).toContain("'flashcards' | 'learn' | 'match' | 'test' | 'chat'")
     expect(picker).toContain("query: { ...route.query }")
-    expect(picker).toContain('role="menuitem"')
+    expect(picker).toContain(':aria-controls="open ? menuId : undefined"')
     expect(picker).toContain('class="desktop-modes"')
     expect(picker).toContain('{{ currentLabel }}')
   })

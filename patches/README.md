@@ -1,6 +1,6 @@
 # Dependency patches
 
-## Zod 4.3.6
+## Zod 4.6.6
 
 The AI SDK imports Zod's v3 compatibility entry point. Its `errorUtil` initializer
 assigns `toString` on an ordinary object. With Tauri's `freezePrototype` enabled,

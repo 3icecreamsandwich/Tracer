@@ -1,12 +1,12 @@
 <template>
-  <main class="min-h-screen bg-white text-neutral-950 dark:bg-slate-950 dark:text-slate-50">
+  <main class="min-h-screen text-default">
     <div class="tracer-page mx-auto w-full max-w-[437px] px-8 pb-12 pt-11">
-      <h1 class="text-2xl font-bold">Parent consent</h1>
+      <h1 class="tracer-page-title">Parent consent</h1>
       <p class="mt-3 text-sm text-slate-600 dark:text-slate-300">Ask a parent or guardian to enter their own email address. We will send them a secure link to review this request. Do not enter the child’s email here.</p>
       <form class="mt-6 space-y-4" @submit.prevent="submit">
         <label class="block text-sm font-medium" for="parent-email">Parent or guardian email</label>
         <UInput id="parent-email" v-model="parentEmail" type="email" autocomplete="email" required class="w-full" />
-        <UButton color="primary" variant="soft" type="submit" class="auth-primary" :disabled="busy || !configured">{{ busy ? 'Sending…' : 'Email parent' }}</UButton>
+        <AppButton ui type="submit" class="auth-primary" :disabled="busy || !configured">{{ busy ? 'Sending…' : 'Email parent' }}</AppButton>
       </form>
       <p v-if="message" class="mt-4 text-sm text-emerald-700 dark:text-emerald-300" role="status">{{ message }}</p>
       <p v-if="error" class="mt-4 text-sm text-red-600 dark:text-red-400" role="alert">{{ error }}</p>

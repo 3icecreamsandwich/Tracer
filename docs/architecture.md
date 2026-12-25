@@ -15,6 +15,7 @@ This document enumerates the key files/directories in this prototype and explain
 
 - `nuxt.config.ts`: Nuxt config.
   - `ssr: false` (single-page app).
+  - Stores generated project files in `.build/nuxt/app`. CI, test fixtures, and alternate builds use sibling directories through `TRACER_BUILD_DIR`.
   - Ignores `src-tauri/**` for Nuxt watch/build.
 
 - `tailwind.config.ts` and `assets/css/tailwind.css`: TailwindCSS setup for styling.
@@ -39,10 +40,10 @@ This document enumerates the key files/directories in this prototype and explain
 
 ### Components
 
-- `components/AppShell.vue`: Shared layout (top bar + page container).
-- `components/AppTopbar.vue`: Top navigation bar (home, search, profile/settings entry).
-- `components/BackButton.vue`: Consistent back navigation affordance.
-- `components/MarkdownRenderer.vue`: Renders study guide markdown (and any markdown content) safely.
+- `components/layout/AppShell.vue`: Shared layout (top bar + page container).
+- `components/layout/AppTopbar.vue`: Top navigation bar (home, search, profile/settings entry).
+- `components/ui/BackButton.vue`: Consistent back navigation affordance.
+- `components/content/MarkdownRenderer.vue`: Renders study guide markdown (and any markdown content) safely.
 
 ## Data model (SQLite)
 

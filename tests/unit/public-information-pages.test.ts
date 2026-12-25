@@ -6,7 +6,7 @@ const read = (path: string) => readFileSync(fileURLToPath(new URL(path, import.m
 
 describe('public information pages', () => {
   it('keeps the required policy and accessibility links in the web footer', () => {
-    const footer = read('../../components/PublicFooter.vue')
+    const footer = read('../../components/layout/PublicFooter.vue')
     expect(footer).toContain('to="/privacy"')
     expect(footer).toContain('to="/terms"')
     expect(footer).toContain('to="/accessibility"')

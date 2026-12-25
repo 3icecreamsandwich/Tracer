@@ -1,5 +1,4 @@
 import { isWebPreviewRuntime } from './platform/web'
-import { createSettingsRepo, useTracerDb } from './db'
 import { loadAppSettingsOnce } from './app-settings-cache'
 
 export const textScaleLabels = ['Small', '', '', '', 'Large'] as const
@@ -38,15 +37,5 @@ export async function textScaleInit() {
   const settings = await loadAppSettingsOnce()
   applyTextScale(settings.textScale)
   storeTextScale(settings.textScale)
-  return settings.textScale
-}
-
-export async function textScaleSet(value: unknown) {
-  const scale = normalizeTextScale(value)
-  applyTextScale(scale)
-  storeTextScale(scale)
-  if (isWebPreviewRuntime()) return scale
-  const db = await useTracerDb()
-  const settings = await createSettingsRepo(db).set({ textScale: scale })
   return settings.textScale
 }

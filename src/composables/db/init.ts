@@ -41,7 +41,3 @@ export async function closeTracerDb(): Promise<void> {
   const db = await pending
   await db.close(DB_URL)
 }
-
-export function __resetTracerDbForTests() {
-  dbPromise = null
-}

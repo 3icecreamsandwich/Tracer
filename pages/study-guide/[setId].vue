@@ -1,9 +1,9 @@
 <template>
   <main>
-    <div class="tracer-page mx-auto max-w-6xl p-8">
+    <div class="tracer-content">
       <div class="flex items-start justify-between gap-4 text-slate-950 dark:text-white">
         <div>
-          <h1 class="text-2xl font-semibold">{{ t('studyGuide.title') }}</h1>
+          <h1 class="tracer-page-title">{{ t('studyGuide.title') }}</h1>
           <div v-if="setTitle && setId" class="mt-2 flex flex-wrap items-center gap-1 text-sm text-slate-950 dark:text-white">
             <span>{{ linkedToLabel }}</span>
             <NuxtLink
@@ -46,12 +46,12 @@
           <StudyModeArtwork name="guide" :size="64" />
           <h2 class="text-3xl font-semibold">No study guide yet</h2>
           <p v-if="generateError" role="alert" class="text-sm text-red-600">{{ generateError }}</p>
+          <AppButton color="secondary" :to="linkedSetUrl">Back to set</AppButton>
           <AppButton :busy="generating" :disabled="generating" @click="generateGuide">{{ generating ? 'Generating…' : 'Generate one' }}</AppButton>
-          <AppButton variant="white" :to="linkedSetUrl">Back to set</AppButton>
         </div>
         <div
           v-else
-          class="rounded-[var(--tracer-radius-surface)] border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-950"
+          class="tracer-panel p-4"
         >
           <MarkdownRenderer :markdown="displayMarkdown" />
         </div>
@@ -67,7 +67,7 @@ import { lockGetStatus } from '~/src/composables/lock'
 import { useLockSession } from '~/src/composables/lock-session'
 import { createProfileRepo, createSettingsRepo, createSetsRepo, createStudyGuidesRepo, useTracerDb } from '~/src/composables/db'
 import type { Uuid } from '~/src/composables/db/types'
-import MarkdownRenderer from '~/components/MarkdownRenderer.vue'
+import MarkdownRenderer from '~/components/content/MarkdownRenderer.vue'
 import { useAppLanguage } from '~/src/composables/language'
 import { getPublishedSet } from '~/src/composables/published-sets'
 import { syncPrivateSets } from '~/src/composables/private-set-sync'
@@ -122,8 +122,10 @@ async function loadGuide(setId: Uuid) {
     if (isPublished.value) {
       const published = await getPublishedSet(setId)
       linkedSetTitle.value = published.title
-      markdown.value = published.study_guide_markdown ?? ''
-      if (!markdown.value.trim()) { const key = await publicGuideCacheKey(setId); if (key) { try { markdown.value = localStorage.getItem(key) ?? '' } catch {} } }
+      const publisherGuide = published.study_guide_markdown
+      markdown.value = publisherGuide?.trim()
+        ? publisherGuide
+        : await readCachedPublicGuide(setId, published.updated_at)
       return
     }
     const db = await useTracerDb()
@@ -158,12 +160,41 @@ async function publicGuideCacheKey(id: Uuid) {
   } catch { return null }
 }
 
+async function readCachedPublicGuide(id: Uuid, revision: string) {
+  if (!revision) return ''
+  const key = await publicGuideCacheKey(id)
+  if (!key) return ''
+  try {
+    const raw = localStorage.getItem(key)
+    if (!raw) return ''
+    const guide = JSON.parse(raw) as { revision?: unknown; markdown?: unknown } | null
+    return guide?.revision === revision && typeof guide.markdown === 'string' ? guide.markdown : ''
+  } catch {
+    // Older entries contain Markdown without a revision and cannot be reused.
+    return ''
+  }
+}
+
+async function cachePublicGuide(id: Uuid, revision: string, markdown: string) {
+  if (!revision) return
+  const key = await publicGuideCacheKey(id)
+  if (!key) return
+  try {
+    localStorage.setItem(key, JSON.stringify({ revision, markdown }))
+  } catch {
+    // The guide can still be displayed if browser storage is unavailable.
+  }
+}
+
 async function generateGuide() {
-  if (!setId.value || generating.value) return
+  const id = setId.value
+  const published = isPublished.value
+  if (!id || generating.value) return
   generating.value = true; generateError.value = ''
   try {
     const db = await useTracerDb()
-    const source = isPublished.value ? await getPublishedSet(setId.value) : await createSetsRepo(db).get(setId.value)
+    const publicSet = published ? await getPublishedSet(id) : null
+    const source = publicSet ?? await createSetsRepo(db).get(id)
     if (!source) throw new Error('Set not found.')
     const terms = source.terms.map(term => `${term.front}${term.frontImage?.altText ? ` [Image: ${term.frontImage.altText}]` : ''} — ${term.back}${term.backImage?.altText ? ` [Image: ${term.backImage.altText}]` : ''}`).join('\n')
     if (!terms.trim()) throw new Error('Add cards to this set first.')
@@ -178,9 +209,9 @@ async function generateGuide() {
       result = (await generateText({ model: await resolveAiModel([settings.defaultModelId, ...settings.fallbackModelIds]), prompt })).text
     }
     if (!result.trim()) throw new Error('The model returned an empty study guide.')
-    if (!isPublished.value) await createStudyGuidesRepo(db).create({ id: crypto.randomUUID() as Uuid, setId: setId.value, markdown: result })
-    else { const key = await publicGuideCacheKey(setId.value); if (key) { try { localStorage.setItem(key, result) } catch {} } }
-    markdown.value = result
+    if (publicSet) await cachePublicGuide(id, publicSet.updated_at, result)
+    else await createStudyGuidesRepo(db).create({ id: crypto.randomUUID() as Uuid, setId: id, markdown: result })
+    if (setId.value === id && isPublished.value === published) markdown.value = result
   } catch (error) { generateError.value = error instanceof Error ? error.message : 'Could not generate a study guide.' }
   finally { generating.value = false }
 }

@@ -80,7 +80,7 @@ before public launch. Test the native build for shared changes too.
 To test the production server instead of Vite, build first and run the browser
 suite with `TRACER_TEST_PRODUCTION=1`. Its base-path setting must match the build.
 If desktop development is running concurrently, use
-`TRACER_BUILD_DIR=.nuxt-web-build bun --bun run build:web` to isolate build files.
+`TRACER_BUILD_DIR=.build/nuxt/web-build bun --bun run build:web` to isolate build files.
 
 Current automated coverage includes creating/editing sets, persisted flashcard
 progress across reloads/tabs, account-isolated libraries, mobile layouts at 320px

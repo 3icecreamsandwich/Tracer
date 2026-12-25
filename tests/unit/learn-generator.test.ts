@@ -43,6 +43,60 @@ describe('generateLearnQuestions', () => {
     }
   })
 
+  const sharedTermDeck: Term[] = [
+    { id: 'a', front: 'Bank', back: 'Financial institution' },
+    { id: 'b', front: '  Bank  ', back: 'Land beside a river' },
+    { id: 'c', front: 'Cloud', back: 'Visible water droplets' },
+    { id: 'd', front: 'Glacier', back: 'Slow-moving ice' },
+    { id: 'e', front: 'Dune', back: 'A hill of sand' }
+  ]
+
+  it('never marks another valid definition of the same term false', () => {
+    const questions = generateLearnQuestions(sharedTermDeck, {
+      seed: 79784,
+      questionTypes: ['true_false'],
+      shuffle: false
+    })
+    expect(questions).toHaveLength(sharedTermDeck.length)
+    for (const question of questions) {
+      if (question.kind === 'true_false' && question.prompt.startsWith('Bank: ')) {
+        const valid = ['Bank: Financial institution', 'Bank: Land beside a river']
+        expect(question.answer).toBe(valid.includes(question.prompt))
+      }
+    }
+  })
+
+  it('offers only one valid definition in multiple-choice questions for a shared term', () => {
+    const questions = generateLearnQuestions(sharedTermDeck, {
+      seed: 9973,
+      questionTypes: ['multiple_choice'],
+      shuffle: false
+    })
+    const bankQuestions = questions.filter(question => question.prompt === 'Bank')
+    expect(bankQuestions).toHaveLength(2)
+    for (const question of bankQuestions) {
+      expect(question.kind).toBe('multiple_choice')
+      if (question.kind !== 'multiple_choice') continue
+      expect(question.options).toHaveLength(4)
+      expect(question.options.filter(option =>
+        ['Financial institution', 'Land beside a river'].includes(option)
+      )).toEqual([question.options[question.answerIndex]])
+    }
+  })
+
+  it('uses the existing fallback when each term has fewer than three wrong choices', () => {
+    const terms = sharedTermDeck.slice(0, 4).map((term, index) =>
+      index < 2 ? term : { ...term, front: 'Water' }
+    )
+    const questions = generateLearnQuestionsWithFallback(terms, {
+      seed: 17,
+      questionTypes: ['multiple_choice'],
+      shuffle: false
+    })
+    expect(questions).toHaveLength(4)
+    expect(questions.every(question => question.kind !== 'multiple_choice')).toBe(true)
+  })
+
   it('supports selecting written questions only', () => {
     const q = generateLearnQuestions(makeTerms(6), {
       seed: 9,

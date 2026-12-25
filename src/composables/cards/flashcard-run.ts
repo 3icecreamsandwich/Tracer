@@ -180,8 +180,14 @@ export function createFlashcardRun(options: FlashcardRunOptions) {
     options.focusViewer()
   }
 
-  async function markAnswer(answer: FlashcardAnswer, rating?: ReviewRating) {
+  let pendingAnswer: Promise<void> | undefined
+
+  function markAnswer(answer: FlashcardAnswer, rating?: ReviewRating) {
     if (!options.getCurrentTermId() || state.answerBusy.value) return
+    pendingAnswer = animateAnswer(answer, rating)
+  }
+
+  async function animateAnswer(answer: FlashcardAnswer, rating?: ReviewRating) {
     const transitionId = ++state.answerTransitionId.value
     state.answerFeedback.value = answer
     state.answerBusy.value = true
@@ -208,8 +214,9 @@ export function createFlashcardRun(options: FlashcardRunOptions) {
     resumeIncorrect,
     toggleStarredOnly,
     cancelFlashcardAnswerFeedback: cancelAnswerFeedback,
-    markRating: (rating: ReviewRating) => void markAnswer(rating >= 3 ? 'correct' : 'incorrect', rating),
-    markCorrect: () => void markAnswer('correct'),
-    markIncorrect: () => void markAnswer('incorrect')
+    waitForAnswer: () => pendingAnswer,
+    markRating: (rating: ReviewRating) => markAnswer(rating >= 3 ? 'correct' : 'incorrect', rating),
+    markCorrect: () => markAnswer('correct'),
+    markIncorrect: () => markAnswer('incorrect')
   }
 }

@@ -78,6 +78,24 @@ describe('parseTermsDelimited', () => {
     ])
   })
 
+  it('imports a single escaped double quote without swallowing the next TSV row', () => {
+    const input = ['Double quote\tThe symbol is \\"', 'Comma\tA punctuation mark'].join('\n')
+
+    expect(parseTermsDelimited(input)).toEqual([
+      { front: 'Double quote', back: 'The symbol is "' },
+      { front: 'Comma', back: 'A punctuation mark' }
+    ])
+  })
+
+  it('preserves multiline CSV fields and their escaped or doubled quotes', () => {
+    const input = '"Term","First line with \\"\nsecond line with ""quoted text"""\nOther,Definition'
+
+    expect(parseTermsDelimited(input)).toEqual([
+      { front: 'Term', back: 'First line with "\nsecond line with "quoted text"' },
+      { front: 'Other', back: 'Definition' }
+    ])
+  })
+
   it('still rejects a genuinely unclosed CSV quote', () => {
     expect(() => parseTermsDelimited('"open,term\tdefinition', { delimiter: 'tab' }))
       .toThrow('unclosed quote')

@@ -65,10 +65,6 @@ function readReviews(setId: Uuid, userId?: Uuid | null): Record<Uuid, CardReview
   } catch { return {} }
 }
 
-export function isSmartReviewEnabled(setId: Uuid, userId?: Uuid | null) {
-  return getSmartReviewOverride(setId, userId) ?? false
-}
-
 export function saveSmartReviewEnabled(setId: Uuid, enabled: boolean, userId?: Uuid | null) {
   try { localStorage.setItem(enabledKey(setId, userId), String(enabled)) } catch {}
 }

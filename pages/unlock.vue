@@ -1,7 +1,7 @@
 <template>
   <main>
     <div class="tracer-page mx-auto max-w-md p-8">
-      <h1 class="text-2xl font-semibold">{{ t('auth.unlockTitle') }}</h1>
+      <h1 class="tracer-page-title">{{ t('auth.unlockTitle') }}</h1>
 
       <form class="mt-6 space-y-4" @submit.prevent="onUnlock">
         <div>
@@ -16,23 +16,23 @@
 
         <p v-if="error" class="text-sm text-red-600 dark:text-red-400">{{ error }}</p>
 
-        <UButton color="primary" variant="soft"
+        <AppButton ui
           type="submit"
-          class="w-full rounded-[var(--tracer-radius-control)] bg-slate-900 px-4 py-2 text-white hover:bg-slate-800 disabled:opacity-60 dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-white"
+          class="w-full bg-slate-900 px-4 py-2 text-white hover:bg-slate-800 disabled:opacity-60 dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-white"
           :disabled="busy"
         >
           <LoadingSpinner v-if="busy" size="sm" />
           <template v-else>{{ t('auth.unlock') }}</template>
-        </UButton>
+        </AppButton>
       </form>
 
-      <UButton color="primary" variant="soft"
-        class="mt-6 w-full rounded-[var(--tracer-radius-control)] border border-red-300 px-4 py-2 text-red-700 hover:bg-red-50 dark:border-red-800 dark:text-red-300 dark:hover:bg-red-950"
+      <AppButton ui
+        class="mt-6 w-full border border-red-300 px-4 py-2 text-red-700 hover:bg-red-50 dark:border-red-800 dark:text-red-300 dark:hover:bg-red-950"
         :disabled="busy"
         @click="openResetConfirmation"
       >
         {{ t('settings.resetTracer') }}
-      </UButton>
+      </AppButton>
     </div>
 
     <ResetTracerDialog
@@ -46,6 +46,7 @@
 </template>
 
 <script setup lang="ts">
+import { toErrorMessage } from '~/src/utils/error-message'
 definePageMeta({ hideNavbar: true })
 
 import { lockResetTracer, lockUnlock } from '../src/composables/lock'
@@ -61,17 +62,6 @@ const error = ref<string | null>(null)
 const resetError = ref<string | null>(null)
 const busy = ref(false)
 const showResetConfirmation = ref(false)
-
-function isRecord(v: unknown): v is Record<string, unknown> {
-  return typeof v === 'object' && v !== null
-}
-
-function toErrorMessage(err: unknown, fallback: string) {
-  if (typeof err === 'string') return err
-  if (err instanceof Error && typeof err.message === 'string') return err.message
-  if (isRecord(err) && typeof err.message === 'string') return err.message
-  return fallback
-}
 
 async function onUnlock() {
   error.value = null

@@ -1,6 +1,6 @@
 <template>
-  <main class="min-h-[calc(100vh-4rem)] bg-white text-slate-950 dark:bg-slate-950 dark:text-white">
-    <div class="tracer-page mx-auto max-w-[980px] px-8 py-10">
+  <main class="min-h-[calc(100vh-4rem)] text-default">
+    <div class="tracer-content">
       <LoadingSpinner v-if="loading" screen />
 
       <div v-else-if="loadError" class="rounded-[var(--tracer-radius-surface)] border border-red-200 bg-red-50 p-6 dark:border-red-900 dark:bg-red-950/30">
@@ -14,12 +14,12 @@
       <template v-else-if="classroom">
         <header class="flex flex-wrap items-start justify-between gap-5">
           <div>
-            <h1 class="text-5xl font-semibold">{{ t('classroom.manageClass') }}</h1>
+            <h1 class="tracer-page-title">{{ t('classroom.manageClass') }}</h1>
           </div>
           <AppButton variant="white" to="/teacher">{{ t('classroom.backToDashboard') }}</AppButton>
         </header>
 
-        <section class="mt-8 rounded-[var(--tracer-radius-surface)] border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-950" aria-labelledby="class-information-title">
+        <section class="mt-8 tracer-panel p-4" aria-labelledby="class-information-title">
           <h2 id="class-information-title" class="text-2xl font-semibold">{{ t('classroom.classInformation') }}</h2>
           <form class="mt-6 grid gap-5 sm:grid-cols-2" @submit.prevent="saveClassInformation">
             <label>
@@ -48,63 +48,59 @@
           </form>
         </section>
 
-        <section class="mt-8 rounded-[var(--tracer-radius-surface)] border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-950" aria-labelledby="manage-assignments-title">
-          <div class="flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 px-6 py-5 dark:border-slate-800">
+        <section class="mt-8 tracer-panel p-4" aria-labelledby="manage-assignments-title">
+          <div class="flex flex-wrap items-center justify-between gap-3">
             <div>
               <h2 id="manage-assignments-title" class="text-2xl font-semibold">{{ t('classroom.assignedMaterials') }}</h2>
             </div>
             <AppButton :to="`/teacher/classes/${classId}/assign`">{{ t('classroom.assignSet') }}</AppButton>
           </div>
-          <p v-if="assignments.length === 0" class="px-6 py-8 text-sm text-slate-500 dark:text-slate-400">
+          <p v-if="assignments.length === 0" class="mt-3 text-sm text-muted">
             {{ t('classroom.noAssignedMaterials') }}
           </p>
-          <ul v-else class="divide-y divide-slate-200 dark:divide-slate-800">
-            <li v-for="assignment in assignments" :key="assignment.id" class="flex items-center justify-between gap-4 px-6 py-4">
+          <ul v-else class="mt-3 grid gap-2">
+            <li v-for="assignment in assignments" :key="assignment.id" class="flex items-center justify-between gap-3 rounded-(--tracer-radius-control) bg-default p-3">
               <div class="flex min-w-0 items-center gap-4">
-                <SetIcon :name="assignment.iconKey" :tone="assignment.iconTone" class="h-12 w-12" />
+
                 <div class="min-w-0">
-                  <p class="truncate font-semibold">{{ assignment.title }}</p>
+                  <p class="truncate">{{ assignment.title }}</p>
                   <p class="mt-1 truncate text-sm text-slate-500 dark:text-slate-400">
                     {{ assignment.kind === 'study-guide' ? t('home.studyGuide') : t('classroom.cardCount', { count: assignment.cardCount }) }}
                   </p>
                 </div>
               </div>
-              <UButton color="primary" variant="soft"
+              <AppButton ui
                 type="button"
-                class="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-[var(--tracer-radius-control)] border border-red-600 bg-white text-red-700 transition hover:bg-red-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500 dark:border-red-500 dark:bg-slate-950 dark:text-red-300 dark:hover:bg-red-950/30"
+                class="inline-flex h-10 shrink-0 items-center justify-center border border-red-600 bg-white text-red-700 transition hover:bg-red-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500 dark:border-red-500 dark:bg-slate-950 dark:text-red-300 dark:hover:bg-red-950/30"
                 :aria-label="`${t('classroom.removeMaterial')}: ${assignment.title}`"
                 @click="requestAssignmentRemoval(assignment)"
               >
-                <svg viewBox="0 0 24 24" class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
-                  <path stroke-linecap="round" stroke-linejoin="round" d="M4 7h16M9 7V4h6v3m-8 0 1 13h8l1-13M10 11v5m4-5v5" />
-                </svg>
-              </UButton>
+                {{ t('common.remove') }}
+              </AppButton>
             </li>
           </ul>
         </section>
 
-        <section class="mt-8 rounded-[var(--tracer-radius-surface)] border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-950" aria-labelledby="manage-students-title">
-          <div class="border-b border-slate-200 px-6 py-5 dark:border-slate-800">
+        <section class="mt-8 tracer-panel p-4" aria-labelledby="manage-students-title">
+          <div>
             <div>
               <h2 id="manage-students-title" class="text-2xl font-semibold">{{ t('classroom.manageStudents') }}</h2>
             </div>
           </div>
-          <p v-if="members.length === 0" class="px-6 py-8 text-sm text-slate-500 dark:text-slate-400">
+          <p v-if="members.length === 0" class="mt-3 text-sm text-muted">
             {{ t('classroom.noStudents') }}
           </p>
-          <ul v-else class="divide-y divide-slate-200 dark:divide-slate-800">
-            <li v-for="member in members" :key="member.userId" class="flex items-center justify-between gap-4 px-6 py-4">
-              <p class="min-w-0 truncate font-semibold">{{ member.displayName }}</p>
-              <UButton color="primary" variant="soft"
+          <ul v-else class="mt-3 grid gap-2">
+            <li v-for="member in members" :key="member.userId" class="flex items-center justify-between gap-3 rounded-(--tracer-radius-control) bg-default p-3">
+              <p class="min-w-0 truncate">{{ member.displayName }}</p>
+              <AppButton ui
                 type="button"
-                class="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-[var(--tracer-radius-control)] border border-red-600 bg-white text-red-700 transition hover:bg-red-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500 dark:border-red-500 dark:bg-slate-950 dark:text-red-300 dark:hover:bg-red-950/30"
+                class="inline-flex h-10 shrink-0 items-center justify-center border border-red-600 bg-white text-red-700 transition hover:bg-red-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500 dark:border-red-500 dark:bg-slate-950 dark:text-red-300 dark:hover:bg-red-950/30"
                 :aria-label="`${t('classroom.removeStudent')}: ${member.displayName}`"
                 @click="requestStudentRemoval(member)"
               >
-                <svg viewBox="0 0 24 24" class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
-                  <path stroke-linecap="round" stroke-linejoin="round" d="M4 7h16M9 7V4h6v3m-8 0 1 13h8l1-13M10 11v5m4-5v5" />
-                </svg>
-              </UButton>
+                {{ t('common.remove') }}
+              </AppButton>
             </li>
           </ul>
         </section>
