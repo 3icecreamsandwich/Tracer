@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import Pencil from '@lucide/vue/dist/esm/icons/pencil.mjs'
 import Check from '@lucide/vue/dist/esm/icons/check.mjs'
-import { colors, parseAvatar } from '~/src/utils/avatar'
+import { avatarStyle, colors, parseAvatar } from '~/src/utils/avatar'
 import { accountAvatar, accountName, refreshAvatar, saveAvatar } from '~/src/composables/avatars'
 
 defineProps<{ name: string }>()
@@ -47,14 +47,14 @@ async function save() {
           Use initials
         </button>
         <div class="grid grid-cols-6 gap-3">
-          <button v-for="n in 12" :key="n" type="button" :aria-label="'Design ' + n" :aria-pressed="draft.design === n"
+          <button v-for="n in 12" :key="n" type="button" :aria-label="avatarStyle(n) + ' ' + ((n - 1) % 3 + 1)" :aria-pressed="draft.design === n"
             class="rounded-full aria-pressed:ring-2 ring-primary ring-offset-2" @click="draft.design = n">
             <UserAvatar :name="accountName || name" :path="'dicebear:' + n + ':' + draft.color" class="w-full" />
           </button>
         </div>
         <div class="grid grid-cols-6 gap-3 border-t border-default pt-5">
           <button v-for="([label, hex], i) in colors" :key="hex" type="button" :aria-label="label" :aria-pressed="draft.color === i"
-            class="grid aspect-square place-items-center rounded-full text-white" :style="{ backgroundColor: '#' + hex }" @click="draft.color = i">
+            class="grid aspect-square place-items-center rounded-full text-slate-800 ring-1 ring-black/5" :style="{ backgroundColor: '#' + hex }" @click="draft.color = i">
             <Check v-if="draft.color === i" class="size-5" />
           </button>
         </div>

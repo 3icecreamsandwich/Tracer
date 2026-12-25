@@ -1,11 +1,25 @@
 import { createAvatar } from '@dicebear/core'
+import * as identicon from '@dicebear/identicon'
+import * as rings from '@dicebear/rings'
+import * as thumbs from '@dicebear/thumbs'
 import * as initials from '@dicebear/initials'
 import * as shapes from '@dicebear/shapes'
 
+// Stored color indices are stable. Each palette pairs a pastel with ink and an accent.
 export const colors = [
-  ['Indigo', '5146ba'], ['Ocean', '0369a1'], ['Teal', '047857'],
-  ['Amber', 'b45309'], ['Rose', 'be2955'], ['Plum', '9234a1'],
+  ['Periwinkle', 'e7eaff', '45388c', '9694ec'],
+  ['Sky', 'dcefff', '20547d', '77b7eb'],
+  ['Mint', 'e3f2db', '305c36', '87c596'],
+  ['Butter', 'fff5c4', '6b5000', 'efbd51'],
+  ['Blush', 'fce7e5', '913d51', 'ef919c'],
+  ['Peach', 'ffe8d7', '894100', 'f4ac60'],
 ] as const
+
+const styles = ['Shapes', 'Rings', 'Identicon', 'Thumbs'] as const
+
+export function avatarStyle(design: number) {
+  return styles[Math.floor((design - 1) / 3)]
+}
 
 export function parseAvatar(path?: string | null) {
   const match = /^dicebear:([0-9]|1[0-2]):([0-5])$/.exec(path ?? '')
@@ -14,13 +28,24 @@ export function parseAvatar(path?: string | null) {
 
 export function avatarImage(name: string, path?: string | null) {
   const { design, color } = parseAvatar(path)
-  const backgroundColor = [colors[color]![1]]
-  return design
-    ? createAvatar(shapes, {
-        seed: 'tracer-' + design, backgroundColor,
-        shape1Color: ['ffffff'], shape2Color: ['ffda85'], shape3Color: ['98eff0'],
+  const [, background, ink, accent] = colors[color]!
+  const options = { seed: 'tracer-' + design, backgroundColor: [background] }
+  switch (avatarStyle(design)) {
+    case 'Shapes':
+      return createAvatar(shapes, {
+        ...options, shape1Color: [ink], shape2Color: [accent], shape3Color: ['ffffff'],
       }).toDataUri()
-    : createAvatar(initials, {
-        seed: /\p{L}/u.test(name) ? name : 'U', backgroundColor, fontWeight: 600,
+    case 'Rings':
+      return createAvatar(rings, { ...options, ringColor: [ink], scale: 80 }).toDataUri()
+    case 'Identicon':
+      return createAvatar(identicon, { ...options, rowColor: [ink], scale: 66 }).toDataUri()
+    case 'Thumbs':
+      return createAvatar(thumbs, {
+        ...options, shapeColor: [accent], eyesColor: [ink], mouthColor: [ink],
       }).toDataUri()
+    default:
+      return createAvatar(initials, {
+        ...options, seed: /\p{L}/u.test(name) ? name : 'U', textColor: [ink], fontWeight: 600,
+      }).toDataUri()
+  }
 }
