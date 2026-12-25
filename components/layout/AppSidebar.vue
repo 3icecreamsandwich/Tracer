@@ -152,6 +152,7 @@ const links = [
     icon: PencilSparkles,
     tone: "orange",
   },
+  { label: "Scrollist", to: "/scrollist", icon: Clapperboard, tone: "orange" },
   {
     label: "nav.requestSet",
     to: "https://docs.google.com/forms/d/1CH-rdYNHYnsAdiDxbdfZIoAkVE6pYZ0tzP8t0fcyn00/",
@@ -166,7 +167,6 @@ const links = [
   },
   { label: "nav.insights", to: "/insights", icon: Lightbulb, tone: "purple" },
   { label: "nav.publicSets", to: "/public-sets", icon: Globe, tone: "purple" },
-  { label: "Scrollist", to: "/scrollist", icon: Clapperboard, tone: "purple" },
 ] as const
 
 const tileColors: Record<string, string> = {

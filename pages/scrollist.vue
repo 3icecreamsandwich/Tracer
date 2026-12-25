@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import X from '@lucide/vue/dist/esm/icons/x.mjs'
 import ArrowRight from '@lucide/vue/dist/esm/icons/arrow-right.mjs'
+import { loadPlayerAPI } from '~/src/composables/scrollist-player'
 import { loadClips, makeFeed, type Card } from '~/src/composables/scrollist'
 
 const suggestions = [
@@ -33,6 +34,8 @@ async function start() {
   add(draft.value)
   if (!topics.value.length) return
   loading.value = true
+  // Resolve the player API in parallel with topic discovery.
+  void loadPlayerAPI().catch(() => {})
   error.value = ''
   try {
     const results = await Promise.allSettled(topics.value.map(topic => loadClips(topic, controller.signal)))
@@ -41,7 +44,7 @@ async function start() {
     if (!groups.length) throw failed?.reason
     owner.value = groups[0]!.owner
     cards.value = makeFeed(groups)
-    if (!cards.value.length) error.value = failed?.reason?.message || 'No short videos found. Try a broader topic.'
+    if (!cards.value.length) error.value = failed?.reason?.message || 'No YouTube Shorts found. Try a broader topic.'
     else if (failed || groups.some(group => !group.clips.length)) error.value = 'Some topics have no available videos.'
     window.scrollTo(0, 0)
   } catch (reason) {
@@ -58,10 +61,10 @@ async function start() {
       What do you<br> want to study?
     </h1>
     <p class="text-center text-[17px] text-muted">Pick a few topics for a feed of short videos and quizzes.</p>
-    <form class="rounded-2xl bg-muted p-4" @submit.prevent="add(draft)">
+    <form class="rounded-[12px] p-4" @submit.prevent="add(draft)">
       <div v-if="topics.length" class="mb-3 flex flex-wrap gap-2">
         <button v-for="(topic, index) in topics" :key="topic" type="button" :disabled="loading"
-          class="flex max-w-full items-center gap-3 rounded-full bg-gray-200/70 px-3 py-2 text-sm font-medium dark:bg-gray-700"
+          class="flex max-w-full items-center gap-3 rounded-full bg-muted px-3 py-2 text-sm font-normal!"
           :aria-label="'Remove ' + topic" @click="topics.splice(index, 1)">
           <span class="wrap-anywhere">{{ topic }}</span><X :size="14" class="shrink-0" />
         </button>
@@ -69,7 +72,7 @@ async function start() {
       <div class="flex gap-2.5">
         <input v-model="draft" :disabled="loading || topics.length >= 5" maxlength="100" aria-label="Study topic"
           :placeholder="topics.length >= 5 ? 'Up to five topics' : 'Add a topic, e.g. geometric series'"
-          class="h-12 min-w-0 flex-1 rounded-[10px] bg-gray-200/70 px-3.5 text-[15px] dark:bg-gray-700">
+          class="h-12 min-w-0 flex-1 rounded-[10px] bg-muted px-3.5 text-[15px]">
         <button :disabled="loading || !draft.trim() || topics.length >= 5" class="action">Add</button>
       </div>
     </form>
@@ -78,8 +81,8 @@ async function start() {
       <button v-for="[topic, subject] in suggestions" :key="topic" class="flex min-h-[84px] flex-col justify-center gap-1 rounded-[14px] bg-muted p-3 text-left hover:bg-elevated"
         :aria-pressed="selected(topic) >= 0" :disabled="loading || (topics.length >= (draft.trim() ? 4 : 5) && selected(topic) < 0)"
         @click="selected(topic) >= 0 ? topics.splice(selected(topic), 1) : add(topic)">
-        <span class="text-sm font-[650]">{{ selected(topic) >= 0 ? '✓' : '+' }} {{ topic }}</span>
-        <span class="text-[13px] text-muted">{{ subject }}</span>
+        <span class="flex items-center gap-1 text-sm font-[650]"><AppIcon :name="selected(topic) >= 0 ? 'check' : 'plus'" :size="14" /> {{ topic }}</span>
+        <span class="text-[13px] font-normal! text-muted">{{ subject }}</span>
       </button>
     </div>
     <p v-if="error" role="alert" class="text-sm text-error">{{ error }}</p>

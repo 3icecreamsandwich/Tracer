@@ -598,7 +598,8 @@ textarea[data-slot="base"] {
   border-radius: var(--tracer-radius-surface);
   background: var(--ui-bg-muted);
 }
-[data-slot="content"][role="dialog"],
+[role="dialog"],
+[role="alertdialog"],
 .tracer-chat-panel {
   border-radius: var(--tracer-radius-surface);
   border: 0;

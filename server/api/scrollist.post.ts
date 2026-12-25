@@ -2,12 +2,7 @@ import { createError, defineEventHandler, readBody } from 'h3'
 import { authenticatedWebContext } from '../utils/web-auth'
 import { webBindings } from '../utils/web-config'
 
-type Video = {
-  id: string
-  snippet: { title: string; channelTitle: string; liveBroadcastContent: string }
-  status: { embeddable: boolean; privacyStatus: string }
-  contentDetails: { duration: string; contentRating?: { ytRating?: string } }
-}
+import { selectShorts, type Video } from '../utils/scrollist'
 
 async function youtube<T>(key: string, endpoint: string, params: Record<string, string>): Promise<T> {
   const response = await fetch('https://www.googleapis.com/youtube/v3/' + endpoint + '?' + new URLSearchParams(params), {
@@ -28,26 +23,19 @@ async function youtube<T>(key: string, endpoint: string, params: Record<string, 
 // Cache only public metadata. Never include the request, credentials or user ID in the cache.
 const search = defineCachedFunction(async (topic: string, language: string, key: string) => {
   const results = await youtube<{ items: { id: { videoId: string } }[] }>(key, 'search', {
-    part: 'snippet', type: 'video', q: topic + ' explained', videoDuration: 'short',
+    part: 'snippet', type: 'video', q: topic + ' #shorts', videoDuration: 'short',
     videoEmbeddable: 'true', videoSyndicated: 'true', safeSearch: 'strict',
-    maxResults: '25', relevanceLanguage: language, fields: 'items(id/videoId)',
+    maxResults: '50', relevanceLanguage: language, fields: 'items(id/videoId)',
   })
   const ids = results.items.map(item => item.id.videoId)
   if (!ids.length) return []
   const details = await youtube<{ items: Video[] }>(key, 'videos', {
-    part: 'snippet,contentDetails,status', id: ids.join(','),
+    part: 'snippet,contentDetails,status,player,statistics',
+    fields: 'items(id,snippet(title,channelTitle,publishedAt,liveBroadcastContent,tags,description),status(embeddable,privacyStatus,containsSyntheticMedia),contentDetails(duration,contentRating/ytRating),player(embedWidth,embedHeight),statistics(viewCount,likeCount))', maxHeight: '720', id: ids.join(','),
   })
-  const videos = new Map(details.items.map(video => [video.id, video]))
-  return ids.flatMap(id => {
-    const video = videos.get(id)
-    if (!video || !video.status.embeddable || video.status.privacyStatus !== 'public' ||
-        video.snippet.liveBroadcastContent !== 'none' || video.contentDetails.contentRating?.ytRating === 'ytAgeRestricted') return []
-    const duration = /^PT(?:(\d+)M)?(?:(\d+)S)?$/.exec(video.contentDetails.duration)
-    if (!duration || Number(duration[1] || 0) * 60 + Number(duration[2] || 0) > 180) return []
-    return [{ id, title: video.snippet.title, channel: video.snippet.channelTitle }]
-  })
+  return selectShorts(ids, details.items)
 }, {
-  name: 'scrollist', maxAge: 86400, swr: false,
+  name: 'scrollist-ranked-shorts', maxAge: 86400, swr: false,
   getKey: (topic, language) => language + '-' + encodeURIComponent(topic),
 })
 
