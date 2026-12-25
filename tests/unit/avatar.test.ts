@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { avatarImage, parseAvatar } from '../../src/utils/avatar'
+import { avatarImage, colors, parseAvatar } from '../../src/utils/avatar'
 import { PGlite } from '@electric-sql/pglite'
 import { readFileSync } from 'node:fs'
 
@@ -19,6 +19,7 @@ it('renders all choices distinctly and keeps abstract designs stable across name
       expect(parseAvatar(path)).toEqual({ design, color })
       const image = avatarImage('Ada', path)
       if (design) expect(avatarImage('Grace', path)).toBe(image)
+      expect(decodeURIComponent(image)).toContain('#' + colors[color]![1])
       images.add(image)
     }
   }
