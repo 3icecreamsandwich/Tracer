@@ -16,9 +16,6 @@ const modes = [
   { key: 'learn', label: 'Practice', icon: Dumbbell, color: 'var(--tracer-card-red)' },
   { key: 'chat', label: 'Chat', icon: MessageSquare, color: 'var(--tracer-card-orange)' },
 ] as const
-const authorInitials = computed(() =>
-  (props.set.author ?? '').trim().split(/\s+/).slice(0, 2).map((word) => word[0]).join('').toUpperCase(),
-)
 const modePath = (mode: typeof modes[number]['key']) => mode === 'chat'
   ? `${props.set.to}?mode=chat`
   : `/set/${props.set.id}-${mode}${props.set.published ? '?published=1' : ''}`
@@ -38,9 +35,7 @@ const modePath = (mode: typeof modes[number]['key']) => mode === 'chat'
     </div>
     <footer class="flex min-h-7 items-center justify-between gap-2">
       <div v-if="set.author" class="flex min-w-0 items-center gap-1.5 text-[13px] text-muted">
-        <span class="flex size-6.5 shrink-0 items-center justify-center rounded-full bg-tracer-avatar font-semibold text-tracer-avatar-text" aria-hidden="true">
-          {{ authorInitials }}
-        </span>
+        <UserAvatar :name="set.author" :own="!set.published" :publisher="set.published ? set.id : undefined" class="size-6.5" />
         <span class="truncate">{{ set.author }}</span>
       </div>
       <div v-if="set.kind === 'set'" class="library-card__actions relative z-1 ml-auto flex shrink-0 items-center gap-2" data-card-actions @pointerdown.stop @click.stop>

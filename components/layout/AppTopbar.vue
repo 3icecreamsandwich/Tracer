@@ -91,10 +91,7 @@
       </div>
 
       <AppButton to="/settings" color="secondary" :aria-label="t('nav.settings')" class="topbar-settings shrink-0">
-        <span class="flex size-6.5 items-center justify-center rounded-full bg-tracer-avatar text-[13px] font-semibold text-tracer-avatar-text">
-          <LoadingSpinner v-if="!avatarText" size="sm" :show-label="false" />
-          <template v-else>{{ avatarText }}</template>
-        </span>
+        <UserAvatar own :name="avatarText" class="size-6.5" />
         <span class="hidden md:inline">{{ t("nav.settings") }}</span>
       </AppButton>
 
@@ -123,6 +120,7 @@
 </template>
 
 <script setup lang="ts">
+import { refreshAvatar } from '~/src/composables/avatars'
 import { computed, onMounted, ref } from "vue"
 import { isWebPreviewRuntime } from "~/src/composables/platform/web"
 import {
@@ -362,8 +360,7 @@ async function loadAvatarText() {
 
   try {
     const profile = await loadAppProfileOnce()
-    avatarText.value = profile?.name?.trim().split(/\s+/).slice(0, 2)
-      .map(part => part[0]).join('').toUpperCase() || "U"
+    avatarText.value = profile?.name?.trim() || "U"
   } catch {
     avatarText.value = "U"
   }
@@ -380,6 +377,7 @@ onMounted(() => {
   window.addEventListener("tracer:search-items-changed", invalidateSearchItems)
   window.addEventListener("tracer:focus-search", focusSearch)
   void loadAvatarText()
+  void refreshAvatar().catch(() => {})
 })
 
 onBeforeUnmount(() => {

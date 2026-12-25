@@ -138,8 +138,8 @@
             </div>
             <p v-if="recentProgress.length === 0" class="mt-3 py-2 text-sm text-muted">{{ t('classroom.noActivity') }}</p>
             <ul v-else class="mt-3">
-              <li v-for="(row, index) in recentProgress" :key="row.attemptId ?? undefined" class="tracer-dashboard-row">
-                <span aria-hidden="true" class="tracer-dashboard-icon text-xs font-semibold" :class="classTones[(index + 3) % classTones.length]">{{ initials(row.displayName) }}</span>
+              <li v-for="row in recentProgress" :key="row.attemptId ?? undefined" class="tracer-dashboard-row">
+                <UserAvatar :name="row.displayName" :student="row.studentId" class="size-10" />
                 <div class="min-w-0 flex-1">
                   <p class="truncate font-semibold">{{ row.displayName }}</p>
                   <p class="truncate text-sm text-muted">{{ row.assignmentTitle }} · {{ modeLabel(row.mode) }}</p>
@@ -240,9 +240,6 @@ watchEffect((onCleanup) => {
   onCleanup(() => observer.disconnect())
 }, { flush: 'post' })
 
-function initials(name: string) {
-  return name.trim().split(/\s+/).slice(0, 2).map(part => Array.from(part)[0] ?? '').join('').toLocaleUpperCase()
-}
 
 const selectedClass = computed(() => classes.value.find((item) => item.id === selectedClassId.value) ?? null)
 const progressSummary = computed(() => summarizeClassProgress(progressRows.value))
