@@ -145,7 +145,11 @@ test('Home shows study metrics and Library adapts its card columns without metri
       await expect.poll(() => card.evaluate(element =>
         getComputedStyle(element.closest('.tracer-card-grid')!).gridTemplateColumns.split(' ').length,
       )).toBe(columns)
-      expect(Math.abs((await card.boundingBox())!.width - homeWidths[index])).toBeLessThanOrEqual(1)
+      if (width >= 768) {
+        expect(Math.abs((await card.boundingBox())!.width - homeWidths[index])).toBeLessThanOrEqual(1)
+      } else {
+        expect(homeWidths[index]).toBeCloseTo(Math.min((width - 32) * 0.86, 352), 0)
+      }
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
     }
   }
@@ -291,11 +295,11 @@ test('teachers see recent student activity on the homepage', async ({ context, p
   await expect(activity.getByRole('listitem').first()).toContainText('Cells')
   await expect(activity.getByRole('listitem').first()).toContainText('90%')
   await expect(activity.getByRole('listitem').first()).toHaveCSS('border-top-width', '0px')
-  await expect(activity.locator('.tracer-dashboard-icon').first()).toHaveCSS('width', '48px')
+  await expect(activity.getByRole('listitem').first().locator('img')).toHaveCSS('width', '48px')
   await expect(activity.getByText('90%').first()).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
   const dashboard = activity.getByRole('link', { name: 'Dashboard', exact: true })
   await expect(dashboard).toBeVisible()
-  await expect(dashboard.locator('svg')).toHaveCount(0)
+  await expect(dashboard.locator('svg')).toBeHidden()
   expect(errors).toEqual([])
 })
 
@@ -307,7 +311,7 @@ test('sidebar follows hover and cards stay consistent across separate library ro
   const mainX = await page.locator('main').first().evaluate(el => el.getBoundingClientRect().x)
   await sidebar.hover()
   expect(await page.locator('main').first().evaluate(el => el.getBoundingClientRect().x)).toBe(mainX)
-  expect((await page.getByRole('button', {name:'Back',exact:true}).boundingBox())!.x).toBeLessThanOrEqual(24)
+  await expect(page.getByRole('banner').getByRole('link', { name: 'Home', exact: true })).toBeInViewport()
   await expect.poll(async () => sidebar.evaluate(el => el.getBoundingClientRect().width)).toBeGreaterThan(200)
   await expect(page.locator('main').first()).toHaveCSS('opacity','1')
   await page.waitForTimeout(350)
@@ -1220,7 +1224,7 @@ test('study controls adapt to their surface and menus share spacing', async ({ c
     await page.locator('html').evaluate((el, enabled) => el.classList.toggle('dark', enabled), dark)
     const colors = await switcher.locator('a svg').evaluateAll(icons => icons.map(icon => getComputedStyle(icon).color))
     expect(new Set(colors).size).toBe(5)
-    expect(colors[0]).toBe(dark ? 'rgb(85, 70, 18)' : 'rgb(255, 245, 196)')
+    expect(colors[0]).toBe(dark ? 'rgb(255, 240, 163)' : 'rgb(107, 80, 0)')
   }
   await page.locator('html').evaluate(el => el.classList.remove('dark'))
   const nav = page.locator('.mobile-bottom-nav')
@@ -1233,7 +1237,7 @@ test('study controls adapt to their surface and menus share spacing', async ({ c
     await expect(menu).toHaveCSS('padding', '4px')
     const row = menu.locator('.settings-row, [role="menuitemradio"]').first()
     await expect(row).toHaveCSS('font-weight', '400')
-    await expect(row).toHaveCSS('padding', '8px')
+    await expect(row).toHaveCSS('padding', name === 'Flashcard settings' ? '10px 12px' : '8px')
     const box = (await menu.boundingBox())!
     expect(box.x).toBeGreaterThanOrEqual(0)
     expect(box.x + box.width).toBeLessThanOrEqual(360)

@@ -115,20 +115,21 @@ test('Back returns from direct set links and preserves in-app history', async ({
   }]])
   await signInFixture(context, page, owner, rows)
   const setPath = 'set/' + id
-  const back = page.locator('.desktop-back').getByRole('button', { name: 'Back', exact: true })
+  const back = () => page.keyboard.press('Control+ArrowLeft')
   const setTitle = page.getByRole('heading', { name: 'Back navigation fixture', exact: true })
 
   for (const subpage of ['edit', 'results?mode=learn&correct=1&attempted=1']) {
     await page.goto(setPath + '/' + subpage)
     await expect.poll(() => page.evaluate(() => window.history.state?.back)).toBeNull()
-    await back.click()
+    await expect(page.getByRole('banner')).toBeVisible()
+    await back()
     await expect(page).toHaveURL(new RegExp('/' + setPath + '$'))
     await expect(setTitle).toBeVisible()
   }
 
   await page.getByRole('link', { name: 'Edit', exact: true }).click()
   await expect(page).toHaveURL(new RegExp('/' + setPath + '/edit$'))
-  await back.click()
+  await back()
   await expect(page).toHaveURL(new RegExp('/' + setPath + '$'))
   await expect.poll(() => page.evaluate(() => window.history.state?.forward)).toContain('/edit')
 })

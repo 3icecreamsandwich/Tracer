@@ -67,7 +67,7 @@ defineExpose({
   border-radius: var(--app-button-radius, 12px) !important;
 }
 
-.tracer-button-primary[data-slot="base"] {
+.tracer-button-primary[data-slot="base"]:not(:disabled) {
   background: var(--tracer-button-primary);
   color: var(--tracer-button-primary-text) !important;
 }
