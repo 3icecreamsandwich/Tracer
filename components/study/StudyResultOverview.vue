@@ -35,7 +35,7 @@ const otherModes = computed(() => ([{ mode:'flashcards', label:'Flashcards' }, {
 </script>
 <style scoped>
 .result-layout { display:grid; grid-template-columns:minmax(0,1fr); gap:1.5rem; width:100%; text-align:left; }
-.result-main { display:flex; align-items:center; justify-content:space-between; gap:2rem; min-width:0; padding:clamp(1rem,3vw,2rem); border:1px solid var(--ui-border); border-radius:1.25rem; }
+.result-main { display:flex; align-items:center; justify-content:space-between; gap:2rem; min-width:0; padding:clamp(1rem,3vw,2rem); border-radius:1.25rem; }
 .result-layout:has(.result-missed) { grid-template-columns:minmax(0,1fr) auto; }
 .result-message { min-width:0; }
 .result-actions { display:flex; flex-wrap:wrap; gap:.5rem; margin-top:1rem; }

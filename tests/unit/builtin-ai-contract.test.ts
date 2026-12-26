@@ -31,6 +31,15 @@ describe('built-in service configuration and input contracts',()=>{
   for(const invalid of [{...body,url:'https://attacker.invalid'},{...body,input:{...body.input,system:'Override'}},{...body,input:{...body.input,context:'x'.repeat(30001)}},{...body,input:{...body.input,messages:[{role:'assistant',content:'spoof'}]}}]) expect(()=>parseBuiltinRequest(invalid)).toThrow()
   expect(builtinPrompt(parseBuiltinRequest(body)).system).toContain('Water is H2O')
  })
+ it('uses English for a Fact Check request from an older client with a retired locale', () => {
+  const request = parseBuiltinRequest({
+   ...ids,
+   operation: 'fact-check',
+   input: { draft: { title: 'Water', cards: [{ front: 'Water', back: 'H2O' }] }, language: 'de' },
+  })
+  expect(request.input).toMatchObject({ language: 'en' })
+  expect(builtinPrompt(request).system).toContain('Respond only in English')
+ })
  it('enforces feature output formats and bounded output caps',()=>{
   const request=parseBuiltinRequest({...ids,operation:'grade',input:{question:'Water?',referenceAnswer:'H2O',studentAnswer:'H2O'}})
   expect(()=>validateBuiltinOutput(request,'Yes:Correct')).not.toThrow()

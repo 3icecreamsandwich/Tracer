@@ -19,7 +19,13 @@
         <div class="flex flex-wrap items-center gap-1.5">
           <AppButton color="secondary" aria-label="Delete all inputs" :disabled="busy || factCheckBusy" @click="clearInputsOpen = true"><AppIcon name="trash" /></AppButton>
           <AppButton color="secondary" aria-label="Import" :disabled="busy || factCheckBusy" @click="openImport"><AppIcon name="file-input" /></AppButton>
-          <AppButton color="secondary" :disabled="busy || factCheckBusy" @click="onFactCheck"><LoadingSpinner v-if="factCheckBusy" size="sm" :label="t('factCheck.loading')" /><template v-else>{{ t('factCheck.title') }}</template></AppButton>
+          <AppButton color="secondary" :aria-label="t('factCheck.title')" :title="t('factCheck.title')" :disabled="busy || factCheckBusy" @click="onFactCheck">
+            <LoadingSpinner v-if="factCheckBusy" size="sm" :label="t('factCheck.loading')" />
+            <template v-else>
+              <AppIcon name="certificate" class="md:hidden" />
+              <span class="hidden md:inline">{{ t('factCheck.title') }}</span>
+            </template>
+          </AppButton>
           <AppButton ui variant="solid"
             type="button"
 
@@ -27,7 +33,7 @@
             @click="onCreate"
            size="md">
             <LoadingSpinner v-if="busy" size="sm" />
-            <template v-else>{{ t('common.create') }}</template>
+            <template v-else><MobileActionLabel icon="check">{{ t('common.create') }}</MobileActionLabel></template>
           </AppButton>
         </div>
       </div>
@@ -114,7 +120,7 @@
           @click="appendCardAndFocus(cards.length)"
         >
           <AppIcon name="plus" />
-          {{ t('create.addCard') }}
+          <span class="max-md:sr-only">{{ t('create.addCard') }}</span>
         </AppButton>
       </section>
     </div>

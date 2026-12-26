@@ -93,7 +93,16 @@ export function createFlashcardSwipe(options: {
   return {
     onTouchStart(event: TouchEvent) {
       const touch = event.touches[0]
-      start = touch ? { x: touch.clientX, y: touch.clientY } : null
+      start = event.touches.length === 1 && touch ? { x: touch.clientX, y: touch.clientY } : null
+    },
+    onTouchMove(event: TouchEvent) {
+      if (event.touches.length !== 1) start = null
+      const touch = event.touches[0]
+      if (!start || !touch) return null
+      const dx = touch.clientX - start.x
+      const dy = touch.clientY - start.y
+      if (Math.abs(dx) < 6 || Math.abs(dx) <= Math.abs(dy) * 1.25) return null
+      return { dx, dy }
     },
     onTouchEnd(event: TouchEvent) {
       const touch = event.changedTouches[0]

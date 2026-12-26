@@ -1,13 +1,11 @@
+import { usePracticeRun } from "./study/use-practice-run"
+import { createStudyModelResolver } from "./study/study-model-resolver"
 import Copy from "@lucide/vue/dist/esm/icons/copy.mjs"
 import Dumbbell from "@lucide/vue/dist/esm/icons/dumbbell.mjs"
 import Grid2X2 from "@lucide/vue/dist/esm/icons/grid-2x2.mjs"
 import MessageSquare from "@lucide/vue/dist/esm/icons/message-square.mjs"
 import BookOpen from "@lucide/vue/dist/esm/icons/book-open.mjs"
 
-import {
-  generatePracticeQuestionsText,
-  mixPracticeQuestions,
-} from "~/src/composables/ai/practice"
 import { studyStorageOwner } from "~/src/composables/platform/web"
 
 import { isWebPreviewRuntime } from "~/src/composables/platform/web"
@@ -25,7 +23,6 @@ import { loadAppSettingsOnce } from "~/src/composables/app-settings-cache"
 import { navigateBack } from "~/src/composables/navigation/app-navigation"
 import { useLockSession } from "~/src/composables/lock-session"
 import {
-  createChatsRepo,
   createFlashcardProgressRepo,
   createLinkedFoldersRepo,
   createSettingsRepo,
@@ -38,56 +35,16 @@ import type {
   FlashcardSet,
   LinkedFolder,
   Term,
-  SavedChatListItem,
-  SavedChatPayload,
   Uuid,
 } from "~/src/composables/db/types"
 import { hasTauriRuntime } from "~/src/composables/tauri"
-import {
-  loadPracticeProgress,
-  savePracticeProgress,
-  type PracticeProgress,
-} from "~/src/composables/practice-progress"
-import {
-  generateLearnQuestionsWithFallback,
-  type LearnQuestion,
-  type LearnQuestionKind,
-} from "~/src/composables/learn/generator"
-import {
-  createPracticePresentation,
-  practiceQuestionPrompt,
-  type PracticeChoiceFeedback,
-  type PracticeChoiceValue,
-} from "~/src/composables/learn/presentation"
-import {
-  buildGroundedChatSystemPrompt,
-  normalizeGeneratedChatTitle,
-  streamGroundedChatText,
-  streamWebPreviewMockChatAnswer,
-  takeRecentChatMessages,
-  type ChatMessage,
-} from "~/src/composables/ai/chat"
-import { createChatRevealQueue } from "~/src/composables/ai/chat-reveal"
-import {
-  generateMatchTiles,
-  type MatchTile,
-} from "~/src/composables/match/generator"
-import {
-  formatMatchTime,
-  MATCH_DURATION_MS,
-} from "~/src/composables/match/timer"
+import { useSetChat } from "./study/use-set-chat"
+import { useMatchRun } from "./study/use-match-run"
 import {
   normalizeAiError,
   aiErrorForMissingDefaultModel,
-  isAiErrorCandidate,
   type AiErrorUx,
 } from "~/src/composables/ai/ux-errors"
-import {
-  gradeWebPreviewWrittenAnswer,
-  gradeWrittenAnswer,
-  type WrittenAnswerGrade,
-  type WrittenAnswerGradeInput,
-} from "~/src/composables/ai/written-answer-grader"
 import { useAppLanguage } from "~/src/composables/language"
 import { createWebPreviewDemoSet } from "~/src/composables/demo-content"
 import {
@@ -95,12 +52,8 @@ import {
   syncLinkedFolder,
   unlinkFolder,
 } from "~/src/composables/generate/linked-folders/sync"
-import {
-  beginAssignedAttempt,
-  completeAssignedAttempt,
-  parseAssignedAssignmentId,
-} from "~/src/composables/assignment-progress"
-import { type AssignedMatchLeaderboardEntry } from "~/src/composables/classrooms"
+import { parseAssignedAssignmentId } from "~/src/composables/assignment-progress"
+import { useStudySession } from "./study/use-study-session"
 import { createRandomSeed } from "~/src/composables/random"
 import {
   readWebFlashcardFrontPreference,
@@ -113,7 +66,6 @@ import {
   createFlashcardMotion,
   createFlashcardSwipe,
 } from "~/src/composables/cards/flashcard-motion"
-import { recordStudySession } from "~/src/composables/study-insights"
 import { createFlashcardRun } from "~/src/composables/cards/flashcard-run"
 import {
   getCardReviews,
@@ -172,8 +124,6 @@ export function useSetViewer(props: SetViewerProps) {
     () =>
       isPublicSet.value || isWebPreviewRuntime() || route.params.id === "demo",
   )
-
-  type TrackedSetMode = Exclude<SetMode, "chat">
 
   const assignedAssignmentId = computed(() =>
     isPublicSet.value ? null : parseAssignedAssignmentId(route.query.assignment),
@@ -330,108 +280,23 @@ export function useSetViewer(props: SetViewerProps) {
     }
   }
 
-  const assignedScores = reactive<
-    Record<TrackedSetMode, { correct: number; attempted: number }>
-  >({
-    flashcards: { correct: 0, attempted: 0 },
-    learn: { correct: 0, attempted: 0 },
-    match: { correct: 0, attempted: 0 },
-  })
-  let activeAssignedMode: TrackedSetMode | null = null
-  let inlineInsightStartedAt = ""
-  let inlineInsightWrite: Promise<unknown> = Promise.resolve()
-  const matchLeaderboard = ref<AssignedMatchLeaderboardEntry[]>([])
-  const matchLeaderboardLoading = ref(false)
-  const matchLeaderboardError = ref(false)
-
-  async function loadMatchLeaderboard() {
-    const assignmentId = assignedAssignmentId.value
-    if (!assignmentId) return
-    matchLeaderboardLoading.value = true
-    matchLeaderboardError.value = false
-    try {
-      const { listAssignedMatchLeaderboard } =
-        await import("~/src/composables/classrooms")
-      matchLeaderboard.value = await listAssignedMatchLeaderboard(assignmentId)
-    } catch {
-      matchLeaderboardError.value = true
-    } finally {
-      matchLeaderboardLoading.value = false
-    }
-  }
-
-  async function finishInlineAssignedMode(
-    options: {
-      completed?: boolean
-      durationMs?: number
-    } = {},
-  ) {
-    const setId = set.value?.id
-    if (!activeAssignedMode || !setId) return inlineInsightWrite
-    const assignmentId = assignedAssignmentId.value
-    const active = activeAssignedMode
-    activeAssignedMode = null
-    const score = assignedScores[active]
-    const startedAt = inlineInsightStartedAt
-    inlineInsightStartedAt = ""
-    const insightWrite = startedAt
-      ? recordStudySession({
-          setId,
-          mode: active === "learn" ? "practice" : active,
-          startedAt,
-          correct: score.correct,
-          attempted: score.attempted,
-        }).catch((error) => console.warn("Could not save study session", error))
-      : undefined
-    if (insightWrite) {
-      const pending = Promise.all([inlineInsightWrite, insightWrite])
-      inlineInsightWrite = pending
-      void pending.then(() => {
-        if (inlineInsightWrite === pending) inlineInsightWrite = Promise.resolve()
-      })
-    }
-    void completeAssignedAttempt({
-      assignmentId,
-      setId,
-      mode: active === "learn" ? "practice" : active,
-      scoreEarned: score.correct,
-      scorePossible: score.attempted,
-      durationMs: active === "match" ? options.durationMs : undefined,
-      completed: active === "match" ? options.completed === true : true,
-    })
-      .then(() => {
-        if (active === "match" && options.completed) void loadMatchLeaderboard()
-      })
-      .catch((error) => console.warn("Could not submit assigned attempt", error))
-    await inlineInsightWrite
-  }
+  const {
+    matchLeaderboard,
+    matchLeaderboardLoading,
+    matchLeaderboardError,
+    loadMatchLeaderboard,
+    finishInlineAssignedMode,
+    beginInlineAssignedMode: beginStudySession,
+    recordInlineAssignedAnswer,
+    onAssignedPageHide,
+  } = useStudySession(set, assignedAssignmentId)
 
   function beginInlineAssignedMode(nextMode: SetMode) {
-    if (!set.value || nextMode === "chat") return
+    if (nextMode === "chat") return
     if (nextMode === "match" && matchStartedAtMs.value === null) return
-    const trackedMode = nextMode
-    assignedScores[trackedMode] = { correct: 0, attempted: 0 }
-    activeAssignedMode = trackedMode
-    inlineInsightStartedAt = new Date().toISOString()
-    beginAssignedAttempt({
-      assignmentId: assignedAssignmentId.value,
-      setId: set.value.id,
-      mode: trackedMode === "learn" ? "practice" : trackedMode,
-    })
+    beginStudySession(nextMode)
   }
 
-  function recordInlineAssignedAnswer(
-    trackedMode: TrackedSetMode,
-    correct: boolean,
-  ) {
-    if (activeAssignedMode !== trackedMode) return
-    assignedScores[trackedMode].attempted += 1
-    if (correct) assignedScores[trackedMode].correct += 1
-  }
-
-  function onAssignedPageHide() {
-    finishInlineAssignedMode()
-  }
   const studyGuideSetId = ref<Uuid | null>(null)
   const studyGuideUrl = computed(
     () =>
@@ -454,12 +319,9 @@ export function useSetViewer(props: SetViewerProps) {
       return "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-200"
     return "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200"
   })
-  const chatSystemPrompt = computed(() =>
-    set.value ? buildGroundedChatSystemPrompt(set.value) : "",
-  )
-
   const defaultModelId = ref<string | null>(null)
   const fallbackModelIds = ref<string[]>([])
+  const resolveStudyModel = createStudyModelResolver(fallbackModelIds)
   const learnHybridEnabled = ref(false)
 
   const isFlipped = ref(false)
@@ -733,102 +595,37 @@ export function useSetViewer(props: SetViewerProps) {
     viewerButtonEl.value?.focus()
   }
 
-  type UiChatMessage = ChatMessage & { id: string; fullContent?: string }
-
-  const chatMessages = ref<UiChatMessage[]>([])
-  const chatInput = ref("")
-  const chatBusy = ref(false)
-  const chatError = ref<string | null>(null)
-  const chatAbort = shallowRef<AbortController | null>(null)
-  const chatLogEl = ref<HTMLDivElement | null>(null)
-  const chatTextareaEl = ref<{ textareaRef: HTMLTextAreaElement } | null>(null)
-  const activeSavedChatId = ref<Uuid | null>(null)
-  const chatSaveBusy = ref(false)
-  let chatSessionVersion = 0
-  const chatHistoryOpen = ref(false)
-  const chatHistoryBusy = ref(false)
-  const chatHistoryError = ref<string | null>(null)
-  const savedChats = ref<SavedChatListItem[]>([])
-  const chatDeleteTarget = ref<SavedChatListItem | null>(null)
-  const chatDeleteBusy = ref(false)
-
-  const firstChatQuestion = computed(
-    () =>
-      chatMessages.value
-        .find((message) => message.role === "user" && message.content.trim())
-        ?.content.trim() ?? "",
-  )
   const aiError = ref<AiErrorUx | null>(null)
   const aiErrorOpen = ref(false)
   const aiRetryAction = ref<"chat" | "written">("chat")
-  const lastChatText = ref<string | null>(null)
-  const cachedChatModel = shallowRef<{ id: string; model: any } | null>(null)
-  const cachedChatModelPromise = shallowRef<{
-    id: string
-    promise: Promise<any>
-  } | null>(null)
-
-  function updateChatMessage(
-    messageId: string,
-    update: (message: UiChatMessage) => UiChatMessage,
-  ) {
-    const index = chatMessages.value.findIndex(
-      (message) => message.id === messageId,
-    )
-    if (index < 0) return false
-    const current = chatMessages.value[index]
-    if (!current) return false
-    const next = update(current)
-    chatMessages.value = [
-      ...chatMessages.value.slice(0, index),
-      next,
-      ...chatMessages.value.slice(index + 1),
-    ]
-    return true
-  }
-
   const {
-    enqueue: enqueueChatReveal,
-    finish: finishChatRevealStream,
-    flush: flushChatRevealJobs,
-    cancelAll: cancelChatRevealJobs,
-  } = createChatRevealQueue<UiChatMessage>({
-    getMessage: (messageId) =>
-      chatMessages.value.find((message) => message.id === messageId),
-    updateMessage: updateChatMessage,
-    onReveal: () => void nextTick().then(scrollChatToBottom),
+    chatView,
+    persistActiveSavedChat,
+    resetChat,
+    stopChatStream,
+    flushChatRevealJobs,
+    retryChat,
+    warmChatModel,
+    scrollChatToBottom,
+  } = useSetChat({
+    set,
+    isWebPreview,
+    isPublicSet,
+    defaultModelId,
+    resolveModel: resolveStudyModel,
+    showError: showAiError,
+    dismissError: closeAiError,
+    clearError: () => {
+      aiRetryAction.value = "chat"
+      aiError.value = null
+      aiErrorOpen.value = false
+    },
+    showMissingModelError: () => {
+      aiError.value = aiErrorForMissingDefaultModel()
+      aiErrorOpen.value = true
+    },
   })
-
-  async function getCachedChatModel(modelId: string) {
-    const route = [modelId, ...fallbackModelIds.value]
-    const cacheId = route.join("\n")
-    const cached = cachedChatModel.value
-    if (cached?.id === cacheId) return cached.model
-    const existing = cachedChatModelPromise.value
-    const promise =
-      existing?.id === cacheId
-        ? existing.promise
-        : import("~/src/composables/ai/registry")
-            .then(({ resolveAiModel }) => resolveAiModel(route))
-            .finally(() => {
-              if (cachedChatModelPromise.value?.id === cacheId) {
-                cachedChatModelPromise.value = null
-              }
-            })
-    if (existing?.id !== cacheId) {
-      cachedChatModelPromise.value = { id: cacheId, promise }
-    }
-    const model = await promise
-    cachedChatModel.value = { id: cacheId, model }
-    return model
-  }
-
-  function warmChatModel() {
-    if (isWebPreview.value) return
-    const id = defaultModelId.value
-    if (!id) return
-    void getCachedChatModel(id).catch(() => {})
-  }
+  const { chatTextareaEl } = chatView
 
   function showAiError(err: unknown, retryAction: "chat" | "written" = "chat") {
     aiRetryAction.value = retryAction
@@ -840,14 +637,6 @@ export function useSetViewer(props: SetViewerProps) {
     aiErrorOpen.value = false
   }
 
-  async function retryChat() {
-    closeAiError()
-    const text = lastChatText.value
-    if (!text) return
-    chatInput.value = text
-    await sendChat()
-  }
-
   async function retryAiRequest() {
     if (aiRetryAction.value === "written") {
       closeAiError()
@@ -857,72 +646,50 @@ export function useSetViewer(props: SetViewerProps) {
     await retryChat()
   }
 
-  const learnBusy = ref(false)
-  const learnError = ref<string | null>(null)
-
-  const learnRunCounter = ref(0)
-  const learnCursorIndex = ref(0)
-  const learnQuestions = ref<LearnQuestion[]>([])
-  const learnAnswersByQuestionId = ref<Record<string, boolean>>({})
-  const practiceProgressReady = ref(false)
-  const savedPracticeProgressSignature = ref<string | null>(null)
-  const practiceSettingsOpen = ref(false)
-  const practiceSessionChoices = ["practice", "test"] as const
-  const practiceQuestionTypeChoices: {
-    kind: LearnQuestionKind
-    label: string
-  }[] = [
-    { kind: "multiple_choice", label: "Multiple choice" },
-    { kind: "true_false", label: "True / false" },
-    { kind: "written", label: "Written" },
-  ]
-  const practiceSessionMode = ref<"practice" | "test">("practice")
-  const practiceQuestionTypes = reactive<Record<LearnQuestionKind, boolean>>({
-    multiple_choice: true,
-    true_false: true,
-    written: true,
+  const {
+    learnView,
+    practiceProgressReady,
+    handlePracticeEnter,
+    retryPracticeWrittenAnswer,
+    cancelPracticeAnswerFeedback,
+    clearPracticeTimer,
+  } = usePracticeRun({
+    set,
+    baseSeed,
+    defaultModelId,
+    fallbackModelIds,
+    learnHybridEnabled,
+    isPublicSet,
+    isWebPreview,
+    assignedQuery,
+    resolveModel: resolveStudyModel,
+    onAnswer: (correct) => recordInlineAssignedAnswer("learn", correct),
+    onRestart: () => {
+      if (fullscreen.value) beginInlineAssignedMode("learn")
+    },
+    showError: (error) => showAiError(error, "written"),
+    showMissingModelError: () => {
+      aiRetryAction.value = "written"
+      aiError.value = aiErrorForMissingDefaultModel()
+      aiErrorOpen.value = true
+    },
   })
-  const practiceQuestionCount = ref(10)
-  const practiceShuffle = ref(true)
-  const practiceTimed = ref(false)
-  const practiceTimeLimitMinutes = ref(10)
-  const practiceSecondsRemaining = ref(10 * 60)
-  const practiceTimedOut = ref(false)
-  const practiceWrittenAnswer = ref("")
-  const practiceTimerHandle = shallowRef<number | null>(null)
-  const practiceAnswerFeedback = ref<PracticeChoiceFeedback | null>(null)
-  type PracticeWrittenFeedback = WrittenAnswerGrade & {
-    questionId: string
-  }
-  const practiceWrittenFeedback = ref<PracticeWrittenFeedback | null>(null)
-  const lastPracticeWrittenInput = ref<
-    (WrittenAnswerGradeInput & { questionId: string }) | null
-  >(null)
-  const practiceWrittenAbort = shallowRef<AbortController | null>(null)
-  const practiceAnswerBusy = ref(false)
-  const learnIsNavigating = ref(false)
-  const practiceAnswerTransitionId = ref(0)
+  const { initializePracticeRun, learnIsFinished, practiceWrittenFeedback } = learnView
 
-  const matchPairsRequested = 8
-  const matchBusy = ref(false)
-  const matchError = ref<string | null>(null)
-  const matchRunCounter = ref(0)
-  const matchTiles = ref<MatchTile[]>([])
-  const matchStartedAtMs = ref<number | null>(null)
-  const matchEndedAtMs = ref<number | null>(null)
-  const matchElapsedTimeMs = ref(0)
-  const matchTimerHandle = shallowRef<number | null>(null)
-  const matchSelectedTileIds = ref<string[]>([])
-  const matchMatchedPairIds = ref<Set<Uuid>>(new Set())
-  const matchAttemptsCount = ref(0)
-  const matchMissedCounts = ref<Record<string, number>>({})
-  const matchCorrectAttemptsCount = ref(0)
-  const matchMemoryMode = ref(false)
-
-  const matchPairsTarget = computed(() => {
-    const s = set.value
-    const available = s?.terms?.length ?? 0
-    return Math.min(matchPairsRequested, available)
+  const {
+    matchView,
+    matchStartedAtMs,
+    matchMemoryMode,
+    clearMatchTimer,
+    resetMatchStateForRun,
+    matchPrepareTiles,
+    onDocumentMatchPointerDown,
+  } = useMatchRun({
+    set,
+    baseSeed,
+    onStart: () => beginInlineAssignedMode("match"),
+    onAnswer: (correct) => recordInlineAssignedAnswer("match", correct),
+    onFinish: finishInlineAssignedMode,
   })
 
   const isExportOpen = ref(false)
@@ -1267,815 +1034,6 @@ export function useSetViewer(props: SetViewerProps) {
     flip: toggleFlip,
   })
 
-  function matchSeed() {
-    const s = baseSeed.value
-    if (s !== null) return s + matchRunCounter.value
-    return createRandomSeed() ^ (matchRunCounter.value * 2654435761)
-  }
-
-  function clearMatchTimer() {
-    const handle = matchTimerHandle.value
-    if (handle !== null) {
-      window.clearInterval(handle)
-      matchTimerHandle.value = null
-    }
-  }
-
-  function matchComputeElapsedMs(nowMs: number) {
-    const start = matchStartedAtMs.value
-    if (start === null) return 0
-    return Math.max(0, nowMs - start)
-  }
-
-  function matchStop(reason: "completed" | "timeout") {
-    if (matchEndedAtMs.value !== null) return
-    const now = Date.now()
-    matchEndedAtMs.value = now
-    matchElapsedTimeMs.value = matchComputeElapsedMs(now)
-    clearMatchTimer()
-
-    matchSelectedTileIds.value = []
-    matchBusy.value = false
-    void finishInlineAssignedMode({
-      completed: reason === "completed",
-      durationMs: matchElapsedTimeMs.value,
-    })
-    if (reason === "timeout") {
-      // Results should still show in a calm state.
-    }
-  }
-
-  function startMatchTimer() {
-    clearMatchTimer()
-    matchTimerHandle.value = window.setInterval(() => {
-      const now = Date.now()
-      matchElapsedTimeMs.value = matchComputeElapsedMs(now)
-      // Stop if elapsed time reaches 10 minutes
-      if (matchElapsedTimeMs.value >= MATCH_DURATION_MS) {
-        matchElapsedTimeMs.value = MATCH_DURATION_MS
-        matchStop("timeout")
-      }
-    }, 16)
-  }
-
-  function resetMatchStateForRun() {
-    matchError.value = null
-    matchBusy.value = false
-    matchSelectedTileIds.value = []
-    matchMatchedPairIds.value = new Set()
-    matchMissedCounts.value = {}
-    matchAttemptsCount.value = 0
-    matchCorrectAttemptsCount.value = 0
-    matchStartedAtMs.value = null
-    matchEndedAtMs.value = null
-    matchElapsedTimeMs.value = 0
-    clearMatchTimer()
-  }
-
-  function matchPrepareTiles(s: FlashcardSet) {
-    const seed = matchSeed()
-    matchTiles.value = generateMatchTiles(s.terms, {
-      seed,
-      pairCount: matchPairsTarget.value,
-    })
-  }
-
-  function startMatch() {
-    const s = set.value
-    if (!s) return
-    resetMatchStateForRun()
-    matchPrepareTiles(s)
-    if (matchTiles.value.length === 0) {
-      matchError.value = "No cards available."
-      return
-    }
-    matchStartedAtMs.value = Date.now()
-    matchElapsedTimeMs.value = 0
-    beginInlineAssignedMode("match")
-    startMatchTimer()
-  }
-
-  function restartMatchRun() {
-    void finishInlineAssignedMode({ durationMs: matchElapsedTimeMs.value })
-    matchRunCounter.value += 1
-    resetMatchStateForRun()
-    if (set.value) matchPrepareTiles(set.value)
-  }
-
-  function matchIsTileRevealed(tile: MatchTile) {
-    // If memory mode is off, always reveal (show content)
-    if (!matchMemoryMode.value) {
-      return true
-    }
-    // In memory mode, only reveal if matched or selected
-    if (matchMatchedPairIds.value.has(tile.pairId)) return true
-    if (matchSelectedTileIds.value.includes(tile.id)) return true
-    return false
-  }
-
-  function matchTileDisabled(tile: MatchTile) {
-    if (!matchIsRunning.value) return true
-    if (matchEndedAtMs.value !== null) return true
-    if (matchMatchedPairIds.value.has(tile.pairId)) return true
-    if (
-      matchSelectedTileIds.value.length >= 2 &&
-      !matchSelectedTileIds.value.includes(tile.id)
-    )
-      return true
-    return false
-  }
-
-  function matchTileClass(tile: MatchTile) {
-    const matched = matchMatchedPairIds.value.has(tile.pairId)
-    const selected = matchSelectedTileIds.value.includes(tile.id)
-    const revealed = matchIsTileRevealed(tile)
-    if (matched) {
-      return "!border-emerald-600 !bg-emerald-50 !text-emerald-950 !opacity-100 ring-2 ring-emerald-200 dark:!border-emerald-500 dark:!bg-emerald-950/40 dark:!text-emerald-100"
-    }
-    if (selected && matchBusy.value) {
-      return "!border-red-600 !bg-red-50 !text-red-950 !opacity-100 ring-2 ring-red-200 dark:border-red-500 dark:bg-red-950/60 dark:text-red-50 dark:ring-red-700/80"
-    }
-    if (selected) {
-      return "border-slate-400 bg-slate-100 text-slate-900 ring-1 ring-slate-400 dark:border-slate-500 dark:bg-slate-700 dark:text-slate-50 dark:ring-slate-500"
-    }
-    if (revealed) {
-      return "border-transparent bg-muted text-default"
-    }
-    return "border-transparent bg-elevated text-transparent hover:bg-muted"
-  }
-
-  function matchFindTile(id: string) {
-    return matchTiles.value.find((t) => t.id === id) ?? null
-  }
-
-  async function onMatchTileClick(tile: MatchTile) {
-    if (!matchIsRunning.value) return
-    if (matchEndedAtMs.value !== null) return
-    if (matchMatchedPairIds.value.has(tile.pairId)) return
-    if (matchSelectedTileIds.value.includes(tile.id)) {
-      matchSelectedTileIds.value = matchSelectedTileIds.value.filter(
-        (id) => id !== tile.id,
-      )
-      return
-    }
-    if (matchSelectedTileIds.value.length >= 2) return
-
-    matchSelectedTileIds.value = [...matchSelectedTileIds.value, tile.id]
-    if (matchSelectedTileIds.value.length < 2) return
-
-    const [aId, bId] = matchSelectedTileIds.value
-    const a = aId ? matchFindTile(aId) : null
-    const b = bId ? matchFindTile(bId) : null
-    if (!a || !b) {
-      matchSelectedTileIds.value = []
-      return
-    }
-
-    matchAttemptsCount.value += 1
-    const isMatch = a.pairId === b.pairId && a.kind !== b.kind
-    recordInlineAssignedAnswer("match", isMatch)
-    if (isMatch) {
-      matchCorrectAttemptsCount.value += 1
-      matchMatchedPairIds.value = new Set([
-        ...matchMatchedPairIds.value,
-        a.pairId,
-      ])
-      matchSelectedTileIds.value = []
-      if (
-        matchMatchedPairIds.value.size >=
-        Math.min(matchPairsTarget.value, Math.floor(matchTiles.value.length / 2))
-      ) {
-        matchBusy.value = true
-        await new Promise((resolve) => window.setTimeout(resolve, 450))
-        matchBusy.value = false
-        matchStop("completed")
-      }
-      return
-    }
-
-    matchMissedCounts.value = {
-      ...matchMissedCounts.value,
-      [a.pairId]: (matchMissedCounts.value[a.pairId] ?? 0) + 1,
-      [b.pairId]: (matchMissedCounts.value[b.pairId] ?? 0) + 1,
-    }
-    matchBusy.value = true
-    await new Promise((r) => window.setTimeout(r, 550))
-    matchBusy.value = false
-    matchSelectedTileIds.value = []
-  }
-
-  function onDocumentMatchPointerDown(event: PointerEvent) {
-    if (matchSelectedTileIds.value.length === 0) return
-    const target = event.target
-    if (!(target instanceof Element)) return
-    if (target.closest('[data-match-tile="true"]')) return
-    if (target.closest('button,a,input,textarea,select,[role="button"]')) return
-    matchSelectedTileIds.value = []
-  }
-
-  function learnSeed() {
-    const s = baseSeed.value
-    if (s !== null) return s + learnRunCounter.value
-    return createRandomSeed() ^ (learnRunCounter.value * 2654435761)
-  }
-
-  const learnAttemptedCount = computed(
-    () => Object.keys(learnAnswersByQuestionId.value).length,
-  )
-  const learnCorrectCount = computed(
-    () => Object.values(learnAnswersByQuestionId.value).filter((v) => v).length,
-  )
-  const learnIsFinished = computed(() => {
-    const total = learnQuestions.value.length
-    return total > 0 && learnAttemptedCount.value >= total
-  })
-
-  const learnRatioText = computed(() => {
-    const total = learnQuestions.value.length
-    if (total === 0) return "0/0"
-    return `${Math.min(learnAttemptedCount.value + (learnIsFinished.value ? 0 : 1), total)}/${total}`
-  })
-
-  const learnAccuracyText = computed(() => {
-    const attempted = learnAttemptedCount.value
-    if (attempted <= 0) return "0%"
-    const pct = Math.round((learnCorrectCount.value / attempted) * 100)
-    return `${pct}% (${learnCorrectCount.value}/${attempted})`
-  })
-
-  const learnCurrentQuestion = computed(() => {
-    if (learnIsFinished.value) return null
-    return learnQuestions.value[learnCursorIndex.value] ?? null
-  })
-
-  const practiceQuestionLimit = computed(() => {
-    const terms = set.value?.terms.length ?? 1
-    return Math.max(1, terms)
-  })
-
-  const practiceTimerText = computed(() => {
-    const seconds = Math.max(0, practiceSecondsRemaining.value)
-    const minutes = Math.floor(seconds / 60)
-    return `${minutes}:${String(seconds % 60).padStart(2, "0")}`
-  })
-
-  function enabledPracticeQuestionTypes(): LearnQuestionKind[] {
-    return (Object.keys(practiceQuestionTypes) as LearnQuestionKind[]).filter(
-      (kind) => practiceQuestionTypes[kind],
-    )
-  }
-
-  function clampPracticeQuestionCount() {
-    const next = Math.round(Number(practiceQuestionCount.value) || 1)
-    practiceQuestionCount.value = Math.min(
-      practiceQuestionLimit.value,
-      Math.max(1, next),
-    )
-  }
-
-  function togglePracticeQuestionType(kind: LearnQuestionKind) {
-    if (
-      practiceQuestionTypes[kind] &&
-      enabledPracticeQuestionTypes().length === 1
-    ) {
-      learnError.value = "Choose at least one question type."
-      return
-    }
-    practiceQuestionTypes[kind] = !practiceQuestionTypes[kind]
-    learnError.value = null
-    practiceQuestionCount.value = Math.min(
-      practiceQuestionCount.value,
-      practiceQuestionLimit.value,
-    )
-  }
-
-  function openPracticeSettings() {
-    practiceSettingsOpen.value = !practiceSettingsOpen.value
-    if (practiceSettingsOpen.value) {
-      clampPracticeQuestionCount()
-    }
-  }
-
-  function clearPracticeTimer() {
-    if (practiceTimerHandle.value !== null) {
-      window.clearInterval(practiceTimerHandle.value)
-      practiceTimerHandle.value = null
-    }
-  }
-
-  function expirePracticeSession() {
-    cancelPracticeAnswerFeedback()
-    clearPracticeTimer()
-    practiceTimedOut.value = true
-    const answers = { ...learnAnswersByQuestionId.value }
-    for (const question of learnQuestions.value) {
-      if (answers[question.id] === undefined) answers[question.id] = false
-    }
-    learnAnswersByQuestionId.value = answers
-  }
-
-  function startPracticeTimer() {
-    clearPracticeTimer()
-    practiceTimedOut.value = false
-    practiceSecondsRemaining.value = practiceTimeLimitMinutes.value * 60
-    if (!practiceTimed.value) return
-    practiceTimerHandle.value = window.setInterval(() => {
-      practiceSecondsRemaining.value -= 1
-      if (practiceSecondsRemaining.value <= 0) expirePracticeSession()
-    }, 1000)
-  }
-
-  function learnFindNextUnattempted(fromIndex: number) {
-    const list = learnQuestions.value
-    if (list.length === 0) return null
-    const answered = learnAnswersByQuestionId.value
-    for (let step = 0; step < list.length; step += 1) {
-      const idx = (fromIndex + step) % list.length
-      const q = list[idx]
-      if (!q) continue
-      if (answered[q.id] === undefined) return idx
-    }
-    return null
-  }
-
-  function learnMarkAnswered(questionId: string, isCorrect: boolean) {
-    if (learnAnswersByQuestionId.value[questionId] === undefined) {
-      recordInlineAssignedAnswer("learn", isCorrect)
-    }
-    learnAnswersByQuestionId.value = {
-      ...learnAnswersByQuestionId.value,
-      [questionId]: isCorrect,
-    }
-    const next = learnFindNextUnattempted(learnCursorIndex.value + 1)
-    if (next === null) {
-      clearPracticeTimer()
-      return
-    }
-    learnCursorIndex.value = next
-  }
-
-  const {
-    practiceTrueFalseChoiceClass,
-    practiceMultipleChoiceClass,
-    practiceQuestionSurfaceClass,
-  } = createPracticePresentation({
-    neutralSurfaceClass:
-      "border-slate-200 bg-[#fbfcfd] dark:border-slate-800 dark:bg-slate-900",
-    getQuestion: () => learnCurrentQuestion.value,
-    getChoiceFeedback: () => practiceAnswerFeedback.value,
-    getWrittenFeedback: () => practiceWrittenFeedback.value,
-  })
-
-  function waitForFeedback(ms: number) {
-    return new Promise<void>((resolve) => window.setTimeout(resolve, ms))
-  }
-
-  function cancelPracticeAnswerFeedback() {
-    practiceAnswerTransitionId.value += 1
-    practiceWrittenAbort.value?.abort()
-    practiceWrittenAbort.value = null
-    practiceAnswerFeedback.value = null
-    practiceWrittenFeedback.value = null
-    lastPracticeWrittenInput.value = null
-    practiceAnswerBusy.value = false
-    learnIsNavigating.value = false
-  }
-
-  async function submitPracticeChoice(
-    questionId: string,
-    selected: PracticeChoiceValue,
-    correct: PracticeChoiceValue,
-  ) {
-    if (practiceAnswerBusy.value) return
-    const transitionId = ++practiceAnswerTransitionId.value
-    const isCorrect = selected === correct
-    practiceAnswerFeedback.value = { questionId, selected, correct }
-    practiceAnswerBusy.value = true
-
-    if (!isCorrect) return
-    await waitForFeedback(750)
-    if (transitionId !== practiceAnswerTransitionId.value) return
-
-    learnIsNavigating.value = true
-    await waitForFeedback(250)
-    if (transitionId !== practiceAnswerTransitionId.value) return
-
-    learnMarkAnswered(questionId, isCorrect)
-    practiceAnswerFeedback.value = null
-    practiceAnswerBusy.value = false
-    learnIsNavigating.value = false
-  }
-
-  async function continueAfterWrongChoice() {
-    const feedback = practiceAnswerFeedback.value
-    if (
-      !feedback ||
-      feedback.selected === feedback.correct ||
-      learnIsNavigating.value
-    )
-      return
-    const transitionId = practiceAnswerTransitionId.value
-    learnIsNavigating.value = true
-    await waitForFeedback(250)
-    if (transitionId !== practiceAnswerTransitionId.value) return
-    learnMarkAnswered(feedback.questionId, false)
-    practiceAnswerFeedback.value = null
-    practiceAnswerBusy.value = false
-    learnIsNavigating.value = false
-  }
-
-  function answerLearnTrueFalse(value: boolean) {
-    const q = learnCurrentQuestion.value
-    if (!q || q.kind !== "true_false") return
-    void submitPracticeChoice(q.id, value, q.answer)
-  }
-
-  function answerLearnMultipleChoice(selectedIndex: number) {
-    const q = learnCurrentQuestion.value
-    if (!q || q.kind !== "multiple_choice") return
-    void submitPracticeChoice(q.id, selectedIndex, q.answerIndex)
-  }
-
-  async function answerLearnWritten(useAi = false) {
-    const q = learnCurrentQuestion.value
-    if (
-      !q ||
-      q.kind !== "written" ||
-      !practiceWrittenAnswer.value.trim() ||
-      practiceAnswerBusy.value
-    )
-      return
-    const input = {
-      questionId: q.id,
-      question: q.prompt,
-      referenceAnswer: q.answer,
-      studentAnswer: practiceWrittenAnswer.value.trim(),
-    }
-    if (defaultModelId.value === "builtin:auto" && !useAi) {
-      practiceWrittenFeedback.value = {
-        questionId: input.questionId,
-        ...gradeWebPreviewWrittenAnswer(input),
-      }
-      return
-    }
-    lastPracticeWrittenInput.value = input
-    await runPracticeWrittenGrade(input)
-  }
-
-  async function runPracticeWrittenGrade(
-    input: WrittenAnswerGradeInput & { questionId: string },
-  ) {
-    if (practiceAnswerBusy.value) return
-    const question = learnCurrentQuestion.value
-    if (
-      !question ||
-      question.kind !== "written" ||
-      question.id !== input.questionId
-    )
-      return
-
-    const transitionId = ++practiceAnswerTransitionId.value
-    const controller = new AbortController()
-    practiceWrittenAbort.value?.abort()
-    practiceWrittenAbort.value = controller
-    practiceAnswerBusy.value = true
-    practiceWrittenFeedback.value = null
-    learnError.value = null
-
-    try {
-      let grade: WrittenAnswerGrade
-      if (isWebPreview.value) {
-        await waitForFeedback(250)
-        grade = gradeWebPreviewWrittenAnswer(input)
-      } else {
-        if (!defaultModelId.value) {
-          aiRetryAction.value = "written"
-          aiError.value = aiErrorForMissingDefaultModel()
-          aiErrorOpen.value = true
-          return
-        }
-        grade = await gradeWrittenAnswer({
-          model: await getCachedChatModel(defaultModelId.value),
-          input,
-          abortSignal: controller.signal,
-        })
-      }
-
-      if (
-        controller.signal.aborted ||
-        transitionId !== practiceAnswerTransitionId.value
-      )
-        return
-      practiceWrittenFeedback.value = {
-        questionId: input.questionId,
-        ...grade,
-      }
-    } catch (error) {
-      if (controller.signal.aborted) return
-      aiRetryAction.value = "written"
-      aiError.value = normalizeAiError(error)
-      aiErrorOpen.value = true
-    } finally {
-      if (practiceWrittenAbort.value === controller) {
-        practiceWrittenAbort.value = null
-      }
-      if (
-        !controller.signal.aborted &&
-        transitionId === practiceAnswerTransitionId.value
-      ) {
-        practiceAnswerBusy.value = false
-      }
-    }
-  }
-
-  async function retryPracticeWrittenAnswer() {
-    const input = lastPracticeWrittenInput.value
-    if (!input) return
-    await runPracticeWrittenGrade(input)
-  }
-
-  function handlePracticeEnter(event: KeyboardEvent) {
-    if (
-      event.key !== "Enter" ||
-      event.shiftKey ||
-      event.altKey ||
-      event.ctrlKey ||
-      event.metaKey ||
-      event.isComposing
-    )
-      return
-    if (practiceWrittenFeedback.value && !practiceAnswerBusy.value) {
-      if (
-        event.target instanceof HTMLElement &&
-        event.target.closest("button,a,input,select")
-      )
-        return
-      event.preventDefault()
-      void continueAfterWrittenFeedback()
-    } else if (
-      event.target instanceof HTMLTextAreaElement &&
-      !practiceAnswerBusy.value
-    ) {
-      event.preventDefault()
-      void answerLearnWritten(defaultModelId.value === "builtin:auto")
-    }
-  }
-
-  async function continueAfterWrittenFeedback() {
-    const feedback = practiceWrittenFeedback.value
-    if (!feedback || practiceAnswerBusy.value) return
-    const transitionId = ++practiceAnswerTransitionId.value
-    practiceAnswerBusy.value = true
-    learnIsNavigating.value = true
-    await waitForFeedback(250)
-    if (transitionId !== practiceAnswerTransitionId.value) return
-    learnMarkAnswered(feedback.questionId, feedback.isCorrect)
-    practiceWrittenAnswer.value = ""
-    practiceWrittenFeedback.value = null
-    lastPracticeWrittenInput.value = null
-    practiceAnswerBusy.value = false
-    learnIsNavigating.value = false
-  }
-
-  function parseLearnAugmentJson(raw: string): LearnQuestion[] {
-    if (typeof raw !== "string") return []
-    const text = raw.trim()
-    if (!text) return []
-    let data: any
-    try {
-      data = JSON.parse(text)
-    } catch {
-      return []
-    }
-    const list = Array.isArray(data?.questions) ? data.questions : []
-    const out: LearnQuestion[] = []
-    for (let i = 0; i < list.length; i += 1) {
-      const q = list[i]
-      if (!q || typeof q !== "object") continue
-      if (q.kind === "true_false") {
-        const term = typeof q.term === "string" ? q.term.trim() : ""
-        const def = typeof q.definition === "string" ? q.definition.trim() : ""
-        const ans = typeof q.answer === "boolean" ? q.answer : null
-        if (!term || !def || ans === null) continue
-        out.push({
-          id: `ai:tf:${i}:${term}`,
-          kind: "true_false",
-          prompt: `${term}: ${def}`,
-          answer: ans,
-          termId: "ai" as Uuid,
-        })
-        continue
-      }
-      if (q.kind === "multiple_choice") {
-        const term = typeof q.term === "string" ? q.term.trim() : ""
-        const choices = Array.isArray(q.choices)
-          ? q.choices
-              .filter((c: any) => typeof c === "string")
-              .map((c: string) => c.trim())
-          : []
-        const answerIndex = Number.isFinite(q.answerIndex)
-          ? Math.floor(q.answerIndex)
-          : -1
-        const unique = new Set(choices)
-        if (!term || choices.length !== 4) continue
-        if (unique.size !== 4) continue
-        if (answerIndex < 0 || answerIndex >= 4) continue
-
-        out.push({
-          id: `ai:mc:${i}:${term}`,
-          kind: "multiple_choice",
-          prompt: term,
-          options: choices,
-          answerIndex,
-          termId: "ai" as Uuid,
-        })
-      }
-    }
-    return out
-  }
-
-  async function buildLearnQuestionsForSet(s: FlashcardSet) {
-    const seed = learnSeed()
-    const selectedTypes = enabledPracticeQuestionTypes()
-    const baseline = generateLearnQuestionsWithFallback(s.terms, {
-      seed,
-      maxQuestions: Math.min(
-        practiceQuestionCount.value,
-        practiceQuestionLimit.value,
-      ),
-      questionTypes: selectedTypes,
-      shuffle: practiceShuffle.value,
-    })
-    if (!learnHybridEnabled.value) return baseline
-    if (!defaultModelId.value) return baseline
-    if (isWebPreview.value) return baseline
-
-    learnBusy.value = true
-    try {
-      const { resolveAiModel } = await import("~/src/composables/ai/registry")
-      const model = await resolveAiModel([
-        defaultModelId.value,
-        ...fallbackModelIds.value,
-      ])
-      const generated = await generatePracticeQuestionsText(model, {
-        title: s.title,
-        description: s.description,
-        terms: s.terms.map((t) => ({ front: t.front, back: t.back })),
-        count: 10,
-      })
-      const extra = parseLearnAugmentJson(generated).filter((question) =>
-        selectedTypes.includes(question.kind),
-      )
-      return mixPracticeQuestions(baseline, extra).slice(
-        0,
-        Math.min(practiceQuestionCount.value, practiceQuestionLimit.value),
-      )
-    } catch {
-      return baseline
-    } finally {
-      learnBusy.value = false
-    }
-  }
-
-  async function startLearnRun(options?: {
-    resetCounter?: boolean
-    startTimer?: boolean
-  }) {
-    cancelPracticeAnswerFeedback()
-    const s = set.value
-    if (!s) return
-    if (options?.resetCounter) learnRunCounter.value = 0
-    learnError.value = null
-    learnBusy.value = true
-    try {
-      const list = await buildLearnQuestionsForSet(s)
-      learnQuestions.value = list
-      learnCursorIndex.value = 0
-      learnAnswersByQuestionId.value = {}
-      practiceWrittenAnswer.value = ""
-      if (options?.startTimer && list.length > 0) startPracticeTimer()
-    } catch {
-      learnError.value = "Failed to generate questions."
-      learnQuestions.value = []
-      learnCursorIndex.value = 0
-      learnAnswersByQuestionId.value = {}
-    } finally {
-      learnBusy.value = false
-    }
-  }
-
-  function currentPracticeProgress(): PracticeProgress | null {
-    const currentSet = set.value
-    if (!currentSet || learnQuestions.value.length === 0) return null
-    return {
-      setUpdatedAt: currentSet.updatedAt,
-      currentQuestionId: learnCurrentQuestion.value?.id ?? null,
-      questions: learnQuestions.value,
-      answersByQuestionId: learnAnswersByQuestionId.value,
-    }
-  }
-
-  function persistPracticeRun() {
-    if (!practiceProgressReady.value) return
-    const currentSet = set.value
-    const progress = currentPracticeProgress()
-    if (!currentSet || !progress) return
-    const signature = JSON.stringify(progress)
-    if (signature === savedPracticeProgressSignature.value) return
-    savedPracticeProgressSignature.value = signature
-    void savePracticeProgress(currentSet.id, progress, isWebPreview.value).catch(
-      () => {},
-    )
-  }
-
-  function reviewMissedPractice() {
-    const missed = learnQuestions.value.filter(
-      (question) => learnAnswersByQuestionId.value[question.id] === false,
-    )
-    if (!missed.length) return
-    cancelPracticeAnswerFeedback()
-    clearPracticeTimer()
-    practiceTimedOut.value = false
-    learnQuestions.value = missed
-    learnAnswersByQuestionId.value = {}
-    learnCursorIndex.value = 0
-    practiceWrittenAnswer.value = ""
-    persistPracticeRun()
-  }
-
-  async function initializePracticeRun(options?: { forceNew?: boolean }) {
-    const currentSet = set.value
-    if (!currentSet) return
-    practiceProgressReady.value = false
-    const saved = await loadPracticeProgress(currentSet.id, isWebPreview.value)
-    // The demo creates a fresh timestamp on load; published sets have a real revision.
-    const allowUnversionedResume = isWebPreview.value && !isPublicSet.value
-    if (
-      !options?.forceNew &&
-      saved &&
-      (allowUnversionedResume || saved.setUpdatedAt === currentSet.updatedAt) &&
-      saved.questions.length > 0 &&
-      saved.questions.some(
-        (question) => saved.answersByQuestionId[question.id] === undefined,
-      )
-    ) {
-      const questionIds = new Set(saved.questions.map((question) => question.id))
-      learnQuestions.value = saved.questions
-      learnAnswersByQuestionId.value = Object.fromEntries(
-        Object.entries(saved.answersByQuestionId).filter(([questionId]) =>
-          questionIds.has(questionId),
-        ),
-      )
-      const savedIndex = saved.currentQuestionId
-        ? saved.questions.findIndex(
-            (question) => question.id === saved.currentQuestionId,
-          )
-        : -1
-      const firstUnansweredIndex = saved.questions.findIndex(
-        (question) => learnAnswersByQuestionId.value[question.id] === undefined,
-      )
-      learnCursorIndex.value =
-        savedIndex >= 0
-          ? savedIndex
-          : firstUnansweredIndex >= 0
-            ? firstUnansweredIndex
-            : 0
-      savedPracticeProgressSignature.value = JSON.stringify(
-        currentPracticeProgress(),
-      )
-      practiceProgressReady.value = true
-      return
-    }
-
-    await startLearnRun({ resetCounter: true })
-    savedPracticeProgressSignature.value = null
-    practiceProgressReady.value = true
-    persistPracticeRun()
-  }
-
-  function applyPracticeSettings() {
-    practiceSettingsOpen.value = false
-    if (practiceSessionMode.value === "test") {
-      const currentSet = set.value
-      if (!currentSet) return
-      clampPracticeQuestionCount()
-      const query = new URLSearchParams({
-        types: enabledPracticeQuestionTypes().join(","),
-        count: String(practiceQuestionCount.value),
-        shuffle: practiceShuffle.value ? "1" : "0",
-        timed: practiceTimed.value ? "1" : "0",
-        minutes: String(practiceTimeLimitMinutes.value),
-        seed: String(learnSeed()),
-      })
-      if (isPublicSet.value) query.set("published", "1")
-      void router.push(`/set/${currentSet.id}-test${assignedQuery(Object.fromEntries(query))}`)
-      return
-    }
-    learnRunCounter.value += 1
-    if (fullscreen.value) beginInlineAssignedMode("learn")
-    void startLearnRun({ startTimer: true })
-  }
-
   const {
     shuffleRun,
     startRun,
@@ -2384,393 +1342,6 @@ export function useSetViewer(props: SetViewerProps) {
     }
   }
 
-  const matchIsRunning = computed(
-    () => matchStartedAtMs.value !== null && matchEndedAtMs.value === null,
-  )
-  const matchIsFinished = computed(
-    () => matchStartedAtMs.value !== null && matchEndedAtMs.value !== null,
-  )
-  const matchMatchedPairsCount = computed(() => matchMatchedPairIds.value.size)
-
-  const matchTopline = computed(() => {
-    const pairs = `${matchMatchedPairsCount.value}/${matchPairsTarget.value}`
-    return `Time: ${formatMatchTime(matchElapsedTimeMs.value)} · Matched: ${pairs}`
-  })
-
-  const matchAccuracyText = computed(() => {
-    const attempts = matchAttemptsCount.value
-    if (attempts <= 0) return "0% (0/0)"
-    const pct = Math.round((matchCorrectAttemptsCount.value / attempts) * 100)
-    return `${pct}% (${matchCorrectAttemptsCount.value}/${attempts})`
-  })
-
-  const matchTimeText = computed(() => {
-    return formatMatchTime(matchElapsedTimeMs.value)
-  })
-
-  function newMsgId() {
-    const fn = (globalThis as any)?.crypto?.randomUUID
-    if (typeof fn === "function") return fn.call((globalThis as any).crypto)
-    return `${Date.now()}-${Math.random().toString(16).slice(2)}`
-  }
-
-  function scrollChatToBottom() {
-    const el = chatLogEl.value
-    if (!el) return
-    el.scrollTop = el.scrollHeight
-  }
-
-  function currentSavedChatPayload(): SavedChatPayload {
-    return {
-      version: 1,
-      messages: chatMessages.value
-        .map((message) => ({
-          role: message.role,
-          content: message.fullContent ?? message.content,
-        }))
-        .filter((message) => message.content.trim().length > 0),
-    }
-  }
-
-  async function ensureActiveChatSaved() {
-    const s = set.value
-    const firstQuestion = firstChatQuestion.value
-    if (!s || !firstQuestion || activeSavedChatId.value || isWebPreview.value)
-      return
-    if (chatSaveBusy.value) return
-
-    const sessionVersion = chatSessionVersion
-    const payload = currentSavedChatPayload()
-    chatSaveBusy.value = true
-    try {
-      const db = await useTracerDb()
-      const saved = await createChatsRepo(db).create({
-        id: newMsgId() as Uuid,
-        setId: s.id,
-        title: normalizeGeneratedChatTitle(firstQuestion) || firstQuestion,
-        payload,
-      })
-      if (chatSessionVersion === sessionVersion) {
-        activeSavedChatId.value = saved.id
-      }
-    } catch (err) {
-      chatError.value = toErrorMessage(err, t("chat.saveFailed"))
-    } finally {
-      chatSaveBusy.value = false
-    }
-  }
-
-  async function persistActiveSavedChat() {
-    const id = activeSavedChatId.value
-    if (!id || isWebPreview.value) return
-    const payload = currentSavedChatPayload()
-    try {
-      const db = await useTracerDb()
-      await createChatsRepo(db).updateMessages(id, payload)
-    } catch (err) {
-      chatError.value = toErrorMessage(err, t("chat.saveFailed"))
-    }
-  }
-
-  function formatSavedChatDate(value: string) {
-    const date = new Date(value)
-    if (Number.isNaN(date.getTime())) return value
-    return new Intl.DateTimeFormat(language.value, {
-      dateStyle: "medium",
-      timeStyle: "short",
-    }).format(date)
-  }
-
-  async function loadSavedChats() {
-    const s = set.value
-    if (!s || isWebPreview.value) return
-    chatHistoryBusy.value = true
-    chatHistoryError.value = null
-    try {
-      const db = await useTracerDb()
-      savedChats.value = await createChatsRepo(db).listBySet(s.id)
-    } catch (err) {
-      chatHistoryError.value = toErrorMessage(err, t("chat.historyFailed"))
-    } finally {
-      chatHistoryBusy.value = false
-    }
-  }
-
-  async function openChatHistory() {
-    if (!set.value || chatBusy.value || chatSaveBusy.value || isWebPreview.value)
-      return
-    chatHistoryOpen.value = true
-    await loadSavedChats()
-  }
-
-  function closeChatHistory() {
-    if (chatDeleteBusy.value) return
-    chatHistoryOpen.value = false
-    chatDeleteTarget.value = null
-  }
-
-  async function openSavedChat(id: Uuid) {
-    if (chatHistoryBusy.value || chatDeleteBusy.value || isWebPreview.value)
-      return
-    chatHistoryBusy.value = true
-    chatHistoryError.value = null
-    try {
-      const db = await useTracerDb()
-      const repo = createChatsRepo(db)
-      const saved = await repo.get(id)
-      if (!saved) {
-        await loadSavedChats()
-        return
-      }
-      await repo.touchOpened(id)
-
-      resetChat()
-      chatMessages.value = saved.payload.messages.map((message) => ({
-        id: newMsgId(),
-        role: message.role,
-        content: message.content,
-        fullContent: message.content,
-      }))
-      activeSavedChatId.value = saved.id
-      lastChatText.value =
-        [...saved.payload.messages]
-          .reverse()
-          .find((message) => message.role === "user")?.content ?? null
-      chatHistoryOpen.value = false
-      await nextTick()
-      scrollChatToBottom()
-      chatTextareaEl.value?.textareaRef?.focus()
-    } catch (err) {
-      chatHistoryError.value = toErrorMessage(err, t("chat.openFailed"))
-    } finally {
-      chatHistoryBusy.value = false
-    }
-  }
-
-  function requestDeleteChat(savedChat: SavedChatListItem) {
-    chatDeleteTarget.value = savedChat
-  }
-
-  function cancelDeleteChat() {
-    if (chatDeleteBusy.value) return
-    chatDeleteTarget.value = null
-  }
-
-  async function confirmDeleteChat() {
-    const target = chatDeleteTarget.value
-    if (!target || chatDeleteBusy.value || isWebPreview.value) return
-    chatDeleteBusy.value = true
-    chatHistoryError.value = null
-    try {
-      const db = await useTracerDb()
-      await createChatsRepo(db).delete(target.id)
-      savedChats.value = savedChats.value.filter(
-        (savedChat) => savedChat.id !== target.id,
-      )
-      if (activeSavedChatId.value === target.id) resetChat()
-      chatDeleteTarget.value = null
-    } catch (err) {
-      chatHistoryError.value = toErrorMessage(err, t("chat.deleteFailed"))
-      chatDeleteTarget.value = null
-    } finally {
-      chatDeleteBusy.value = false
-    }
-  }
-
-  function resetChat() {
-    chatSessionVersion += 1
-    chatAbort.value?.abort()
-    chatAbort.value = null
-    cancelChatRevealJobs()
-    chatMessages.value = []
-    chatInput.value = ""
-    chatBusy.value = false
-    chatSaveBusy.value = false
-    chatError.value = null
-    activeSavedChatId.value = null
-    lastChatText.value = null
-  }
-
-  function startNewChat() {
-    if (chatBusy.value || chatSaveBusy.value) return
-    resetChat()
-    void nextTick(() => chatTextareaEl.value?.textareaRef?.focus())
-  }
-
-  async function clearCurrentChat() {
-    if (chatBusy.value || chatSaveBusy.value) return
-    const id = activeSavedChatId.value
-    if (id && !isWebPreview.value) {
-      chatSaveBusy.value = true
-      chatError.value = null
-      try {
-        const db = await useTracerDb()
-        await createChatsRepo(db).delete(id)
-        savedChats.value = savedChats.value.filter((chat) => chat.id !== id)
-      } catch (err) {
-        chatError.value = toErrorMessage(err, t("chat.deleteFailed"))
-        chatSaveBusy.value = false
-        return
-      }
-      chatSaveBusy.value = false
-    }
-    resetChat()
-    void nextTick(() => chatTextareaEl.value?.textareaRef?.focus())
-  }
-
-  function onChatInputKeydown(e: KeyboardEvent) {
-    if (e.key !== "Enter") return
-    if (e.shiftKey) return
-    e.preventDefault()
-    void sendChat()
-  }
-
-  function toErrorMessage(err: unknown, fallback: string) {
-    if (typeof err === "string") return err
-    if (err instanceof Error && typeof err.message === "string")
-      return err.message
-    const maybe = err as any
-    if (maybe && typeof maybe.message === "string") return maybe.message
-    return fallback
-  }
-
-  async function sendChat() {
-    const s = set.value
-    if (!s) return
-    if (chatBusy.value) return
-
-    const text = chatInput.value.trim()
-    if (!text) return
-    flushChatRevealJobs()
-
-    if (
-      typeof navigator !== "undefined" &&
-      typeof navigator.onLine === "boolean" &&
-      navigator.onLine === false
-    ) {
-      lastChatText.value = text
-      showAiError(new Error("Failed to fetch"))
-      return
-    }
-
-    lastChatText.value = text
-    chatInput.value = ""
-    chatError.value = null
-    aiRetryAction.value = "chat"
-    aiError.value = null
-    aiErrorOpen.value = false
-
-    chatAbort.value?.abort()
-    const controller = new AbortController()
-    chatAbort.value = controller
-    const modelPromise =
-      !isWebPreview.value && defaultModelId.value
-        ? getCachedChatModel(defaultModelId.value)
-        : null
-
-    const userMsg: UiChatMessage = {
-      id: newMsgId(),
-      role: "user",
-      content: text,
-      fullContent: text,
-    }
-    chatMessages.value = [...chatMessages.value, userMsg]
-    const initialSavePromise = ensureActiveChatSaved()
-
-    const assistantMsg: UiChatMessage = {
-      id: newMsgId(),
-      role: "assistant",
-      content: "",
-      fullContent: "",
-    }
-    chatMessages.value = [...chatMessages.value, assistantMsg]
-    await nextTick()
-    scrollChatToBottom()
-
-    chatBusy.value = true
-    try {
-      const prior: ChatMessage[] = takeRecentChatMessages(
-        chatMessages.value.slice(0, -1).map((m) => ({
-          role: m.role,
-          content: m.fullContent ?? m.content,
-        })),
-      )
-      const system = chatSystemPrompt.value || buildGroundedChatSystemPrompt(s)
-
-      if (isWebPreview.value && !isPublicSet.value) {
-        for await (const chunk of streamWebPreviewMockChatAnswer({
-          set: s,
-          userMessage: text,
-          abortSignal: controller.signal,
-        })) {
-          enqueueChatReveal(assistantMsg.id, chunk)
-        }
-        finishChatRevealStream(assistantMsg.id)
-        return
-      }
-
-      if (!defaultModelId.value) {
-        aiError.value = aiErrorForMissingDefaultModel()
-        aiErrorOpen.value = true
-        return
-      }
-
-      const model = await (modelPromise ??
-        getCachedChatModel(defaultModelId.value))
-      const result = await streamGroundedChatText({
-        model,
-        system,
-        messages: prior,
-        builtinContext: {
-          context: JSON.stringify({
-            title: s.title,
-            description: s.description,
-            terms: s.terms.map(({ front, back }) => ({ front, back })),
-          }),
-          title: s.title,
-        },
-        sessionId: activeSavedChatId.value ?? undefined,
-        abortSignal: controller.signal,
-      })
-
-      for await (const chunk of result.textStream) {
-        enqueueChatReveal(assistantMsg.id, chunk)
-      }
-      finishChatRevealStream(assistantMsg.id)
-      await initialSavePromise
-      await persistActiveSavedChat()
-    } catch (err) {
-      if (controller.signal.aborted) return
-      finishChatRevealStream(assistantMsg.id)
-      // Keep partial output, but do not persist an empty assistant bubble.
-      if (
-        !chatMessages.value
-          .find((message) => message.id === assistantMsg.id)
-          ?.fullContent?.trim()
-      ) {
-        chatMessages.value = chatMessages.value.filter(
-          (message) => message.id !== assistantMsg.id,
-        )
-      }
-      await initialSavePromise
-      await persistActiveSavedChat()
-      if (isAiErrorCandidate(err)) {
-        showAiError(err)
-        chatError.value = null
-      } else {
-        chatError.value = toErrorMessage(err, "Failed to send message.")
-      }
-    } finally {
-      if (controller.signal.aborted) cancelChatRevealJobs()
-      if (chatAbort.value === controller) chatAbort.value = null
-      if (!controller.signal.aborted) {
-        chatBusy.value = false
-        await nextTick()
-        scrollChatToBottom()
-      }
-    }
-  }
-
   function openExport() {
     isExportOpen.value = true
   }
@@ -3002,8 +1573,7 @@ export function useSetViewer(props: SetViewerProps) {
       flashcardSettingsOpen.value = false
 
       if (prev === "chat" && next !== "chat") {
-        chatAbort.value?.abort()
-        flushChatRevealJobs()
+        stopChatStream()
         await persistActiveSavedChat()
         resetChat()
       }
@@ -3069,26 +1639,9 @@ export function useSetViewer(props: SetViewerProps) {
     { flush: "post" },
   )
 
-  watch(
-    () => {
-      const progress = currentPracticeProgress()
-      return progress ? JSON.stringify(progress) : null
-    },
-    () => persistPracticeRun(),
-    { flush: "post" },
-  )
-
   watch(language, async () => {
     if (isPublicSet.value || !isWebPreview.value || isNestedSetRoute.value) return
     await initWebDemoSet({ forceNewPractice: true })
-  })
-
-  watch(learnCurrentQuestion, () => {
-    practiceWrittenAnswer.value = ""
-  })
-
-  watch(practiceTimed, (enabled) => {
-    if (!enabled) clearPracticeTimer()
   })
 
   watch(
@@ -3232,109 +1785,28 @@ export function useSetViewer(props: SetViewerProps) {
       viewerText,
     },
     learnView: {
-      answerLearnMultipleChoice,
-      answerLearnTrueFalse,
-      answerLearnWritten,
-      applyPracticeSettings,
-      clampPracticeQuestionCount,
-      continueAfterWrittenFeedback,
-      continueAfterWrongChoice,
+      ...learnView,
       defaultModelId,
-      enabledPracticeQuestionTypes,
       fullscreenModePath,
-      initializePracticeRun,
       isPublicSet,
-      learnAnswersByQuestionId,
-      learnAttemptedCount,
-      learnBusy,
-      learnCorrectCount,
-      learnCurrentQuestion,
-      learnError,
-      learnIsFinished,
-      learnIsNavigating,
-      learnQuestions,
-      learnRatioText,
-      openPracticeSettings,
-      practiceAnswerBusy,
-      practiceAnswerFeedback,
-      practiceMultipleChoiceClass,
-      practiceQuestionCount,
-      practiceQuestionLimit,
-      practiceQuestionPrompt,
-      practiceQuestionSurfaceClass,
-      practiceQuestionTypeChoices,
-      practiceQuestionTypes,
-      practiceSessionMode,
-      practiceSettingsOpen,
-      practiceShuffle,
-      practiceTimeLimitMinutes,
-      practiceTimed,
-      practiceTimedOut,
-      practiceTimerText,
-      practiceTimerHandle,
-      practiceTrueFalseChoiceClass,
-      practiceWrittenAnswer,
-      practiceWrittenFeedback,
-      reviewMissedPractice,
       set,
-      togglePracticeQuestionType,
     },
     chatView: {
-      cancelDeleteChat,
-      chatBusy,
-      chatDeleteBusy,
-      chatDeleteTarget,
-      chatError,
-      chatHistoryBusy,
-      chatHistoryError,
-      chatHistoryOpen,
-      chatInput,
-      chatLogEl,
-      chatMessages,
-      chatSaveBusy,
-      chatTextareaEl,
-      clearCurrentChat,
-      closeChatHistory,
-      confirmDeleteChat,
-      formatSavedChatDate,
+      ...chatView,
       isWebPreview,
-      onChatInputKeydown,
-      openChatHistory,
-      openSavedChat,
-      requestDeleteChat,
-      savedChats,
-      sendChat,
       set,
-      startNewChat,
       fullscreenModePath,
     },
     matchView: {
+      ...matchView,
       assignedAssignmentId,
       fullscreenModePath,
       isPublicSet,
       loadMatchLeaderboard,
-      matchAttemptsCount,
-      matchBusy,
-      matchCorrectAttemptsCount,
-      matchError,
-      matchIsFinished,
-      matchIsRunning,
-      matchIsTileRevealed,
       matchLeaderboard,
       matchLeaderboardError,
       matchLeaderboardLoading,
-      matchMatchedPairsCount,
-      matchMissedCounts,
-      matchPairsTarget,
-      matchTileClass,
-      matchTileDisabled,
-      matchTiles,
-      matchTimeText,
-      matchTopline,
-      onMatchTileClick,
-      restartMatchRun,
       set,
-      startMatch,
     },
   }
 }

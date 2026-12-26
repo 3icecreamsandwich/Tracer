@@ -5,17 +5,17 @@
             ref="panelEl"
             class="tracer-chat-panel fixed bottom-24 right-6 z-[70] flex h-[min(34rem,calc(100vh-8rem))] w-[min(26rem,calc(100vw-3rem))] flex-col overflow-hidden rounded-xl border border-default bg-default p-3 shadow-xl"
             role="dialog"
-            aria-label="Chat with Tracer"
+            aria-labelledby="page-chat-title"
         >
             <header
                 class="mb-2 flex items-center justify-between gap-2"
             >
                 <div class="flex min-w-0 items-center gap-2.5">
-                    <StudyModeArtwork name="chat" :size="24" />
-                    <h2
+                    <StudyModeArtwork class="max-md:hidden" name="chat" :size="24" />
+                    <h2 id="page-chat-title"
                         class="truncate text-lg font-semibold text-default"
                     >
-                        Chat with Tracer
+                        <span class="md:hidden">Chat</span><span class="max-md:hidden">Chat with Tracer</span>
                     </h2>
                 </div>
                 <div class="flex shrink-0 items-center gap-1">
@@ -26,7 +26,7 @@
                         :disabled="messages.length === 0 && !error && !busy"
                         @click="clearChat"
                     >
-                        Clear
+                        <MobileActionLabel icon="clear">Clear</MobileActionLabel>
                     </AppButton>
                     <AppButton
                         color="secondary"

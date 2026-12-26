@@ -21,21 +21,23 @@
         </p>
 
         <div class="mt-8 grid items-start gap-7 lg:grid-cols-[minmax(0,2fr)_minmax(280px,1fr)]">
-          <section class="tracer-panel p-4 min-w-0" aria-labelledby="assign-library-title">
-            <h2 id="assign-library-title" class="text-3xl font-semibold">{{ t('classroom.chooseAssignment') }}</h2>
+          <section class="min-w-0" aria-labelledby="assign-library-title">
+            <h2 id="assign-library-title" class="sr-only">{{ t('classroom.chooseAssignment') }}</h2>
 
-            <HorizontalSwitcher
-              tabs
-              class="mt-7"
-              :label="t('home.libraryType')"
-              :options="libraryTabs.map(tab => ({ ...tab, label: t(tab.label) }))"
-              :selected="activeKind"
-              @select="activeKind = $event"
-            />
+            <div class="assignment-tools flex items-center gap-2">
+              <HorizontalSwitcher
+                :label="t('home.libraryType')"
+                :options="libraryTabs.map(tab => ({ ...tab, label: t(tab.label) }))"
+                :selected="activeKind"
+                @select="activeKind = $event"
+              />
+              <input v-model="search" type="search" :aria-label="t('nav.searchPlaceholder')" :placeholder="t('nav.search')"
+                class="h-10 min-w-0 flex-1 rounded-(--tracer-radius-control) bg-muted px-3 text-sm">
+            </div>
 
-            <div class="tracer-library-scroll mt-7 max-h-[490px] overflow-y-auto overscroll-contain pe-1" tabindex="0" :aria-label="t('classroom.chooseAssignment')">
-              <p v-if="visibleItems.length === 0 && folders.length === 0" class="rounded-[var(--tracer-radius-control)] border border-slate-200 bg-slate-50 p-4 text-sm text-slate-700 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200">
-                {{ t('classroom.noAssignableItems') }}
+            <div class="tracer-library-scroll mt-4 max-h-[58dvh] overflow-y-auto overscroll-contain pe-1" tabindex="0" :aria-label="t('classroom.chooseAssignment')">
+              <p v-if="!visibleItems.length" class="rounded-[var(--tracer-radius-control)] border border-slate-200 bg-slate-50 p-4 text-sm text-slate-700 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200">
+                {{ t(query ? 'nav.noResults' : 'classroom.noAssignableItems') }}
               </p>
               <div v-else class="space-y-3">
                 <div v-for="group in assignmentGroups" :key="group.folder?.id ?? 'root'">
@@ -52,12 +54,12 @@
                     <span class="text-sm text-slate-500 dark:text-slate-400">{{ group.items.length }}</span>
                     <svg aria-hidden="true" viewBox="0 0 20 20" class="h-6 w-6 shrink-0 text-slate-500 transition-transform" :class="{ 'rotate-90': expandedFolderIds.has(group.folder.id) }" fill="none" stroke="currentColor" stroke-width="2"><path d="m7 4 6 6-6 6" /></svg>
                   </AppButton>
-                  <ul v-if="!group.folder || expandedFolderIds.has(group.folder.id)" :id="group.folder ? `assign-folder-${group.folder.id}` : undefined" class="space-y-3" :class="group.folder ? 'ms-6 mt-2 border-s border-slate-200 ps-3 dark:border-slate-800' : ''">
+                  <ul v-if="!group.folder || expandedFolderIds.has(group.folder.id)" :id="group.folder ? `assign-folder-${group.folder.id}` : undefined" class="grid grid-cols-[repeat(auto-fit,minmax(min(100%,16rem),1fr))] gap-3" :class="group.folder ? 'ms-6 mt-2 border-s border-slate-200 ps-3 dark:border-slate-800' : ''">
                 <li v-for="item in group.items" :key="itemKey(item)">
-                  <AppButton ui
+                  <button
                     type="button"
                     :disabled="isAlreadyAssigned(item)"
-                    class="group flex min-h-[82px] w-full items-center gap-5 border p-4 text-left shadow-sm transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400"
+                    class="flex min-h-24 cursor-pointer rounded-(--tracer-radius-surface) w-full items-center gap-2 border p-3 text-left transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400"
                     :class="isAlreadyAssigned(item)
                       ? 'cursor-not-allowed border-slate-200 bg-slate-50 opacity-60 dark:border-slate-800 dark:bg-slate-900'
                       : selectedKey === itemKey(item)
@@ -67,20 +69,23 @@
                     @click="selectItem(item)"
                   >
 
+                    <span aria-hidden="true" class="tracer-dashboard-icon" :class="item.kind === 'set' ? 'bg-tracer-nav-yellow text-tracer-nav-yellow-text' : 'bg-tracer-nav-purple text-tracer-nav-purple-text'">
+                      <AppIcon :name="item.kind === 'set' ? 'cards' : 'guide'" />
+                    </span>
                     <span class="min-w-0 flex-1">
-                      <span class="block truncate font-medium">{{ item.title }}</span>
+                      <span class="line-clamp-2 wrap-anywhere font-semibold">{{ item.title }}</span>
                       <span class="mt-1 block truncate text-sm text-slate-600 dark:text-slate-300">
-                        {{ item.kind === 'set' ? t('classroom.cardCount', { count: item.cardCount }) : t('home.studyGuide') }}
+                        {{ item.kind === 'set' ? (language === 'en' && item.cardCount === 1 ? '1 card' : t('classroom.cardCount', { count: item.cardCount })) : t('home.studyGuide') }}
                         <span aria-hidden="true"> · </span>{{ formatDate(item.createdAt) }}
                       </span>
                     </span>
                     <span v-if="isAlreadyAssigned(item)" class="shrink-0 text-xs font-semibold text-slate-600 dark:text-slate-300">
                       {{ t('classroom.alreadyAssigned') }}
                     </span>
-                    <span class="flex h-6 w-6 items-center justify-center rounded-full border" :class="selectedKey === itemKey(item) ? 'border-slate-950 bg-slate-950 text-white dark:border-white dark:bg-white dark:text-slate-950' : 'border-slate-300 dark:border-slate-700'" aria-hidden="true">
-
+                    <span class="flex h-5 w-5 shrink-0 items-center justify-center rounded-full border" :class="selectedKey === itemKey(item) ? 'border-slate-950 bg-slate-950 text-white dark:border-white dark:bg-white dark:text-slate-950' : 'border-slate-300 dark:border-slate-700'" aria-hidden="true">
+                      <span v-if="selectedKey === itemKey(item)">✓</span>
                     </span>
-                  </AppButton>
+                  </button>
                 </li>
                   </ul>
                 </div>
@@ -89,8 +94,8 @@
           </section>
 
           <section class="tracer-panel p-4" aria-labelledby="assign-create-title">
-            <h2 id="assign-create-title" class="text-3xl font-semibold">{{ t('home.create') }}</h2>
-            <div class="mt-8 grid gap-3">
+            <h2 id="assign-create-title" class="text-xl font-semibold">{{ t('home.create') }}</h2>
+            <div class="mt-3 grid gap-3">
               <NuxtLink v-for="mode in createModes" :key="mode.to" :to="mode.to" class="group flex min-h-[70px] items-center gap-4 rounded-[var(--tracer-radius-control)] border border-slate-200 bg-white p-4 text-left shadow-sm transition hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 dark:border-slate-800 dark:bg-slate-950 dark:hover:bg-slate-900">
                 <CreateModeIcon :name="mode.name" class="h-12 w-12" />
                 <span class="min-w-0 flex-1 text-lg font-semibold">{{ t(mode.label) }}</span>
@@ -102,8 +107,9 @@
       </template>
     </div>
 
-    <div v-if="selectedItem" class="fixed bottom-6 end-24 z-40 max-w-[min(28rem,calc(100vw-8rem))] rounded-[var(--tracer-radius-surface)] border border-slate-200 bg-white p-3 shadow-xl dark:border-slate-800 dark:bg-slate-950">
+    <div v-if="selectedItem" class="fixed bottom-6 max-md:bottom-20 end-24 z-40 max-w-[min(28rem,calc(100vw-8rem))] rounded-[var(--tracer-radius-surface)] border border-slate-200 bg-white p-3 shadow-xl dark:border-slate-800 dark:bg-slate-950">
       <p v-if="assignError" class="mb-3 px-2 text-sm text-red-700 dark:text-red-300" role="alert">{{ assignError }}</p>
+      <p class="mb-2 truncate text-sm font-medium">{{ selectedItem.title }}</p>
       <AppButton size="lg" :busy="assignBusy" @click="assignSelected">
         {{ t('classroom.assign') }}
       </AppButton>
@@ -157,13 +163,18 @@ const successMessage = ref<string | null>(null)
 
 const classId = computed(() => String(route.params.id ?? ''))
 const selectedKey = computed(() => selectedItem.value ? itemKey(selectedItem.value) : '')
-const visibleItems = computed(() => items.value.filter((item) => item.kind === activeKind.value))
+const search = ref('')
+const query = computed(() => search.value.trim().toLocaleLowerCase())
+const visibleItems = computed(() => items.value.filter(item =>
+  item.kind === activeKind.value && item.title.toLocaleLowerCase().includes(query.value),
+))
 const assignmentGroups = computed(() => {
+  if (query.value) return [{ folder: null, items: visibleItems.value }]
   const folderIds = new Set(folders.value.map((folder) => folder.id))
   return [
     ...folders.value.map((folder) => ({ folder, items: visibleItems.value.filter((item) => item.folderId === folder.id) })),
     { folder: null, items: visibleItems.value.filter((item) => !item.folderId || !folderIds.has(item.folderId)) },
-  ]
+  ].filter(group => group.items.length)
 })
 function toggleFolder(id: Uuid) {
   const next = new Set(expandedFolderIds.value)
@@ -317,3 +328,13 @@ async function assignSelected() {
   }
 }
 </script>
+
+<style scoped>
+.assignment-tools :deep(.horizontal-switcher) { max-width: calc(100% - 6rem); }
+@media (max-width: 540px) {
+  .assignment-tools :deep(.horizontal-switcher-option) {
+    padding-inline: 6px;
+    font-size: 12px;
+  }
+}
+</style>

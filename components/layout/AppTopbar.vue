@@ -430,6 +430,7 @@ onBeforeUnmount(() => {
 <style scoped>
 .mobile-search-close { display:none; }
 @media (max-width: 767px) {
+ .topbar-search :deep(input.searchbar) { text-overflow: ellipsis; }
  .app-topbar:has(.search-results) { position:fixed; inset:0; height:100dvh; background:var(--ui-bg); }
  .app-topbar:has(.search-results) > div { align-items:flex-start; padding-top:16px; }
  .app-topbar:has(.search-results) > div > a, .app-topbar:has(.search-results) .native-window-controls-spacer { display:none; }

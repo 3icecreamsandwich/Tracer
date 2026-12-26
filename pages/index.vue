@@ -51,8 +51,14 @@ type StudentActivity = ClassroomProgressRow & {
 }
 const activity = ref<StudentActivity[]>([])
 const activityLoading = ref(true)
-const activityDate = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric" })
-const activityTime = new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" })
+const activityDate = new Intl.DateTimeFormat(undefined, {
+  month: "short",
+  day: "numeric",
+})
+const activityTime = new Intl.DateTimeFormat(undefined, {
+  hour: "numeric",
+  minute: "2-digit",
+})
 const activityError = ref("")
 const sessions = ref<StudySession[]>([])
 const itemPath = (item: HomeDashboardItem) =>
@@ -147,9 +153,18 @@ async function load() {
           .filter((c) => c.canTeach)
           .map(async (c) => {
             const progress = await listClassroomProgress(c.id)
-            return progress.flatMap(row => row.attemptId && row.submittedAt
-              ? [{ ...row, submittedAt: row.submittedAt, classId: c.id, className: c.name }]
-              : [])
+            return progress.flatMap((row) =>
+              row.attemptId && row.submittedAt
+                ? [
+                    {
+                      ...row,
+                      submittedAt: row.submittedAt,
+                      classId: c.id,
+                      className: c.name,
+                    },
+                  ]
+                : [],
+            )
           }),
       )
       activity.value = rows
@@ -197,13 +212,15 @@ const accuracy = (rows: StudySession[]) => {
     : null
 }
 const metrics = computed<
-  Array<Array<{
-    label: string
-    value: number | string
-    unit?: string
-    tone?: string
-    title?: string
-  }>>
+  Array<
+    Array<{
+      label: string
+      value: number | string
+      unit?: string
+      tone?: string
+      title?: string
+    }>
+  >
 >(() => {
   const now = Date.now()
   const recent = sessions.value.filter((row) => {
@@ -242,10 +259,18 @@ const metrics = computed<
         label: "Progress",
         value:
           progress === null ? "—" : `${progress > 0 ? "+" : ""}${progress} pp`,
-        tone: progress === null ? undefined : Math.abs(progress) <= 5 ? "neutral" : progress > 0 ? "positive" : "negative",
-        title: previous !== null
-          ? "Accuracy change compared with the previous 7 days"
-          : "Accuracy change since your first rated session this week",
+        tone:
+          progress === null
+            ? undefined
+            : Math.abs(progress) <= 5
+              ? "neutral"
+              : progress > 0
+                ? "positive"
+                : "negative",
+        title:
+          previous !== null
+            ? "Accuracy change compared with the previous 7 days"
+            : "Accuracy change since your first rated session this week",
       },
     ],
   ]
@@ -317,7 +342,7 @@ onMounted(() => {
             aria-label="View library"
           >
             <Library class="size-5 md:hidden" aria-hidden="true" />
-            <span class="hidden md:inline">View library</span>
+            <span class="hidden md:inline">Library</span>
           </AppButton>
           <AppButton
             to="/create/basic"
@@ -362,7 +387,7 @@ onMounted(() => {
           aria-label="View public sets"
         >
           <Globe class="size-5 md:hidden" aria-hidden="true" />
-          <span class="hidden md:inline">View public sets</span>
+          <span class="hidden md:inline">Public sets</span>
         </AppButton>
       </div>
       <LoadingSpinner v-if="suggestionsLoading" centered />
@@ -373,45 +398,87 @@ onMounted(() => {
         <SetCard v-for="set in suggested" :key="set.to" :set="set" />
       </div>
     </section>
-    <section v-if="isTeacher" class="activity" aria-labelledby="activity-heading">
+    <section
+      v-if="isTeacher"
+      class="activity"
+      aria-labelledby="activity-heading"
+    >
       <header class="flex items-center justify-between gap-3">
-        <h2 id="activity-heading" class="text-xl font-semibold tracking-tight sm:text-2xl">
+        <h2
+          id="activity-heading"
+          class="text-xl font-semibold tracking-tight sm:text-2xl"
+        >
           Recent student activity
         </h2>
-        <AppButton to="/teacher" color="primary" class="shrink-0">Dashboard</AppButton>
+        <AppButton to="/teacher" color="primary" class="shrink-0"
+          ><MobileActionLabel icon="dashboard">Dashboard</MobileActionLabel></AppButton
+        >
       </header>
       <LoadingSpinner v-if="activityLoading" centered />
-      <p v-else-if="activityError" role="alert" class="text-error">{{ activityError }}</p>
-      <p v-else-if="!activity.length" class="rounded-xl bg-muted p-5 text-sm text-muted">
-        Student submissions will appear here once someone completes an assignment.
+      <p v-else-if="activityError" role="alert" class="text-error">
+        {{ activityError }}
+      </p>
+      <p
+        v-else-if="!activity.length"
+        class="rounded-xl bg-muted p-5 text-sm text-muted"
+      >
+        Student submissions will appear here once someone completes an
+        assignment.
       </p>
       <div v-else class="activity-feed tracer-panel">
         <div class="activity-grid activity-labels" aria-hidden="true">
           <span>Student</span>
           <span>Assignment</span>
           <span>Accuracy</span>
-          <span class="text-end">Submitted</span>
+          <span class="text-end">Finished</span>
         </div>
         <ul>
-          <li v-for="row in activity" :key="row.attemptId!" class="activity-grid activity-entry">
-            <UserAvatar :name="row.displayName" :student="row.studentId" class="size-12" />
+          <li
+            v-for="row in activity"
+            :key="row.attemptId!"
+            class="activity-grid activity-entry"
+          >
+            <UserAvatar
+              :name="row.displayName"
+              :student="row.studentId"
+              class="size-12"
+            />
             <div class="activity-student">
-              <p class="truncate font-semibold" :title="row.displayName">{{ row.displayName }}</p>
-              <NuxtLink :to="{ path: '/teacher', query: { class: row.classId } }"
-                class="block truncate text-sm text-muted hover:underline" :title="row.className">
+              <p class="truncate font-semibold" :title="row.displayName">
+                {{ row.displayName }}
+              </p>
+              <NuxtLink
+                :to="{ path: '/teacher', query: { class: row.classId } }"
+                class="block truncate text-sm text-muted hover:underline"
+                :title="row.className"
+              >
                 {{ row.className }}
               </NuxtLink>
             </div>
             <div class="activity-assignment">
-              <p class="truncate font-medium" :title="row.assignmentTitle">{{ row.assignmentTitle }}</p>
-              <p v-if="row.mode" class="text-sm text-muted capitalize">{{ row.mode }}</p>
+              <p class="truncate font-medium" :title="row.assignmentTitle">
+                {{ row.assignmentTitle }}
+              </p>
+              <p v-if="row.mode" class="text-sm text-muted capitalize">
+                {{ row.mode }}
+              </p>
             </div>
-            <div class="activity-score" :class="accuracyClass(row.accuracyPercent)">
+            <div
+              class="activity-score"
+              :class="accuracyClass(row.accuracyPercent)"
+            >
               <span class="sr-only">Accuracy</span>
               <template v-if="row.accuracyPercent !== null">
-                <span class="activity-percent">{{ Math.round(row.accuracyPercent) }}%</span>
+                <span class="activity-percent"
+                  >{{ Math.round(row.accuracyPercent) }}%</span
+                >
                 <span class="activity-track" aria-hidden="true">
-                  <span :style="{ width: Math.min(100, Math.max(0, row.accuracyPercent)) + '%' }" />
+                  <span
+                    :style="{
+                      width:
+                        Math.min(100, Math.max(0, row.accuracyPercent)) + '%',
+                    }"
+                  />
                 </span>
               </template>
               <span v-else class="text-sm font-normal text-muted">Unrated</span>
@@ -419,7 +486,9 @@ onMounted(() => {
             <time :datetime="row.submittedAt" class="activity-time">
               <span class="sr-only">Submitted</span>
               {{ activityDate.format(new Date(row.submittedAt)) }}
-              <span class="text-sm text-muted">{{ activityTime.format(new Date(row.submittedAt)) }}</span>
+              <span class="text-sm text-muted">{{
+                activityTime.format(new Date(row.submittedAt))
+              }}</span>
             </time>
           </li>
         </ul>
@@ -441,7 +510,9 @@ onMounted(() => {
 }
 .activity-grid {
   display: grid;
-  grid-template-columns: 48px minmax(0, 1fr) minmax(0, 1.2fr) minmax(100px, 16%) 90px;
+  grid-template-columns:
+    48px minmax(0, 1fr) minmax(0, 1.2fr) minmax(100px, 16%)
+    90px;
   column-gap: 16px;
   align-items: center;
   padding-inline: 0;
@@ -453,13 +524,20 @@ onMounted(() => {
   font-size: 13px;
   font-weight: 500;
 }
-.activity-labels > :first-child { grid-column: span 2; }
+.activity-labels > :first-child {
+  grid-column: span 2;
+}
 .activity-entry {
   padding-block: 14px;
   line-height: 1.5;
 }
-.activity-entry + .activity-entry { border-top: 1px solid var(--ui-border); }
-.activity-student, .activity-assignment { min-width: 0; }
+.activity-entry + .activity-entry {
+  border-top: 1px solid var(--ui-border);
+}
+.activity-student,
+.activity-assignment {
+  min-width: 0;
+}
 .activity-score {
   display: flex;
   gap: 12px;
@@ -467,7 +545,9 @@ onMounted(() => {
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
-.activity-percent { min-width: 5ch; }
+.activity-percent {
+  min-width: 5ch;
+}
 .activity-track {
   flex: 1;
   max-width: 84px;
@@ -488,21 +568,44 @@ onMounted(() => {
   font-variant-numeric: tabular-nums;
 }
 @container (max-width: 680px) {
-  .activity-feed { padding-inline: 12px; }
-  .activity-labels, .activity-track { display: none; }
-  .activity-percent { min-width: 0; }
+  .activity-feed {
+    padding-inline: 12px;
+  }
+  .activity-labels,
+  .activity-track {
+    display: none;
+  }
+  .activity-percent {
+    min-width: 0;
+  }
   .activity-entry {
     grid-template-columns: 48px minmax(0, 1fr) auto;
     gap: 4px 12px;
     padding-block: 12px;
     align-items: start;
   }
-  .activity-entry > :first-child { grid-row: span 2; }
-  .activity-assignment { grid-column: 2; font-size: 14px; }
-  .activity-assignment > p + p { display: none; }
-  .activity-score { grid-area: 1 / 3; justify-content: end; }
-  .activity-time { grid-area: 2 / 3; margin-top: -15px; font-size: 12px; }
-  .activity-time > :last-child { font-size: inherit; }
+  .activity-entry > :first-child {
+    grid-row: span 2;
+  }
+  .activity-assignment {
+    grid-column: 2;
+    font-size: 14px;
+  }
+  .activity-assignment > p + p {
+    display: none;
+  }
+  .activity-score {
+    grid-area: 1 / 3;
+    justify-content: end;
+  }
+  .activity-time {
+    grid-area: 2 / 3;
+    margin-top: -15px;
+    font-size: 12px;
+  }
+  .activity-time > :last-child {
+    font-size: inherit;
+  }
 }
 .library-metrics {
   display: grid;
@@ -513,6 +616,19 @@ onMounted(() => {
   flex: 1;
 }
 @media (max-width: 767px) {
+  .library-metrics, .tracer-card-grid { scrollbar-width: none; }
+  .library-metrics::-webkit-scrollbar, .tracer-card-grid::-webkit-scrollbar { display: none; }
+
+  .tracer-card-grid {
+    grid-template-columns: none;
+    grid-auto-flow: column;
+    grid-auto-columns: min(86%, 22rem);
+    overflow-x: auto;
+    scroll-snap-type: x proximity;
+  }
+
+  .tracer-card-grid > * { scroll-snap-align: start; }
+
   .library-metrics {
     overflow-x: auto;
     overscroll-behavior-x: contain;
@@ -532,6 +648,5 @@ onMounted(() => {
   .metric-panel:first-child {
     flex-basis: 320px;
   }
-
 }
 </style>

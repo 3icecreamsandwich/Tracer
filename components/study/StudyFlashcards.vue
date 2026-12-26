@@ -170,8 +170,10 @@
         @wheel="handleFlashcardWheel"
       >
         <div
+          :style="dragStyle"
           class="flashcard-surface relative flex select-none items-center justify-between rounded-(--tracer-radius-control) bg-muted"
           :class="{
+            'is-dragging': !!dragStyle,
             'flashcard-feedback-correct':
               flashcardAnswerFeedback === 'correct',
             'flashcard-feedback-incorrect':
@@ -204,8 +206,9 @@
             "
             :disabled="flashcardAnswerBusy"
             @touchstart.passive="flashcardSwipe.onTouchStart"
-            @touchend.passive="flashcardSwipe.onTouchEnd"
-            @touchcancel="flashcardSwipe.onTouchCancel"
+            @touchmove.passive="dragCard"
+            @touchend.passive="dragStyle = null; flashcardSwipe.onTouchEnd($event)"
+            @touchcancel="dragStyle = null; flashcardSwipe.onTouchCancel()"
             @click="flashcardSwipe.onClick"
           >
             <span class="text-sm leading-4.5 text-muted">
@@ -303,6 +306,23 @@ import { vMobileFlashcardFit } from "~/src/directives/mobile-flashcard-fit"
 import MarkdownRenderer from "~/components/content/MarkdownRenderer.vue"
 import { useAppLanguage } from "~/src/composables/language"
 import type { useSetViewer } from "~/src/composables/use-set-viewer"
+
+const dragStyle = ref<Record<string, string> | null>(null)
+
+function dragCard(event: TouchEvent) {
+  const drag = flashcardSwipe.onTouchMove(event)
+  if (!drag || isNavigating.value || isFlipping.value) {
+    dragStyle.value = null
+    return
+  }
+  // Resistance keeps even a long swipe close to the deck.
+  const pull = Math.tanh(drag.dx / 110)
+  dragStyle.value = {
+    "--pull-x": `${pull * 34}px`,
+    "--pull-y": `${Math.tanh(drag.dy / 90) * 9 - Math.abs(pull) * 8}px`,
+    "--tilt": `${pull * 3}deg`,
+  }
+}
 
 const props = defineProps<{
   view: ReturnType<typeof useSetViewer>["flashcardsView"]
@@ -580,6 +600,19 @@ button:where(.card-face, .missed, .correct):disabled {
   .card-face { padding-inline: 6px; }
   .flashcard-surface {
     height: clamp(260px, min(51dvh, 100dvh - 396px), 440px);
+  }
+}
+@media (max-width: 767px) and (prefers-reduced-motion: no-preference) {
+  .card-viewport { overflow: clip; overflow-clip-margin: 14px; }
+  .flashcard-surface {
+    transition: translate 180ms ease-out, rotate 180ms ease-out, scale 180ms ease-out, box-shadow 180ms ease-out;
+  }
+  .flashcard-surface.is-dragging {
+    translate: var(--pull-x) var(--pull-y);
+    rotate: var(--tilt);
+    scale: 1.015;
+    box-shadow: 0 8px 16px rgb(15 23 42 / 14%);
+    transition-property: scale, box-shadow;
   }
 }
 </style>

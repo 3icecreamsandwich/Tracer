@@ -67,7 +67,7 @@
             :disabled="busy || factCheckBusy || initialLoading || Boolean(loadError) || !setId"
             @click="onUpdate()"
           >
-            <span :class="{ 'opacity-0': saving }">{{ t('common.update') }}</span>
+            <span :class="{ 'opacity-0': saving }"><MobileActionLabel icon="check">{{ t('common.update') }}</MobileActionLabel></span>
             <span v-if="saving" aria-hidden="true" class="absolute inset-0 grid place-items-center">
               <LoadingSpinner size="sm" :show-label="false" />
             </span>
@@ -162,7 +162,7 @@
             @click="appendCardAndFocus(cards.length)"
           >
             <AppIcon name="plus" />
-            {{ t('create.addCard') }}
+            <span class="max-md:sr-only">{{ t('create.addCard') }}</span>
           </AppButton>
         </section>
       </fieldset>

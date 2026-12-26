@@ -151,6 +151,7 @@ test('inline study updates Insights and manual tips refresh returns new suggesti
   }))
   await page.getByRole('button', { name: 'Refresh tips' }).click()
   await expect(page.getByText('Review the Browser card.', { exact: true })).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Study suggestions' }).getByRole('listitem')).toHaveCount(5)
   await expect(page.getByRole('status')).toContainText('refreshed just now')
 })
 
@@ -193,7 +194,9 @@ test('Insights overview uses one seven-day window without hiding older history',
   await page.getByRole('link', { name: 'Insights', exact: true }).click()
   const overview = page.getByRole('region', { name: 'Study overview' })
   const metric = (label: string) => overview.getByRole('article').filter({ hasText: label }).locator('.tracer-dashboard-value')
-  await expect(overview.getByText('in the past week')).toHaveCount(4)
+  await expect(overview.getByText('in the past week')).toHaveCount(0)
+  await overview.getByRole('button', { name: 'Metrics time range' }).hover()
+  await expect(overview.getByRole('tooltip')).toHaveText('Metrics are determined from data during the past week.')
   await expect(metric('Accuracy')).toHaveText('80%')
   await expect(metric('Accuracy')).toHaveClass(/metric-positive/)
   await expect(metric('Questions answered')).toHaveText('5')
@@ -656,9 +659,14 @@ test('settings stay usable during slow profile reads and preference saves', asyn
   const profileGate = new Promise<void>(resolve => { releaseProfile = resolve })
   let profileRequests = 0
   await context.route('**/rest/v1/profiles*', async route => {
+    const fields = new URL(route.request().url()).searchParams.get('select')
+    const headers = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' }
+    if (fields === 'avatar_path,display_name') {
+      return route.fulfill({ headers, json: { avatar_path: null, display_name: 'Web Test' } })
+    }
     profileRequests++
     await profileGate
-    await route.fulfill({ headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' }, json: { display_name: 'Web Test', username: 'web_test' } })
+    await route.fulfill({ headers, json: { display_name: 'Web Test', username: 'web_test' } })
   })
   let releaseSave!: () => void
   const saveGate = new Promise<void>(resolve => { releaseSave = resolve })

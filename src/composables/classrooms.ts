@@ -1,3 +1,6 @@
+import type { ClassroomProgressRow } from './classroom/progress-summary'
+export { summarizeClassProgress, summarizeStudentProgress } from './classroom/progress-summary'
+export type { ClassroomProgressRow, ClassProgressSummary, StudentProgressSummary } from './classroom/progress-summary'
 import type { PostgrestError, Session } from '@supabase/supabase-js'
 
 import type { AccountRole } from './auth/account'
@@ -55,39 +58,6 @@ export type AssignedMatchLeaderboardEntry = {
   avatarPath: string | null
   durationMs: number
   submittedAt: string
-}
-
-export type ClassroomProgressRow = {
-  studentId: string
-  displayName: string
-  assignmentId: string
-  assignmentTitle: string
-  attemptId: string | null
-  mode: ClassroomAttemptMode | null
-  scoreEarned: number | null
-  scorePossible: number | null
-  accuracyPercent: number | null
-  submittedAt: string | null
-  durationSeconds: number | null
-  attemptCount: number
-  bestAccuracyPercent: number | null
-}
-
-export type ClassProgressSummary = {
-  meanAccuracy: number | null
-  spread: number | null
-  lowestAccuracy: number | null
-  completedCount: number
-  expectedCount: number
-}
-
-export type StudentProgressSummary = {
-  averageAccuracy: number | null
-  bestAccuracy: number | null
-  spread: number | null
-  completedAssignments: number
-  totalAssignments: number
-  mostRecent: ClassroomProgressRow | null
 }
 
 export type AssignClassroomItemInput = {
@@ -601,7 +571,7 @@ export async function listClassroomProgress(classId: string): Promise<ClassroomP
       requested_class_id: classId,
     })
     if (error) throw errorFromPostgrest(error)
-    return (data ?? []).map((row) => mapProgressRow(row as ProgressRpcRow))
+    return (data ?? []).map((row: unknown) => mapProgressRow(row as ProgressRpcRow))
   })
 }
 
@@ -643,7 +613,7 @@ export async function listAssignedMatchLeaderboard(
     { requested_assignment_id: assignmentId },
   )
   if (error) throw errorFromPostgrest(error)
-  return (data ?? []).map((raw) => {
+  return (data ?? []).map((raw: unknown) => {
     const row = raw as MatchLeaderboardRpcRow
     return {
       rank: Number(row.leaderboard_rank),
@@ -654,44 +624,6 @@ export async function listAssignedMatchLeaderboard(
       submittedAt: row.submitted_at,
     }
   })
-}
-
-function sortedScores(rows: ClassroomProgressRow[]): number[] {
-  return rows
-    .map((row) => row.accuracyPercent)
-    .filter((score): score is number => score !== null && Number.isFinite(score))
-    .sort((left, right) => left - right)
-}
-
-export function summarizeClassProgress(rows: ClassroomProgressRow[]): ClassProgressSummary {
-  const scores = sortedScores(rows)
-  if (!scores.length) {
-    return { meanAccuracy: null, spread: null, lowestAccuracy: null, completedCount: 0, expectedCount: rows.length }
-  }
-  return {
-    meanAccuracy: scores.reduce((sum, value) => sum + value, 0) / scores.length,
-    spread: scores[scores.length - 1]! - scores[0]!,
-    lowestAccuracy: scores[0]!,
-    completedCount: scores.length,
-    expectedCount: rows.length,
-  }
-}
-
-export function summarizeStudentProgress(rows: ClassroomProgressRow[]): StudentProgressSummary {
-  const scores = sortedScores(rows)
-  const completedRows = rows.filter((row) => row.accuracyPercent !== null)
-  const mostRecent = completedRows.reduce<ClassroomProgressRow | null>((latest, row) => {
-    if (!row.submittedAt) return latest
-    return !latest?.submittedAt || row.submittedAt > latest.submittedAt ? row : latest
-  }, null)
-  return {
-    averageAccuracy: scores.length ? scores.reduce((sum, value) => sum + value, 0) / scores.length : null,
-    bestAccuracy: scores.length ? Math.max(...scores) : null,
-    spread: scores.length ? Math.max(...scores) - Math.min(...scores) : null,
-    completedAssignments: completedRows.length,
-    totalAssignments: rows.length,
-    mostRecent,
-  }
 }
 
 function parseSnapshotImage(value: unknown): SnapshotImage | null {

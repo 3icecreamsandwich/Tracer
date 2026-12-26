@@ -48,7 +48,7 @@
               class="h-11"
               :to="`/set/${set.id}/edit${isPublicSet ? '?published=1' : ''}`"
             >
-              {{ t("common.edit") }}
+              <MobileActionLabel icon="edit">{{ t("common.edit") }}</MobileActionLabel>
             </AppButton>
             <AppButton
               v-if="set && isPublicSet && publicSetReportable"
@@ -56,7 +56,7 @@
               class="h-11"
               :to="`/report?set=${encodeURIComponent(set.id)}`"
             >
-              <Flag :size="20" aria-hidden="true" /> Report
+              <Flag :size="20" aria-hidden="true" /> <span class="max-md:sr-only">Report</span>
             </AppButton>
             <AppButton
               color="primary"
@@ -64,7 +64,7 @@
               :disabled="busy || !set"
               @click="openExport"
             >
-              {{ t("public.share") }}
+              <MobileActionLabel icon="share">{{ t("public.share") }}</MobileActionLabel>
             </AppButton>
           </div>
         </header>
@@ -605,20 +605,6 @@ function toggleTermsMenu() {
     border-radius: 9px;
   }
   .mode-label { display: none; }
-  .mode-icon {
-    background: transparent;
-  }
-  .mode.active .mode-icon {
-    color: var(--study-mode-fill);
-  }
-  .mode.active {
-    background: var(--tracer-button-primary);
-    color: var(--tracer-button-primary-text);
-  }
-  .mode.active:hover {
-    background: var(--tracer-button-primary-hover);
-    color: var(--tracer-button-primary-text);
-  }
 }
 @media (max-width: 600px) {
   .term-row {

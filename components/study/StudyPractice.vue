@@ -64,11 +64,6 @@
             aria-label="Practice and test settings"
             @keydown.esc="practiceSettingsOpen = false"
           >
-            <div class="flex justify-end p-2">
-              <AppButton color="secondary" class="size-9" aria-label="Close practice settings" @click="practiceSettingsOpen = false">
-                <AppIcon name="close" :size="20" />
-              </AppButton>
-            </div>
             <PracticeSettingsMenu
               v-model:session-mode="practiceSessionMode"
               v-model:question-count="practiceQuestionCount"
@@ -334,7 +329,7 @@
                   size="sm"
                   label="Checking…"
                 />
-                <template v-else>Check</template>
+                <template v-else><MobileActionLabel icon="check">Check</MobileActionLabel></template>
               </AppButton>
             </div>
           </form>
@@ -368,7 +363,7 @@
             :disabled="practiceAnswerBusy"
             @click="continueAfterWrittenFeedback"
           >
-            Continue
+            <MobileActionLabel icon="next">Continue</MobileActionLabel>
           </AppButton>
         </div>
       </div>

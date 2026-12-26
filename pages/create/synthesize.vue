@@ -16,7 +16,7 @@
           @click="onCreate"
          size="md">
           <LoadingSpinner v-if="busy" size="sm" />
-          <template v-else>{{ t('common.create') }}</template>
+          <template v-else><MobileActionLabel icon="check">{{ t('common.create') }}</MobileActionLabel></template>
         </AppButton>
       </div>
 
@@ -145,7 +145,7 @@
               :disabled="!rawOutput"
               @click="copyRaw"
             >
-              <AppIcon name="copy" class="mr-1 inline-block align-middle" />{{ t('common.copy') }}
+              <AppIcon name="copy" class="mobile-action-icon md:mr-1 inline-block align-middle" /><span class="max-md:sr-only">{{ t('common.copy') }}</span>
             </AppButton>
             <AppButton
               type="button"
@@ -153,7 +153,7 @@
               :disabled="!rawOutput"
               @click="selectAllRaw"
              size="md">
-              {{ t('common.selectAll') }}
+              <AppIcon name="select" class="mobile-action-icon md:hidden" /><span class="max-md:sr-only">{{ t('common.selectAll') }}</span>
             </AppButton>
           </div>
         </div>

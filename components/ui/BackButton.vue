@@ -7,7 +7,7 @@
     :class="{ 'ml-14': needsMacWindowControlsOffset }"
     @click="onBack"
   >
-    <CreateChevron class="-ml-1" :direction="language === 'ar' ? 'right' : 'left'" />
+    <CreateChevron class="-ml-1" direction="left" />
     <span :class="compactOnMobile ? 'hidden sm:inline' : ''">{{ props.label ?? t('common.back') }}</span>
   </AppButton>
 </template>
@@ -40,7 +40,7 @@ const emit = defineEmits<{
 
 const router = useRouter()
 const route = useRoute()
-const { language, t } = useAppLanguage()
+const { t } = useAppLanguage()
 const needsMacWindowControlsOffset = ref(false)
 let unlistenResize: UnlistenFn | null = null
 

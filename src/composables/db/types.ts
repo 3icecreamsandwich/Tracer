@@ -1,3 +1,5 @@
+import type { AppLanguage } from '../../i18n/locales'
+
 export type Uuid = string
 
 export type IsoDateTimeString = string
@@ -76,7 +78,7 @@ export type AppSettings = {
   automaticUpdatesEnabled: boolean
 }
 
-export type AppLanguage = 'en' | 'es' | 'fr' | 'zh-CN' | 'hi' | 'ar' | 'de' | 'ru' | 'ja' | 'ko'
+export type { AppLanguage } from '../../i18n/locales'
 
 export type StudyGuide = {
   id: Uuid
