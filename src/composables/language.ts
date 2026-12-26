@@ -2,14 +2,11 @@ import { isWebPreviewRuntime } from './platform/web'
 import { computed, readonly, ref } from 'vue'
 import { createSettingsRepo, useTracerDb, type AppLanguage } from './db'
 import { loadAppSettingsOnce } from './app-settings-cache'
-import { languageOptions, messages } from '../i18n/messages'
+import { messages } from '../i18n/messages'
+import { defaultLanguage, languageOptions, normalizeAppLanguage } from '../i18n/locales'
 
 const STORAGE_KEY = 'tracer:language'
-const activeLanguage = ref<AppLanguage>('en')
-
-function isAppLanguage(value: unknown): value is AppLanguage {
-  return languageOptions.some((option) => option.code === value)
-}
+const activeLanguage = ref<AppLanguage>(defaultLanguage)
 
 function interpolate(message: string, params?: Record<string, string | number>) {
   if (!params) return message
@@ -17,10 +14,10 @@ function interpolate(message: string, params?: Record<string, string | number>) 
 }
 
 export function applyAppLanguage(language: AppLanguage) {
-  activeLanguage.value = language
+  activeLanguage.value = normalizeAppLanguage(language)
   if (typeof document === 'undefined') return
-  document.documentElement.lang = language
-  document.documentElement.dir = language === 'ar' ? 'rtl' : 'ltr'
+  document.documentElement.lang = activeLanguage.value
+  document.documentElement.dir = 'ltr'
 }
 
 export function useAppLanguage() {
@@ -30,7 +27,7 @@ export function useAppLanguage() {
   )
 
   function t(key: string, params?: Record<string, string | number>) {
-    const message = messages[activeLanguage.value][key] ?? messages.en[key] ?? key
+    const message = messages[activeLanguage.value][key] ?? messages[defaultLanguage][key] ?? key
     return interpolate(message, params)
   }
 
@@ -47,14 +44,17 @@ export async function languageInit() {
   if (typeof window === 'undefined') return activeLanguage.value
 
   const stored = window.localStorage.getItem(STORAGE_KEY)
-  applyAppLanguage(isAppLanguage(stored) ? stored : activeLanguage.value)
+  applyAppLanguage(normalizeAppLanguage(stored))
+  if (stored !== null && stored !== activeLanguage.value) {
+    window.localStorage.setItem(STORAGE_KEY, activeLanguage.value)
+  }
 
   if (isWebPreviewRuntime()) return activeLanguage.value
 
   const settings = await loadAppSettingsOnce()
   applyAppLanguage(settings.language)
-  window.localStorage.setItem(STORAGE_KEY, settings.language)
-  return settings.language
+  window.localStorage.setItem(STORAGE_KEY, activeLanguage.value)
+  return activeLanguage.value
 }
 
 export async function languageSet(language: AppLanguage) {

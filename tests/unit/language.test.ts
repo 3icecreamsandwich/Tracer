@@ -2,7 +2,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 vi.mock('../../src/composables/app-settings-cache', () => ({ loadAppSettingsOnce: async () => ({ language: 'en' }) }))
 
 import { applyAppLanguage, languageInit, useAppLanguage } from '../../src/composables/language'
-import { languageOptions, messages } from '../../src/i18n/messages'
+import { messages } from '../../src/i18n/messages'
+import { languageOptions, normalizeAppLanguage } from '../../src/i18n/locales'
 
 describe('app language', () => {
   afterEach(() => {
@@ -12,7 +13,7 @@ describe('app language', () => {
 
   it('offers the requested locales with native names', () => {
     expect(languageOptions.map((option) => option.code)).toEqual([
-      'en', 'es', 'fr', 'zh-CN', 'hi', 'ar', 'de', 'ru', 'ja', 'ko'
+      'en', 'es', 'fr', 'zh-CN', 'hi'
     ])
     expect(languageOptions.every((option) => option.nativeName.trim().length > 0)).toBe(true)
   })
@@ -23,8 +24,8 @@ describe('app language', () => {
     expect(t('app.name')).toBe('Tracer')
     expect(t('settings.language')).toBe('Idioma')
 
-    applyAppLanguage('ja')
-    expect(t('settings.language')).toBe('言語')
+    applyAppLanguage('zh-CN')
+    expect(t('settings.language')).toBe('语言')
   })
 
   it('translates screenshot-visible Hindi controls and generated metadata', () => {
@@ -52,15 +53,23 @@ describe('app language', () => {
     expect(translateAppGeneratedText('User-written description')).toBe('User-written description')
   })
 
-  it('applies right-to-left direction only for Arabic', () => {
+  it('updates document metadata when the language changes', () => {
     const documentElement = { lang: '', dir: '' }
     vi.stubGlobal('document', { documentElement })
 
-    applyAppLanguage('ar')
-    expect(documentElement).toEqual({ lang: 'ar', dir: 'rtl' })
+    applyAppLanguage('hi')
+    expect(documentElement).toEqual({ lang: 'hi', dir: 'ltr' })
+  })
 
-    applyAppLanguage('ko')
-    expect(documentElement).toEqual({ lang: 'ko', dir: 'ltr' })
+  it.each(['ar', 'de', 'ru', 'ja', 'ko'])('falls back to English for a saved %s locale', async (locale) => {
+    expect(normalizeAppLanguage(locale)).toBe('en')
+    const setItem = vi.fn()
+    vi.stubGlobal('window', { localStorage: { getItem: () => locale, setItem } })
+
+    applyAppLanguage('fr')
+    expect(await languageInit()).toBe('en')
+    expect(setItem).toHaveBeenCalledWith('tracer:language', 'en')
+    expect(useAppLanguage().t('common.back')).toBe('Back')
   })
 
   it('applies English document metadata for a fresh session', async () => {
@@ -113,8 +122,7 @@ describe('app language', () => {
   it('resolves the already-assigned classroom label in every locale', () => {
     const expected = {
       en: 'Already assigned', es: 'Ya asignado', fr: 'Déjà attribué', 'zh-CN': '已分配',
-      hi: 'पहले से असाइन किया गया', ar: 'تم تعيينها بالفعل', de: 'Bereits zugewiesen',
-      ru: 'Уже назначено', ja: '割り当て済み', ko: '이미 배정됨',
+      hi: 'पहले से असाइन किया गया',
     } as const
     const { t } = useAppLanguage()
     for (const option of languageOptions) {

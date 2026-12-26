@@ -48,6 +48,8 @@ export default defineNuxtConfig({
   },
 
   vite: {
+    // Keep concurrent dev and test servers from replacing each other's optimized dependencies.
+    cacheDir: `${process.env.TRACER_BUILD_DIR || '.build/nuxt/app'}/vite-cache`,
     clearScreen: false,
     define: { 'import.meta.env.VITE_TRACER_BASE_PATH': JSON.stringify(process.env.NUXT_APP_BASE_URL || '/') },
     resolve: {

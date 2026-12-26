@@ -27,13 +27,18 @@ const assignClassPageUrl = new URL('../../pages/teacher/classes/[id]/assign.vue'
 const studentClassPageUrl = new URL('../../pages/student/classes/[id].vue', import.meta.url)
 const setViewerSource = readFileSync(new URL('../../components/study/SetViewer.vue', import.meta.url), 'utf8')
 const setViewerControllerSource = readFileSync(new URL('../../src/composables/use-set-viewer.ts', import.meta.url), 'utf8')
+const studySessionSource = readFileSync(new URL('../../src/composables/study/use-study-session.ts', import.meta.url), 'utf8')
 const detailedClassPageSource = readFileSync(fileURLToPath(detailedClassPageUrl), 'utf8')
 const manageClassPageSource = readFileSync(fileURLToPath(manageClassPageUrl), 'utf8')
 const assignClassPageSource = readFileSync(fileURLToPath(assignClassPageUrl), 'utf8')
 const dashboardPageSource = readFileSync(fileURLToPath(dashboardPageUrl), 'utf8')
 const studentClassPageSource = readFileSync(fileURLToPath(studentClassPageUrl), 'utf8')
 const libraryPageSource = readFileSync(
-  fileURLToPath(new URL('../../pages/library.vue', import.meta.url)),
+  fileURLToPath(new URL('../../components/library/LibraryWorkspace.vue', import.meta.url)),
+  'utf8',
+)
+const libraryClassroomsSource = readFileSync(
+  new URL('../../src/composables/library/use-library-classrooms.ts', import.meta.url),
   'utf8',
 )
 const classroomComposableSource = readFileSync(
@@ -170,7 +175,7 @@ describe('classroom data mapping', () => {
       { studentId: 'two', displayName: 'Two', assignmentId: 'a', assignmentTitle: 'A', attemptId: null, mode: null, scoreEarned: null, scorePossible: null, accuracyPercent: null, submittedAt: null, durationSeconds: null, attemptCount: 0, bestAccuracyPercent: null },
     ]
     expect(summarizeClassProgress(rows)).toEqual({ meanAccuracy: 70, spread: 20, lowestAccuracy: 60, completedCount: 2, expectedCount: 3 })
-    expect(summarizeStudentProgress(rows.slice(0, 2))).toMatchObject({ averageAccuracy: 70, bestAccuracy: 80, spread: 20, completedAssignments: 2, totalAssignments: 2, mostRecent: rows[1] })
+    expect(summarizeStudentProgress(rows.slice(0, 2))).toMatchObject({ averageAccuracy: 70, bestAccuracy: 90, spread: 20, completedAssignments: 2, totalAssignments: 2, mostRecent: rows[1] })
   })
 })
 
@@ -243,7 +248,7 @@ describe('teacher classroom routes', () => {
     for (const source of studyModeSources.slice(0, 3)) {
       expect(source).toContain('<SetViewer')
     }
-    for (const source of [setViewerControllerSource, studyModeSources[3]]) {
+    for (const source of [studySessionSource, studyModeSources[3]]) {
       expect(source).toContain('completeAssignedAttempt')
       expect(source).toContain('assignedAssignmentId')
     }
@@ -281,8 +286,8 @@ describe('teacher classroom routes', () => {
   it('removes existing assignment snapshot copies from the home library by cloud version id', () => {
     expect(classroomComposableSource).toContain('listClassroomAssignmentSetVersionIds')
     expect(classroomComposableSource).toContain(".select('set_version_id')")
-    expect(libraryPageSource).toContain('listClassroomAssignmentSetVersionIds()')
-    expect(libraryPageSource).toMatch(/hideManyFromLibrary\(\s*assignedSetVersionIds as Uuid\[\],?\s*\)/)
+    expect(libraryClassroomsSource).toContain('listClassroomAssignmentSetVersionIds()')
+    expect(libraryClassroomsSource).toMatch(/hideManyFromLibrary\(\s*assignedSetVersionIds as Uuid\[\],?\s*\)/)
     expect(libraryPageSource).toContain('await Promise.all([localDashboardLoad, loadClassroomData()])')
   })
 

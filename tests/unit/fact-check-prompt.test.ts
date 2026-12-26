@@ -39,10 +39,9 @@ describe('fact-check prompt', () => {
   })
 
   it('uses the configured app language for instructions and fallback text', () => {
-    const prompt = buildFactCheckSystemPrompt('ar')
+    const prompt = buildFactCheckSystemPrompt('fr')
 
-    expect(prompt).toContain('أجب بالعربية فقط')
-    expect(prompt).toContain(factCheckNoSuggestionsText('ar'))
-    expect(factCheckNoSuggestionsText('ja')).toBe('修正の提案はありません。')
+    expect(prompt).toMatch(/français/i)
+    expect(prompt).toContain(factCheckNoSuggestionsText('fr'))
   })
 })

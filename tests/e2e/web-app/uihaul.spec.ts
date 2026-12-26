@@ -12,8 +12,8 @@ async function seed(context: BrowserContext, page: Page, teacher: boolean | 'sup
   await context.route('**/rest/v1/**', route => {
     const url = route.request().url()
     const json = url.includes('user_roles') ? [{ role: teacher === 'super' ? 'super' : teacher ? 'teacher' : 'student' }]
-      : teacher && /\/classes\?/.test(url) ? [{ id: 'class-1', name: 'Biology class', created_by: owner, created_at: '2026-01-01', class_memberships: [] }]
-      : teacher && url.includes('list_tracer_class_progress') ? [{ student_id: 'student-1', display_name: 'Ada', assignment_id: 'assignment-1', assignment_title: 'Cells', attempt_id: 'attempt-1', mode: 'test', score_earned: 9, score_possible: 10, accuracy_percent: 90, submitted_at: '2026-11-05T12:00:00Z' }]
+      : teacher && /\/classes\?/.test(url) ? [{ id: 'class-1', name: 'Biology class', join_code: 'FAE3A9B8C7', created_by: owner, created_at: '2026-01-01', class_memberships: [] }]
+      : teacher && url.includes('list_tracer_class_progress') ? [{ student_id: 'student-1', display_name: 'Ada', assignment_id: 'assignment-1', assignment_title: 'Cells', attempt_id: 'attempt-1', mode: 'test', score_earned: 9, score_possible: 10, accuracy_percent: 90, attempt_count: 2, best_accuracy_percent: 100, submitted_at: '2026-11-05T12:00:00Z' }]
       : []
     return route.fulfill({ headers, json })
   })
@@ -365,6 +365,20 @@ test('sign-in shows the security check status before the centered submit button'
 })
 
 
+test('class code dialog primary button stays readable', async ({ context, page }) => {
+  await seed(context, page, true)
+  await page.getByRole('link', { name: 'Classes', exact: true }).click()
+  await page.getByRole('link', { name: 'Biology class', exact: true }).first().click()
+  await page.getByRole('button', { name: 'Add Students', exact: true }).click()
+  const button = page.getByRole('dialog').getByRole('button', { name: 'Copy', exact: true })
+  await expect(button).toBeVisible()
+  await expect(button).toHaveCSS('color', 'rgb(255, 255, 255)')
+  await expect(button).toHaveCSS('background-color', 'rgb(17, 24, 39)')
+  await page.locator('html').evaluate(el => el.classList.add('dark'))
+  await expect(button).toHaveCSS('color', 'rgb(17, 23, 34)')
+  await expect(button).toHaveCSS('background-color', 'rgb(255, 255, 255)')
+})
+
 test('class filters, search and actions share field height and padding', async ({context,page}) => {
   const errors = await seed(context,page,true)
   await page.getByRole('link',{name:'Classes',exact:true}).click()
@@ -376,7 +390,7 @@ test('class filters, search and actions share field height and padding', async (
   const overview = page.getByRole('region', { name: 'Progress', exact: true })
   await expect(page.getByText('Ada', { exact: true }).first()).toBeVisible()
   await expect(overview.locator('.metric-positive')).toContainText('90%')
-  const details = overview.getByRole('link', { name: 'Detailed View' })
+  const details = overview.getByRole('link', { name: 'Details' })
   await expect(details).toBeVisible()
   await expect(overview.locator('article')).toHaveCount(3)
   const desktopWidth = await overview.evaluate(el => el.clientWidth)
@@ -506,6 +520,12 @@ test('home lays out recent and suggested sets in matching responsive grids', asy
   for (const width of [390, 700, 1100, 1440]) {
     await page.setViewportSize({ width, height: 900 })
     await expect(recent.first()).toBeVisible()
+    for (const cards of [recent, suggested]) {
+      expect(await cards.first().evaluate(card => {
+        const grid = card.parentElement!
+        return grid.scrollWidth > grid.clientWidth
+      })).toBe(width < 768)
+    }
     expect(Math.abs((await recent.first().boundingBox())!.width - (await suggested.first().boundingBox())!.width)).toBeLessThanOrEqual(1)
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
   }
@@ -570,7 +590,7 @@ test('public catalog places popular topic rows before the remaining sets', async
   const shortCard = page.locator('article.library-card').filter({ hasText: 'Public other' })
   for (const width of [390, 1440]) {
     await page.setViewportSize({ width, height: 900 })
-    await expect(featured.locator('p')).toHaveCSS('-webkit-line-clamp', width < 768 ? '1' : '2')
+    await expect(featured.locator('p')).toHaveCSS('-webkit-line-clamp', '2')
     expect(await featured.locator('p').evaluate(el => el.clientWidth === el.parentElement!.clientWidth)).toBe(true)
     const title = featured.getByRole('link', { name: longTitle })
     await expect(title.locator('span')).toHaveCSS('-webkit-line-clamp', '2')
@@ -588,6 +608,10 @@ test('the set mode rail opens Practice and its compact settings menu', async ({ 
   const flashcardsMode = modes.getByRole('link', { name: 'Flashcards' })
   await expect(flashcardsMode.locator('.mode-icon')).toHaveCSS('background-color', 'rgb(255, 245, 196)')
   const flashcardsSelection = await flashcardsMode.evaluate(link => getComputedStyle(link).backgroundColor)
+  await page.setViewportSize({ width: 375, height: 740 })
+  await expect(flashcardsMode).toHaveCSS('background-color', flashcardsSelection)
+  await expect(flashcardsMode.locator('.mode-icon')).toHaveCSS('background-color', 'rgb(255, 245, 196)')
+  await page.setViewportSize({ width: 1440, height: 900 })
   await modes.getByRole('link', { name: 'Practice' }).click()
   const practiceMode = modes.getByRole('link', { name: 'Practice' })
   await expect(practiceMode).toHaveAttribute('aria-current', 'page')
@@ -980,8 +1004,8 @@ test('assigned materials fit a phone and use compact dates', async ({ context, p
   await expect(section).not.toContainText('9:51')
   await expect(page.getByRole('group', { name: 'Your Classes' })).toHaveCount(0)
   await expect(section.getByRole('listitem')).toHaveCount(7)
-  await expect(section).toHaveCSS('padding', '16px')
-  expect(await section.getByRole('list').evaluate(el => el.scrollHeight > el.clientHeight)).toBe(true)
+  await expect(section).toHaveCSS('overflow', 'visible')
+  expect(await section.getByRole('list').evaluate(el => el.scrollHeight <= el.clientHeight + 1)).toBe(true)
   await expect(page.getByRole('region', { name: 'Progress', exact: true }).locator('article').first()).toHaveCSS('border-inline-start-width', '0px')
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
 })
@@ -1249,4 +1273,121 @@ test('student activity keeps recent submissions readable on desktop and phones',
     await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))
     await expect(rows.last().locator('time')).toBeInViewport()
   }
+})
+
+test('teacher roster opens individual progress and material search filters the library', async ({ context, page }) => {
+  await seed(context, page, true)
+  await context.route('**/rest/v1/class_memberships?*', route => route.fulfill({
+    json: [{ user_id: 'student-1', joined_at: '2026-01-01', profile: { display_name: 'Ada' } },
+      { user_id: 'student-2', joined_at: '2026-01-02', profile: { display_name: 'Ben' } }],
+  }))
+  await page.goto('/teacher/classes/class-1')
+  await expect(page.getByRole('columnheader', { name: 'Student (2 total)' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Student roster' })).toHaveCount(0)
+  await page.getByRole('button', { name: 'Ada', exact: true }).click()
+  const dialog = page.getByRole('dialog')
+  await expect(dialog).toContainText('Recent activity (1)')
+  await expect(dialog).toContainText('Cells')
+  await expect(dialog).toContainText('9/10')
+  await expect(dialog).toContainText('100%')
+  await expect(dialog).toContainText('Attempts: 2')
+  await page.keyboard.press('Escape')
+  await page.getByRole('button', { name: 'Ben', exact: true }).click()
+  await expect(dialog).toContainText('0/0')
+  await expect(dialog).not.toContainText('Cells')
+  await context.route('**/rest/v1/classes?*', route => route.fulfill({
+    json: { id: 'class-1', name: 'Biology class', created_at: '2026-01-01' },
+  }))
+  await page.goto('/teacher/classes/class-1/assign')
+  const search = page.locator('.assignment-tools').getByRole('searchbox')
+  for (const width of [1280, 320]) {
+    await page.setViewportSize({ width, height: 844 })
+    const tabs = page.locator('.assignment-tools .horizontal-switcher')
+    const box = (await search.boundingBox())!
+    const switcher = (await tabs.boundingBox())!
+    expect(Math.abs(box.y + box.height / 2 - switcher.y - switcher.height / 2)).toBeLessThan(2)
+    expect(box.width).toBeGreaterThan(70)
+  }
+  await search.fill('biology 0')
+  await expect(page.getByRole('button', { name: /^Biology 0 / })).toBeVisible()
+  await expect(page.getByRole('button', { name: /^Biology 1 / })).toHaveCount(0)
+  await search.fill('no such material')
+  await expect(page.getByText('No results.', { exact: true })).toBeVisible()
+})
+
+test('dashboards fit portrait, landscape and laptop screens', async ({ context, page }) => {
+  await seed(context, page, true)
+  for (const path of ['/insights', '/teacher']) {
+    await page.goto(path)
+    await expect(page.locator('.tracer-dashboard-metrics')).toBeVisible()
+    for (const [width, height] of [[320, 844], [412, 924], [375, 667], [667, 375], [844, 390], [1024, 600], [1366, 768]] as const) {
+      await page.setViewportSize({ width, height })
+      await expect.poll(() => page.evaluate(() => (innerWidth < 768 || document.documentElement.scrollHeight <= innerHeight)
+        && document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+      if (width < 768) {
+        await expect(page.locator('.dashboard-picker')).toBeHidden()
+        await expect(page.locator('.dashboard-lists > section').last()).toBeVisible()
+        if (height === 375) expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBeGreaterThan(height)
+        if (path === '/teacher') {
+          const header = page.locator('.teacher-header')
+          const title = (await header.locator('h1').boundingBox())!
+          const actions = (await header.getByRole('group').boundingBox())!
+          expect(Math.abs(title.y + title.height / 2 - actions.y - actions.height / 2)).toBeLessThan(2)
+        }
+      }
+      if (height === 390) {
+        const picker = page.locator('.dashboard-picker')
+        await picker.selectOption(path === '/teacher' ? 'activity' : 'accuracy')
+        await expect(page.locator(path === '/teacher' ? '#activity-title' : '#accuracy-title')).toBeInViewport()
+        await picker.selectOption('overview')
+      }
+    }
+  }
+})
+
+test('mobile creation and study controls fit a phone', async ({ context, page }) => {
+  await seed(context, page)
+  await page.setViewportSize({ width: 412, height: 924 })
+  await page.goto('/create/basic')
+  const fact = page.getByRole('button', { name: 'Fact Check', exact: true })
+  await expect(fact.locator('svg')).toBeVisible()
+  await expect(fact.getByText('Fact Check')).toBeHidden()
+  const modes = (await page.locator('.creation-mode-switcher').boundingBox())!
+  const heading = (await page.getByRole('heading', { level: 1 }).boundingBox())!
+  expect(heading.y - modes.y - modes.height).toBeGreaterThanOrEqual(16)
+  await page.getByRole('button', { name: 'Chat with Tracer' }).click()
+  const chat = page.getByRole('dialog', { name: 'Chat', exact: true })
+  await expect(chat).toBeVisible()
+  await expect(chat.locator('header svg').first()).toBeHidden()
+  await chat.getByRole('button', { name: 'Close chat' }).click()
+  const set = '/set/00000000-0000-4000-8000-000000000082'
+  await page.goto(set + '?mode=learn')
+  const card = page.locator('.tracer-practice-card')
+  await expect(card).toBeVisible()
+  expect((await card.boundingBox())!.height).toBeGreaterThanOrEqual(380)
+  for (const mode of ['flashcards', 'learn']) {
+    await page.goto(set + '-' + mode)
+    const settings = page.locator('.study-fullscreen-actions .flashcard-tool')
+    await expect(settings).toBeVisible()
+    const box = (await settings.boundingBox())!
+    expect(box.width).toBe(box.height)
+    await expect(settings).toHaveCSS('padding', '0px')
+  }
+})
+
+test('mobile flashcards follow a bounded drag and settle on cancellation', async ({ context, page }) => {
+  await seed(context, page)
+  await page.setViewportSize({ width: 412, height: 924 })
+  await page.goto('/set/00000000-0000-4000-8000-000000000082-flashcards')
+  const face = page.locator('.card-face')
+  const surface = page.locator('.flashcard-surface')
+  await expect(face).toBeVisible()
+  await face.dispatchEvent('touchstart', { touches: [{ identifier: 1, clientX: 360, clientY: 300 }] })
+  await face.dispatchEvent('touchmove', { touches: [{ identifier: 1, clientX: 10, clientY: 320 }] })
+  await expect(surface).toHaveClass(/is-dragging/)
+  const offset = await surface.evaluate(el => parseFloat(getComputedStyle(el).translate))
+  expect(offset).toBeLessThan(-20)
+  expect(offset).toBeGreaterThanOrEqual(-34)
+  await face.dispatchEvent('touchcancel')
+  await expect(surface).toHaveCSS('translate', 'none')
 })

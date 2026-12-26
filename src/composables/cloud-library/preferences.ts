@@ -1,3 +1,4 @@
+import { normalizeAppLanguage } from '../../i18n/locales'
 import type { AppSettings, DbClient } from '../db/types'
 import { createProfileRepo } from '../db/repos/profile.repo'
 import { cloudLibraryEnabled, getRow, saveRow } from './client'
@@ -12,7 +13,11 @@ const refreshed = new Map<string, number>()
 // Lock, updates and floating windows are device settings; keys remain in secure storage.
 const keys = ['aiMode', 'defaultModelId', 'fallbackModelIds', 'darkMode', 'learnHybridEnabled', 'smartReviewEnabled', 'flashcardsDefinitionFirst', 'language', 'textScale'] as const
 export function personalPreferences(settings: Partial<AppSettings>): Partial<AppSettings> {
-  return Object.fromEntries(keys.filter(key => settings[key] !== undefined).map(key => [key, settings[key]]))
+  const preferences: Partial<AppSettings> = Object.fromEntries(
+    keys.filter(key => settings[key] !== undefined).map(key => [key, settings[key]]),
+  )
+  if (settings.language !== undefined) preferences.language = normalizeAppLanguage(settings.language)
+  return preferences
 }
 export function cloudPreferencesRepo(db: DbClient, local: { get(): Promise<AppSettings>; set(patch: Partial<AppSettings>): Promise<AppSettings> }) {
   async function ownerId() {

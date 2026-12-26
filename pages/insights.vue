@@ -1,5 +1,12 @@
 <template>
-  <main class="tracer-content tracer-dashboard">
+  <main class="tracer-content tracer-dashboard" :data-view="view">
+    <select v-if="!loading && !error" v-model="view" class="dashboard-picker" aria-label="Insights section">
+      <option value="overview">Study overview</option>
+      <option value="time">Study time</option>
+      <option value="accuracy">Accuracy</option>
+      <option v-if="recentSessions.length" value="recent">Recent study</option>
+      <option value="tips">Study suggestions</option>
+    </select>
     <header class="tracer-dashboard-header">
       <h1 class="tracer-page-title">Insights</h1>
       <div v-if="!error && !loading" class="grid w-full grid-cols-2 gap-3 sm:w-auto" role="group" aria-label="Insight filters">
@@ -26,17 +33,22 @@
     </div>
     <LoadingSpinner v-else-if="loading" screen />
     <template v-else>
-      <section class="tracer-panel tracer-dashboard-panel tracer-dashboard-metrics tracer-dashboard-metrics--four sm:grid-cols-2 lg:grid-cols-4" aria-label="Study overview">
+      <section class="tracer-panel tracer-dashboard-panel tracer-dashboard-metrics tracer-dashboard-metrics--four relative grid-cols-2 sm:grid-cols-4" aria-label="Study overview">
         <article v-for="metric in metrics" :key="metric.label">
           <p class="text-sm text-muted">{{ metric.label }}</p>
-          <div class="flex flex-wrap items-baseline gap-x-2">
-            <p class="tracer-dashboard-value" :class="metric.color">{{ metric.value }}</p>
-            <span class="text-xs text-muted">in the past week</span>
-          </div>
+          <p class="tracer-dashboard-value" :class="metric.color">{{ metric.value }}</p>
         </article>
+        <div class="group absolute right-2 top-2">
+          <AppButton native type="button" class="grid size-6 place-items-center text-muted" aria-label="Metrics time range" aria-describedby="metrics-range">
+            <Info :size="16" aria-hidden="true" />
+          </AppButton>
+          <span id="metrics-range" role="tooltip" class="invisible absolute right-0 top-full z-10 w-56 rounded-lg bg-inverted p-2 text-xs text-inverted shadow-md group-hover:visible group-focus-within:visible">
+            Metrics are determined from data during the past week.
+          </span>
+        </div>
       </section>
 
-      <div class="grid min-w-0 gap-(--tracer-dashboard-gap) md:grid-cols-2">
+      <div class="dashboard-charts">
         <section class="tracer-panel tracer-dashboard-panel insights-time" aria-labelledby="time-title">
           <h2 id="time-title" class="text-xl font-semibold">Study time</h2>
           <p class="mt-1 text-sm text-muted">Minutes per day · Last 7 days</p>
@@ -49,17 +61,17 @@
         </section>
       </div>
 
-      <div class="grid min-w-0 items-start gap-(--tracer-dashboard-gap)" :class="{ 'lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]': recentSessions.length }">
+      <div class="dashboard-lists">
         <section v-if="recentSessions.length" class="tracer-panel tracer-dashboard-panel" aria-labelledby="recent-insights-title">
           <h2 id="recent-insights-title" class="text-xl font-semibold">Recent study</h2>
-          <ul class="mt-3">
+          <ul class="mt-3" tabindex="0">
             <li v-for="session in recentSessions" :key="session.id" class="tracer-dashboard-row">
               <span class="tracer-dashboard-icon bg-tracer-nav-orange text-tracer-nav-orange-text">
                 <AppIcon name="cards" />
               </span>
               <div class="min-w-0 flex-1">
-                <NuxtLink v-if="sets.some(set => set.id === session.setId)" :to="`/set/${session.setId}`" class="font-semibold hover:underline">{{ setTitle(session.setId) }}</NuxtLink>
-                <p v-else class="font-semibold">{{ setTitle(session.setId) }}</p>
+                <NuxtLink v-if="sets.some(set => set.id === session.setId)" :to="`/set/${session.setId}`" class="block truncate font-semibold hover:underline">{{ setTitle(session.setId) }}</NuxtLink>
+                <p v-else class="truncate font-semibold">{{ setTitle(session.setId) }}</p>
                 <p class="mt-1 text-sm capitalize text-muted">{{ session.mode === 'practice' ? 'Learn' : session.mode }} · {{ formatDate(session.endedAt) }}</p>
               </div>
               <div class="shrink-0 text-right text-sm">
@@ -73,12 +85,12 @@
         <section class="tracer-panel tracer-dashboard-panel !bg-tracer-nav-purple/60" aria-labelledby="tips-title">
           <div class="tracer-dashboard-header">
             <h2 id="tips-title" class="text-xl font-semibold">Study suggestions</h2>
-            <AppButton variant="white" :disabled="tipsBusy" @click="refreshTips(true)">{{ tipsBusy ? 'Generating…' : 'Refresh tips' }}</AppButton>
+            <AppButton variant="white" :disabled="tipsBusy" @click="refreshTips(true)"><MobileActionLabel icon="refresh">{{ tipsBusy ? 'Generating…' : 'Refresh tips' }}</MobileActionLabel></AppButton>
           </div>
           <p v-if="tipsError" class="mt-3 text-sm text-warning">{{ tipsError }}</p>
           <p v-else-if="tipsStatus" class="mt-3 text-sm text-muted" role="status">{{ tipsStatus }}</p>
-          <ul class="mt-3">
-            <li v-for="tip in tips" :key="tip" class="tracer-dashboard-row !items-start leading-relaxed">
+          <ul class="mt-3" tabindex="0">
+            <li v-for="tip in displayedTips" :key="tip" class="tracer-dashboard-row !items-start leading-relaxed">
               <span class="tracer-dashboard-icon bg-tracer-nav-purple text-tracer-nav-purple-text"><Sparkles :size="18" aria-hidden="true" /></span>
               <p class="min-w-0 wrap-break-word text-sm">{{ tip }}</p>
             </li>
@@ -91,10 +103,12 @@
 </template>
 <script setup lang="ts">
 import { accuracyClass } from '~/src/utils/accuracy'
+import Info from '@lucide/vue/dist/esm/icons/info.mjs'
 import Sparkles from '@lucide/vue/dist/esm/icons/sparkles.mjs'
 import { createFoldersRepo, createProfileRepo, createSetsRepo, createSettingsRepo, useTracerDb, type FlashcardSetListItem, type SetFolder } from '~/src/composables/db'
 import { listStudySessions, type StudySession } from '~/src/composables/study-insights'
 import { useStudyStreak } from '~/src/composables/study-streak'
+const view = ref('overview')
 const streak = useStudyStreak()
 const loading = ref(true), error = ref(''), folderId = ref(''), setId = ref(''), tipsBusy = ref(false), tipsError = ref(''), tipsStatus = ref('')
 const folders = ref<SetFolder[]>([]), sets = ref<FlashcardSetListItem[]>([]), sessions = ref<StudySession[]>([]), tips = ref<string[]>([])
@@ -123,7 +137,7 @@ const days = computed(() => streak.week.value.map(day => {
     key: date.toISOString(),
     label: date.toLocaleDateString(undefined, { weekday: 'short' }),
     seconds,
-    minutes: Number((seconds / 60).toFixed(1)),
+    minutes: Math.round(seconds / 60),
     sessions: rows.length,
     attempted,
     correct,
@@ -138,7 +152,7 @@ const metrics = computed(() => {
     correct: sum.correct + day.correct,
   }), { seconds: 0, sessions: 0, attempted: 0, correct: 0 })
   return [
-    { label: 'Study time', value: seconds >= 3600 ? `${(seconds / 3600).toFixed(1)} h` : formatDuration(seconds) },
+    { label: 'Study time', value: seconds >= 3600 ? `${Math.round(seconds / 3600)} h` : formatDuration(seconds) },
     { label: 'Accuracy', color: accuracyClass(attempted ? correct / attempted * 100 : null), value: attempted ? `${Math.round(correct / attempted * 100)}%` : '—' },
     { label: 'Sessions', value: String(sessions) },
     { label: 'Questions answered', value: String(attempted) },
@@ -176,8 +190,17 @@ function suggestedTips() {
   }).filter(row => row.attempted > 0).sort((a, b) => a.accuracy - b.accuracy)[0]
   return [weakest ? `Review ${weakest.set.title} next. It has your lowest recorded accuracy (${Math.round(weakest.accuracy * 100)}%).` : 'Start with a short flashcard session, then take a test to establish a baseline.',
     total.value.attempted && total.value.correct / total.value.attempted < .7 ? 'Try a second pass through missed cards before moving to a new set.' : 'Space your next review across a few days to help recall last longer.',
-    'Aim for a focused 10–15 minute session and check your accuracy afterward.']
+    'Aim for a focused 10–15 minute session and check your accuracy afterward.',
+    'Explain one tricky answer in your own words before flipping the card.',
+    'Shuffle the cards and check whether you can recall each answer out of order.',
+  ]
 }
+// Keep older three-tip caches useful without spending another AI request.
+const displayedTips = computed(() => {
+  const unique = new Set(tips.value)
+  if (unique.size < 5) suggestedTips().forEach(tip => unique.add(tip))
+  return [...unique].slice(0, 5)
+})
 async function refreshTips(force: boolean) {
   if (tipsBusy.value) return
   tipsError.value = ''; tipsStatus.value = ''
@@ -185,13 +208,13 @@ async function refreshTips(force: boolean) {
   if (!force) {
     try { const cached = JSON.parse(localStorage.getItem(key) || 'null'); if (cached && Date.now() - cached.at < 7 * 86400000 && Array.isArray(cached.tips)) { tips.value = cached.tips; tipsStatus.value = 'Showing saved AI suggestions.'; return } } catch {}
   }
-  tips.value = suggestedTips()
+  tips.value = []
   if (!selected.value.length && !force) { tipsStatus.value = 'Study a set to unlock personalized AI suggestions, or refresh now for a starting plan.'; return }
   tipsBusy.value = true
   try {
     const db = await useTracerDb(), settings = await createSettingsRepo(db).get()
     const scope = setId.value ? sets.value.find(s => s.id === setId.value)?.title : folderId.value ? folders.value.find(f => f.id === folderId.value)?.name : 'all sets'
-    const prompt = `Give exactly three concise, actionable study suggestions, one per line, with no numbering. Scope: ${scope}. Sessions: ${selected.value.length}; accuracy: ${accuracy.value}; study minutes: ${Math.round(total.value.seconds / 60)}. Set performance: ${filteredSets.value.slice(0, 12).map(set => { const rows = selected.value.filter(s => s.setId === set.id); const attempted = rows.reduce((n, s) => n + s.attempted, 0); return `${set.title}: ${attempted} attempts, ${attempted ? Math.round(rows.reduce((n, s) => n + s.correct, 0) / attempted * 100) : 0}% accuracy` }).join('; ')}. Do not claim knowledge of individual question content.`
+    const prompt = `Give exactly five distinct, concise, actionable study suggestions, one per line, with no numbering. Scope: ${scope}. Sessions: ${selected.value.length}; accuracy: ${accuracy.value}; study minutes: ${Math.round(total.value.seconds / 60)}. Set performance: ${filteredSets.value.slice(0, 12).map(set => { const rows = selected.value.filter(s => s.setId === set.id); const attempted = rows.reduce((n, s) => n + s.attempted, 0); return `${set.title}: ${attempted} attempts, ${attempted ? Math.round(rows.reduce((n, s) => n + s.correct, 0) / attempted * 100) : 0}% accuracy` }).join('; ')}. Do not claim knowledge of individual question content.`
     let response = ''
     if (!settings.defaultModelId || settings.defaultModelId === 'builtin:auto') {
       response = await (await import('~/src/composables/ai/builtin/client')).builtinGenerate({ operation: 'chat', input: { messages: [{ role: 'user', content: prompt }], context: 'Personal study insights based only on the supplied aggregate study statistics.', title: 'Insights', route: '/insights' } })
@@ -201,7 +224,7 @@ async function refreshTips(force: boolean) {
       const model = await resolveAiModel([settings.defaultModelId, ...settings.fallbackModelIds])
       response = (await generateText({ model, prompt })).text || ''
     }
-    const parsed = response.split('\n').map(line => line.replace(/^\s*[-*\d.)]+\s*/, '').trim()).filter(Boolean).slice(0, 3)
+    const parsed = response.split('\n').map(line => line.replace(/^\s*[-*\d.)]+\s*/, '').trim()).filter(Boolean).slice(0, 5)
     if (!parsed.length) throw new Error('The model returned no suggestions.')
     if (key !== tipsKey.value) return
     tips.value = parsed

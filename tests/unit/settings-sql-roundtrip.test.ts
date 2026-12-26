@@ -27,6 +27,10 @@ describe('settings SQLite writes', () => {
         },
       }
       const settings = createSettingsRepo(db)
+      sqlite.run("INSERT INTO app_settings (id, language) VALUES (1, 'ko') ON CONFLICT(id) DO UPDATE SET language = 'ko'")
+      expect((await settings.get()).language).toBe('en')
+      await settings.set({ language: 'fr' })
+      expect((await settings.get()).language).toBe('fr')
       await settings.set({ startupLockEnabled: false })
       expect((await settings.get()).startupLockEnabled).toBe(false)
       await settings.set({ automaticUpdatesEnabled: false, textScale: 2 })

@@ -9,10 +9,6 @@
       @pointerdown="onWindowDrag"
     />
 
-    <div v-if="!hideFloatingBackButton" :class="{ 'tracer-back-with-sidebar': !hideNavbar }" class="tracer-back-control desktop-back fixed bottom-6 left-6 z-50">
-      <BackButton />
-    </div>
-
     <div class="tracer-workspace flex flex-1 min-w-0" :class="{ 'workspace-with-nav': !hideNavbar }">
       <AppSidebar v-if="!hideNavbar" class="desktop-sidebar" />
       <div class="tracer-workspace-content flex-1 min-w-0">
@@ -30,9 +26,7 @@
         <AppSidebar mobile class="w-full" @navigate="closeMobileMenu" />
       </div>
       <nav class="mobile-bottom-nav fixed inset-x-0 bottom-0 z-30 justify-between pointer-events-none" aria-label="Mobile navigation">
-        <AppButton color="secondary" class="mobile-nav-button" :aria-label="t('common.back')" :disabled="hideFloatingBackButton" @click="goBack">
-          <ArrowLeft :size="20" aria-hidden="true" />
-        </AppButton>
+        <span aria-hidden="true" class="mobile-nav-spacer" />
         <span ref="mobileMenuToggle">
           <AppButton color="secondary" class="mobile-nav-button" :aria-expanded="mobileMenuOpen" :aria-controls="mobileMenuOpen ? 'mobile-navigation' : undefined" :aria-label="t('nav.openNavigation')" @click="toggleMobileMenu">
             <component :is="mobileMenuOpen ? X : Menu" :size="20" aria-hidden="true" />
@@ -48,7 +42,6 @@
 </template>
 
 <script setup lang="ts">
- import ArrowLeft from '@lucide/vue/dist/esm/icons/arrow-left.mjs'
  import Menu from '@lucide/vue/dist/esm/icons/menu.mjs'
  import MessageSquare from '@lucide/vue/dist/esm/icons/message-square.mjs'
  import X from '@lucide/vue/dist/esm/icons/x.mjs'
@@ -118,11 +111,6 @@
    (isTestRoute.value && !testSessionCompleted.value)
  )
 
- const hideFloatingBackButton = computed(() => {
-   if (route.meta?.hideBackButton === true) return true
-   // Fullscreen study pages have their own header back button.
-   return /^\/(set|study-guide)\/.+-(flashcards|learn|match|test|chat)\/?$/.test(route.path)
- })
  const isSetViewer = computed(() => /^\/(?:set|public-sets)\/[^/]+\/?$/.test(route.path) && !isStudyRoute.value)
  const isStudyRoute = computed(() => /^\/set\/.+-(flashcards|learn|match|test|chat)\/?$/.test(route.path))
 
@@ -220,6 +208,7 @@
 .mobile-bottom-nav,
 .mobile-menu { display: none; }
 .mobile-nav-button { width: 48px; min-height: 45px; }
+.mobile-nav-spacer { width: 48px; }
 .mobile-menu {
   bottom: calc(65px + 1vh + env(safe-area-inset-bottom));
   box-shadow: 0 8px 30px #0005;

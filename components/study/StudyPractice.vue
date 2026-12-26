@@ -329,7 +329,7 @@
                   size="sm"
                   label="Checking…"
                 />
-                <template v-else>Check</template>
+                <template v-else><MobileActionLabel icon="check">Check</MobileActionLabel></template>
               </AppButton>
             </div>
           </form>
@@ -363,7 +363,7 @@
             :disabled="practiceAnswerBusy"
             @click="continueAfterWrittenFeedback"
           >
-            Continue
+            <MobileActionLabel icon="next">Continue</MobileActionLabel>
           </AppButton>
         </div>
       </div>

@@ -29,13 +29,15 @@ This document enumerates the key files/directories in this prototype and explain
 - `pages/index.vue`: Home page; shows sets/study guides list and entry points for Create modes.
 - `pages/first-run.vue`: First startup flow; captures initial profile + sets password verifier (locks app).
 - `pages/unlock.vue`: Unlock flow; verifies password / triggers Stronghold unlock.
-- `pages/settings.vue`: Settings page; dark mode, default AI selection, provider auth (API keys or OAuth).
+- `pages/settings/index.vue`: Settings route. Profile, language, and model picker UI live in `components/settings/`.
+- `pages/library/index.vue`, `pages/classes/index.vue`, and `pages/folder/[id].vue`: Routes that share `components/library/LibraryWorkspace.vue`. Library loading and organization code lives in `src/composables/library/`.
 
 - `pages/create/basic.vue`: Manual set creation UI.
 - `pages/create/synthesize.vue`: Select existing sets and ask AI to synthesize a new set.
 - `pages/create/generate.vue`: Import PDFs/images and ask AI to generate a set + study guide.
 
 - `pages/set/[id].vue`: Flashcard set page; modes (Flashcards/Learn/Match/Chat), export, star terms.
+- `src/composables/use-set-viewer.ts`: Coordinates the set viewer. Practice, Match, chat, and session tracking live in `src/composables/study/`.
 - `pages/study-guide/[setId].vue`: Study guide view tied to a set.
 
 ### Components

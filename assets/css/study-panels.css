@@ -23,6 +23,10 @@
   box-shadow: none;
 }
 @media (max-width: 639px) {
+  .study-panel--practice:not(.practice-fullscreen) .tracer-practice-card {
+    min-height: clamp(300px, 42dvh, 440px);
+  }
+
   .study-panel {
     height: auto;
     min-height: 0;
@@ -99,10 +103,17 @@
     gap: 4px;
     font-size: 0.8125rem;
   }
-  .study-fullscreen-actions .study-header-button,
-  .study-fullscreen-actions .flashcard-tool {
+  .study-fullscreen-actions .study-header-button {
     width: 36px;
     height: 36px;
+  }
+}
+@media (max-width: 767px) {
+  .study-fullscreen-actions .flashcard-tool {
+    width: 44px;
+    height: 44px;
+    padding: 0 !important;
+    flex-shrink: 0;
   }
 }
 @media (max-width: 375px) {

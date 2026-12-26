@@ -1,6 +1,7 @@
+import { normalizeAppLanguage } from '../../../i18n/locales'
 import { effectiveAiSettings } from '../../ai/builtin/settings'
 import { cloudPreferencesRepo } from '../../cloud-library/preferences'
-import type { AppLanguage, AppSettings, DbClient } from '../types'
+import type { AppSettings, DbClient } from '../types'
 
 type DbSettingsRow = {
   ai_mode: 'builtin' | 'byok' | null
@@ -30,15 +31,6 @@ function toModelIds(value: unknown): string[] {
   } catch {
     return []
   }
-}
-
-function toLanguage(value: unknown): AppLanguage {
-  if (
-    value === 'en' || value === 'es' || value === 'fr' || value === 'zh-CN' ||
-    value === 'hi' || value === 'ar' || value === 'de' || value === 'ru' ||
-    value === 'ja' || value === 'ko'
-  ) return value
-  return 'en'
 }
 
 export function createSettingsRepo(db: DbClient) {
@@ -92,7 +84,7 @@ export function createLocalSettingsRepo(db: DbClient) {
         smartReviewEnabled: toBool(row.smart_review_enabled),
         flashcardsDefinitionFirst: toBool(row.flashcards_definition_first),
         floatingChatEnabled: toBool(row.floating_chat_enabled),
-        language: toLanguage(row.language),
+        language: normalizeAppLanguage(row.language),
         textScale: Math.min(4, Math.max(0, Math.round(Number(row.text_scale) || 0))),
         automaticUpdatesEnabled: toBool(row.automatic_updates_enabled),
       }
@@ -115,7 +107,7 @@ export function createLocalSettingsRepo(db: DbClient) {
           flashcardsDefinitionFirst:
             patch.flashcardsDefinitionFirst ?? current.flashcardsDefinitionFirst,
           floatingChatEnabled: patch.floatingChatEnabled ?? current.floatingChatEnabled,
-          language: patch.language ?? current.language,
+          language: normalizeAppLanguage(patch.language ?? current.language),
           textScale: patch.textScale ?? current.textScale,
           automaticUpdatesEnabled:
             patch.automaticUpdatesEnabled ?? current.automaticUpdatesEnabled,

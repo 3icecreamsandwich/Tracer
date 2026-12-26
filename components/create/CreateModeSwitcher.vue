@@ -2,7 +2,7 @@
   <HorizontalSwitcher
     navigation
     label="Creation mode"
-    class="creation-mode-switcher mx-auto mt-3"
+    class="creation-mode-switcher mx-auto mt-3 max-md:mb-4"
     :options="modes"
     :selected="route.path"
   />

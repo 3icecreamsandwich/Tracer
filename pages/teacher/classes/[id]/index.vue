@@ -16,7 +16,7 @@
           <AppButton @click="codeOpen = true">{{ t('classroom.addStudents') }}</AppButton>
         </header>
 
-        <div class="mt-8 grid gap-3 sm:grid-cols-[220px_minmax(0,1fr)_180px]">
+        <div class="mt-8 grid gap-3 sm:grid-cols-[164px_minmax(0,1fr)_148px]">
           <TracerSelect
             :value="classroom.id"
             class="rounded-[var(--tracer-radius-control)] border border-slate-300 bg-white px-3 py-2.5 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 dark:border-slate-700 dark:bg-slate-950"
@@ -44,41 +44,41 @@
           </TracerSelect>
         </div>
 
-        <section class="mt-8 overflow-hidden tracer-panel p-4" aria-labelledby="roster-title">
-          <div class="mb-3 flex flex-wrap items-center justify-between gap-3">
-            <h2 id="roster-title" class="text-xl font-semibold">{{ t('classroom.studentRoster') }}</h2>
-            <span class="text-sm text-slate-500 dark:text-slate-400">{{ t('classroom.studentCount', { count: filteredMembers.length }) }}</span>
-          </div>
-
-          <div v-if="filteredMembers.length === 0" class="p-10 text-center text-sm text-slate-500 dark:text-slate-400">
-            {{ members.length ? t('classroom.noMatchingStudents') : t('classroom.noStudents') }}
-          </div>
-          <div v-else class="overflow-x-auto rounded-(--tracer-radius-control) bg-default">
+        <section class="mt-6 min-w-0" :aria-label="t('classroom.studentRoster')">
+          <div class="overflow-x-auto">
             <table class="w-full min-w-[720px] border-collapse text-left">
               <thead class="bg-orange-50 text-sm text-[#B94E38] dark:bg-orange-950/25 dark:text-orange-300">
                 <tr>
-                  <th class="px-6 py-3 font-semibold">{{ t('classroom.student') }}</th>
-                  <th class="px-6 py-3 font-semibold">{{ t('classroom.joined') }}</th>
-                  <th class="px-6 py-3 font-semibold">{{ t('classroom.meanAccuracy') }}</th>
-                  <th class="px-6 py-3 font-semibold">{{ t('classroom.completedAssignments') }}</th>
-                  <th class="px-6 py-3 font-semibold">{{ t('classroom.mostRecent') }}</th>
-                  <th class="px-6 py-3 font-semibold">{{ t('classroom.bestScore') }}</th>
+                  <th class="px-3 py-3 font-semibold">{{ t('classroom.student') }} <span class="font-normal">({{ t('classroom.studentTotal', { count: members.length }) }})</span></th>
+                  <th class="px-3 py-3 font-semibold">{{ t('classroom.joined') }}</th>
+                  <th class="px-3 py-3 font-semibold">{{ t('classroom.meanAccuracy') }}</th>
+                  <th class="px-3 py-3 font-semibold">{{ t('classroom.completedAssignments') }}</th>
+                  <th class="px-3 py-3 font-semibold">{{ t('classroom.mostRecent') }}</th>
+                  <th class="px-3 py-3 font-semibold">{{ t('classroom.bestScore') }}</th>
                 </tr>
               </thead>
               <tbody>
+                <tr v-if="!filteredMembers.length">
+                  <td colspan="6" class="p-8 text-center text-sm text-muted">
+                    {{ members.length ? t('classroom.noMatchingStudents') : t('classroom.noStudents') }}
+                  </td>
+                </tr>
                 <tr v-for="member in filteredMembers" :key="member.userId" class="even:bg-muted">
-                  <td class="px-6 py-4">{{ member.displayName }}</td>
-                  <td class="px-6 py-4 text-sm text-slate-600 dark:text-slate-300">{{ formatJoined(member.joinedAt) }}</td>
-                  <td class="px-6 py-4 font-medium">{{ formatPercent(progressFor(member.userId).averageAccuracy) }}</td>
-                  <td class="px-6 py-4">{{ progressFor(member.userId).completedAssignments }}/{{ progressFor(member.userId).totalAssignments }}</td>
-                  <td class="px-6 py-4">
+                  <td class="px-3 py-4">
+                    <button type="button" class="font-semibold underline decoration-dotted underline-offset-4 hover:decoration-solid"
+                      aria-haspopup="dialog" @click="studentId = member.userId">{{ member.displayName }}</button>
+                  </td>
+                  <td class="px-3 py-4 text-sm text-slate-600 dark:text-slate-300">{{ formatJoined(member.joinedAt) }}</td>
+                  <td class="px-3 py-4 font-semibold" :class="accuracyClass(progressFor(member.userId).averageAccuracy)">{{ formatPercent(progressFor(member.userId).averageAccuracy) }}</td>
+                  <td class="px-3 py-4">{{ progressFor(member.userId).completedAssignments }}/{{ progressFor(member.userId).totalAssignments }}</td>
+                  <td class="px-3 py-4">
                     <template v-if="progressFor(member.userId).mostRecent">
                       <p class="font-medium">{{ formatPercent(progressFor(member.userId).mostRecent?.accuracyPercent ?? null) }}</p>
                       <p class="text-xs text-slate-500 dark:text-slate-400">{{ modeLabel(progressFor(member.userId).mostRecent?.mode ?? null) }} · {{ formatAttemptDate(progressFor(member.userId).mostRecent?.submittedAt ?? null) }}</p>
                     </template>
                     <span v-else class="text-slate-400">—</span>
                   </td>
-                  <td class="px-6 py-4 font-medium">{{ formatPercent(progressFor(member.userId).bestAccuracy) }}</td>
+                  <td class="px-3 py-4 font-medium">{{ formatPercent(progressFor(member.userId).bestAccuracy) }}</td>
                 </tr>
               </tbody>
             </table>
@@ -87,6 +87,55 @@
 
       </template>
     </div>
+
+    <AppDialog
+      :open="!!student"
+      :title="student?.displayName ?? ''"
+      :close-label="t('common.close')"
+      @close="studentId = null"
+    >
+      <div v-if="student" class="grid gap-4">
+        <dl class="grid grid-cols-3 gap-2 rounded-xl bg-muted p-3 text-xs text-muted">
+          <div>
+            <dt>{{ t('classroom.completedAssignments') }}</dt>
+            <dd class="mt-1 text-2xl font-semibold text-default">{{ summary.completedAssignments }}/{{ summary.totalAssignments }}</dd>
+          </div>
+          <div>
+            <dt>{{ t('classroom.meanAccuracy') }}</dt>
+            <dd class="mt-1 text-2xl font-semibold" :class="accuracyClass(summary.averageAccuracy)">{{ formatPercent(summary.averageAccuracy) }}</dd>
+          </div>
+          <div>
+            <dt>{{ t('classroom.bestScore') }}</dt>
+            <dd class="mt-1 text-2xl font-semibold text-default">{{ formatPercent(summary.bestAccuracy) }}</dd>
+          </div>
+        </dl>
+        <p v-if="!studentRows.length">{{ t('classroom.noAssignedMaterials') }}</p>
+        <section v-for="group in assignmentGroups" :key="group.label">
+          <h3 class="mb-2 text-xs font-semibold uppercase tracking-wide text-muted">{{ group.label }} ({{ group.rows.length }})</h3>
+          <ul class="grid gap-3 text-sm">
+            <li v-for="row in group.rows" :key="row.assignmentId" class="flex items-start justify-between gap-3">
+              <div class="min-w-0">
+                <h4 class="font-semibold wrap-anywhere">{{ row.assignmentTitle }}</h4>
+                <p v-if="row.attemptId" class="text-xs text-muted">
+                  {{ modeLabel(row.mode) }} · {{ formatAttemptDate(row.submittedAt) }}
+                </p>
+                <p v-if="row.attemptId" class="text-xs text-muted">
+                  {{ t('set.attempts') }} {{ row.attemptCount }}
+                  <span v-if="row.bestAccuracyPercent != null"> · {{ t('classroom.bestScore') }} {{ formatPercent(row.bestAccuracyPercent) }}</span>
+                </p>
+              </div>
+              <div v-if="row.attemptId" class="shrink-0 text-right tabular-nums">
+                <p v-if="row.accuracyPercent != null" class="text-lg font-semibold" :class="accuracyClass(row.accuracyPercent)">
+                  <span class="sr-only">{{ t('set.accuracy') }}</span>{{ formatPercent(row.accuracyPercent) }}
+                </p>
+                <p v-else class="text-xs text-muted">{{ t('classroom.unrated') }}</p>
+                <p v-if="row.scoreEarned != null && row.scorePossible" class="text-xs text-muted">{{ row.scoreEarned }}/{{ row.scorePossible }}</p>
+              </div>
+            </li>
+          </ul>
+        </section>
+      </div>
+    </AppDialog>
 
     <ClassCodeDialog
       :open="codeOpen"
@@ -98,6 +147,7 @@
 </template>
 
 <script setup lang="ts">
+import { accuracyClass } from '~/src/utils/accuracy'
 import {
   ClassroomError,
   classroomErrorKey,
@@ -139,8 +189,24 @@ const filteredMembers = computed(() => {
   })
 })
 
+const studentId = ref<string | null>(null)
+const student = computed(() => members.value.find(member => member.userId === studentId.value))
+const studentRows = computed(() => progressRows.value.filter(row => row.studentId === studentId.value))
+const assignmentGroups = computed(() => [
+  {
+    label: t('classroom.recentActivity'),
+    rows: studentRows.value.filter(row => row.attemptId)
+      .sort((a, b) => Date.parse(b.submittedAt ?? '') - Date.parse(a.submittedAt ?? '')),
+  },
+  { label: t('classroom.notStarted'), rows: studentRows.value.filter(row => !row.attemptId) },
+].filter(group => group.rows.length))
+const summary = computed(() => progressFor(studentId.value ?? ''))
+
 onMounted(loadDetail)
-watch(classId, loadDetail)
+watch(classId, () => {
+  studentId.value = null
+  return loadDetail()
+})
 
 async function loadDetail() {
   const requestedClassId = classId.value

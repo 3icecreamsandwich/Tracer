@@ -3,6 +3,7 @@ import PlayingCardsFan from '@lucide/vue/dist/esm/icons/playing-cards-fan.mjs'
 import Dumbbell from '@lucide/vue/dist/esm/icons/dumbbell.mjs'
 import MessageSquare from '@lucide/vue/dist/esm/icons/message-square.mjs'
 import BookOpen from '@lucide/vue/dist/esm/icons/book-open.mjs'
+import { useAppLanguage } from '~/src/composables/language'
 import { openStudyFromLibraryCard } from '~/src/composables/navigation/app-navigation'
 
 const props = defineProps<{
@@ -11,10 +12,11 @@ const props = defineProps<{
 }>()
 
 const router = useRouter()
+const { t } = useAppLanguage()
 const modes = [
-  { key: 'flashcards', label: 'Flashcards', icon: PlayingCardsFan, color: 'var(--tracer-card-yellow)' },
-  { key: 'learn', label: 'Practice', icon: Dumbbell, color: 'var(--tracer-card-red)' },
-  { key: 'chat', label: 'Chat', icon: MessageSquare, color: 'var(--tracer-card-orange)' },
+  { key: 'flashcards', label: 'set.flashcards', icon: PlayingCardsFan, color: 'var(--tracer-card-yellow)' },
+  { key: 'learn', label: 'set.learn', icon: Dumbbell, color: 'var(--tracer-card-red)' },
+  { key: 'chat', label: 'set.chat', icon: MessageSquare, color: 'var(--tracer-card-orange)' },
 ] as const
 const modePath = (mode: typeof modes[number]['key']) => mode === 'chat'
   ? `${props.set.to}?mode=chat`
@@ -29,7 +31,7 @@ const modePath = (mode: typeof modes[number]['key']) => mode === 'chat'
           <span class="line-clamp-2">{{ set.title }}</span>
         </NuxtLink>
       </h3>
-      <p v-if="set.description" :class="set.kind === 'set' ? 'line-clamp-2 max-[767px]:line-clamp-1' : 'line-clamp-3 max-[767px]:line-clamp-2'" class="m-0 w-full wrap-anywhere text-[13px] leading-[18px] font-[400] text-muted max-[767px]:text-[15px]">
+      <p v-if="set.description" :class="set.kind === 'set' ? 'line-clamp-2' : 'line-clamp-3 max-[767px]:line-clamp-2'" class="m-0 w-full wrap-anywhere text-[13px] leading-[18px] font-[400] text-muted max-[767px]:text-[15px]">
         {{ set.description }}
       </p>
     </div>
@@ -44,8 +46,8 @@ const modePath = (mode: typeof modes[number]['key']) => mode === 'chat'
           :key="mode.key"
           :to="modePath(mode.key)"
           :draggable="false"
-          :aria-label="mode.label"
-          :title="mode.label"
+          :aria-label="t(mode.label)"
+          :title="t(mode.label)"
           class="inline-flex size-7 items-center justify-center rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2"
           :style="{ color: mode.color }"
           @click="mode.key !== 'chat' && openStudyFromLibraryCard($event, router, set.to, modePath(mode.key))"
@@ -53,7 +55,7 @@ const modePath = (mode: typeof modes[number]['key']) => mode === 'chat'
           <component :is="mode.icon" :size="24" aria-hidden="true" />
         </NuxtLink>
       </div>
-      <BookOpen v-else :size="24" class="ml-auto shrink-0 text-(--tracer-card-yellow)" role="img" aria-label="Study guide" />
+      <BookOpen v-else :size="24" class="ml-auto shrink-0 text-(--tracer-card-yellow)" role="img" :aria-label="t('studyGuide.title')" />
     </footer>
   </article>
 </template>

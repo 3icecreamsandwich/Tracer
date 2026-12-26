@@ -1,6 +1,6 @@
 <template>
-  <main class="min-h-[calc(100vh-4rem)] text-default">
-    <div class="tracer-content tracer-dashboard">
+  <main class="text-default">
+    <div class="tracer-content tracer-dashboard" :data-view="view">
       <LoadingSpinner v-if="loading" screen />
 
       <div v-else-if="loadError" class="rounded-[var(--tracer-radius-surface)] border border-red-200 bg-red-50 p-6 dark:border-red-900 dark:bg-red-950/30">
@@ -15,18 +15,23 @@
         <AppButton v-else class="mt-4" @click="loadDashboard">{{ t('classroom.retry') }}</AppButton>
       </div>
 
-      <section v-else-if="classes.length === 0" class="flex min-h-[calc(100vh-10rem)] items-center justify-center">
+      <section v-else-if="classes.length === 0" class="flex flex-1 items-center justify-center">
         <div class="tracer-panel tracer-dashboard-panel w-full max-w-xl text-center">
           <div class="mx-auto flex h-14 w-14 items-center justify-center rounded-[var(--tracer-radius-surface)] bg-slate-950 text-2xl text-white dark:bg-white dark:text-slate-950" aria-hidden="true">＋</div>
           <h1 class="tracer-page-title mt-5">{{ t('classroom.noClassesTitle') }}</h1>
           <AppButton class="teacher-primary mt-6" size="lg" @click="createOpen = true">
-            {{ t('classroom.createClass') }}
+            <MobileActionLabel icon="plus">{{ t('classroom.createClass') }}</MobileActionLabel>
           </AppButton>
         </div>
       </section>
 
       <template v-else>
-        <div v-if="classes.length > 1" class="relative mx-auto w-fit min-w-0 max-w-full rounded-(--tracer-radius-surface) bg-(--tracer-switcher)">
+        <select v-model="view" class="dashboard-picker" :aria-label="t('classroom.teacherDashboard')">
+          <option value="overview">{{ t('classroom.progress') }}</option>
+          <option value="materials">{{ t('classroom.assignedMaterials') }}</option>
+          <option value="activity">{{ t('classroom.recentActivity') }}</option>
+        </select>
+        <div v-if="classes.length > 1" class="dashboard-classes relative mx-auto w-fit min-w-0 max-w-full rounded-(--tracer-radius-surface) bg-(--tracer-switcher)">
           <div ref="classScroller" class="overflow-x-auto rounded-(--tracer-radius-surface)" @scroll.passive="updateClassOverflow">
             <div ref="classChoices" class="flex w-max gap-1 p-1" role="group" :aria-label="t('classroom.dashboardTitle')">
               <AppButton
@@ -53,29 +58,29 @@
             aria-hidden="true"
             class="pointer-events-none absolute inset-y-0 end-0 flex items-center rounded-e-(--tracer-radius-surface) bg-muted px-2 text-muted"
           >
-            <AppIcon name="chevron" :size="16" class="rtl:rotate-180" />
+            <AppIcon name="chevron" :size="16" />
           </span>
         </div>
 
-        <header class="tracer-dashboard-header">
+        <header class="tracer-dashboard-header teacher-header">
           <div class="min-w-0">
-            <h1 class="tracer-page-title wrap-break-word">{{ selectedClass?.name ?? t('classroom.dashboardTitle') }}</h1>
-            <p v-if="selectedClass" class="mt-1 text-sm text-muted">
+            <h1 class="tracer-page-title truncate">{{ selectedClass?.name ?? t('classroom.dashboardTitle') }}</h1>
+            <p v-if="selectedClass" class="mt-1 text-sm text-muted max-md:hidden">
               {{ classSubtitle(selectedClass) }} · {{ memberCount }} {{ t('classroom.students').toLocaleLowerCase() }} · {{ assignmentCount }} {{ t('classroom.assignments').toLocaleLowerCase() }}
             </p>
           </div>
-          <div class="flex flex-wrap gap-2" role="group" :aria-label="t('classroom.classActions')">
-            <AppButton v-if="selectedClass" variant="white" :to="`/teacher/classes/${selectedClass.id}/manage`">{{ t('classroom.manageClass') }}</AppButton>
-            <AppButton class="teacher-primary" @click="createOpen = true">{{ t('classroom.createClass') }}</AppButton>
+          <div class="flex flex-wrap gap-2 max-md:shrink-0" role="group" :aria-label="t('classroom.classActions')">
+            <AppButton v-if="selectedClass" variant="white" :to="`/teacher/classes/${selectedClass.id}/manage`"><MobileActionLabel icon="settings">{{ t('classroom.manageClass') }}</MobileActionLabel></AppButton>
+            <AppButton class="teacher-primary" @click="createOpen = true"><MobileActionLabel icon="plus">{{ t('classroom.createClass') }}</MobileActionLabel></AppButton>
           </div>
         </header>
 
         <section class="tracer-panel tracer-dashboard-panel" aria-labelledby="class-progress-title">
           <div class="tracer-dashboard-header">
             <h2 id="class-progress-title" class="text-xl font-semibold">{{ t('classroom.progress') }}</h2>
-            <AppButton v-if="selectedClass" variant="white" :to="`/teacher/classes/${selectedClass.id}`">{{ t('classroom.detailedView') }}</AppButton>
+            <AppButton v-if="selectedClass" variant="white" :to="`/teacher/classes/${selectedClass.id}`"><MobileActionLabel icon="details">{{ t('classroom.detailedView') }}</MobileActionLabel></AppButton>
           </div>
-          <div class="tracer-dashboard-metrics mt-4 sm:grid-cols-3">
+          <div class="tracer-dashboard-metrics mt-2 grid-cols-3">
             <article>
               <p class="text-sm text-muted">{{ t('classroom.meanAccuracy') }}</p>
               <p class="tracer-dashboard-value" :class="accuracyClass(progressSummary.meanAccuracy)">{{ formatPercent(progressSummary.meanAccuracy) }}</p>
@@ -91,11 +96,11 @@
           </div>
         </section>
 
-        <div class="grid min-w-0 items-start gap-(--tracer-dashboard-gap) lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+        <div class="dashboard-lists teacher-lists">
           <section class="tracer-panel tracer-dashboard-panel" aria-labelledby="assigned-materials-title">
             <div class="tracer-dashboard-header">
               <h2 id="assigned-materials-title" class="text-xl font-semibold">{{ t('classroom.assignedMaterials') }}</h2>
-              <AppButton v-if="selectedClass" class="teacher-primary" :to="`/teacher/classes/${selectedClass.id}/assign`">{{ t('classroom.assignSet') }}</AppButton>
+              <AppButton v-if="selectedClass" class="teacher-primary" :to="`/teacher/classes/${selectedClass.id}/assign`"><MobileActionLabel icon="assign">{{ t('classroom.assignSet') }}</MobileActionLabel></AppButton>
             </div>
             <p v-if="assignments.length === 0" class="mt-3 py-2 text-sm text-muted">
               {{ t('classroom.noAssignedMaterials') }}
@@ -103,14 +108,13 @@
             <ul
               v-else
               class="mt-3"
-              :class="{ 'max-h-[325px] overflow-y-auto pr-1': assignments.length > 5 }"
-              :tabindex="assignments.length > 5 ? 0 : undefined"
+              tabindex="0"
               aria-labelledby="assigned-materials-title"
             >
-              <li v-for="assignment in assignments" :key="assignment.id" class="min-w-0 border-t border-default">
+              <li v-for="assignment in assignments" :key="assignment.id" class="min-w-0">
                 <AppButton
                   ui color="neutral" variant="ghost"
-                  class="min-h-16 w-full min-w-0 !px-1 !text-left disabled:cursor-wait"
+                  class="min-h-13 w-full min-w-0 !px-1 !text-left disabled:cursor-wait"
                   :disabled="openingAssignmentId !== null"
                   @click="openAssignedMaterial(assignment)"
                 >
@@ -134,10 +138,10 @@
           <section class="tracer-panel tracer-dashboard-panel" aria-labelledby="activity-title">
             <div class="tracer-dashboard-header">
               <h2 id="activity-title" class="text-xl font-semibold">{{ t('classroom.recentActivity') }}</h2>
-              <AppButton v-if="selectedClass" variant="white" @click="openCode">{{ t('classroom.addStudents') }}</AppButton>
+              <AppButton v-if="selectedClass" variant="white" @click="openCode"><MobileActionLabel icon="invite">{{ t('classroom.addStudents') }}</MobileActionLabel></AppButton>
             </div>
             <p v-if="recentProgress.length === 0" class="mt-3 py-2 text-sm text-muted">{{ t('classroom.noActivity') }}</p>
-            <ul v-else class="mt-3">
+            <ul v-else class="mt-3" tabindex="0">
               <li v-for="row in recentProgress" :key="row.attemptId ?? undefined" class="tracer-dashboard-row">
                 <UserAvatar :name="row.displayName" :student="row.studentId" class="size-10" />
                 <div class="min-w-0 flex-1">
@@ -196,6 +200,7 @@ import { useAppLanguage } from '~/src/composables/language'
 
 const router = useRouter()
 const { t, language } = useAppLanguage()
+const view = ref('overview')
 const loading = ref(true)
 const loadError = ref<string | null>(null)
 const loadErrorCode = ref<ClassroomErrorCode | null>(null)

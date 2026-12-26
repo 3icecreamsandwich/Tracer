@@ -1,4 +1,5 @@
 import * as z from 'zod/v4'
+import { defaultLanguage, languageOptions } from '../../../src/i18n/locales'
 import { BuiltinAiError, type BuiltinRequest } from '../../../src/composables/ai/builtin/types'
 import { buildPageAwareChatSystemPrompt } from '../../../src/composables/ai/chat'
 import { buildFactCheckSystemPrompt, buildFactCheckUserPrompt } from '../../../src/composables/ai/fact-check'
@@ -10,7 +11,10 @@ import { normalizeTerms, parseTermsDelimited } from '../../../src/composables/db
 import { buildLearnAugmentPrompt } from '../../../src/composables/ai/practice-prompt'
 
 const text = z.string().max(64_000)
-const language = z.enum(['en', 'es', 'fr', 'zh-CN', 'hi', 'ar', 'de', 'ru', 'ja', 'ko'])
+const language = z.union([
+  z.enum(languageOptions.map(option => option.code)),
+  z.enum(['ar', 'de', 'ru', 'ja', 'ko']).transform(() => defaultLanguage),
+])
 const card = z.object({ front: text, back: text }).strict()
 const source = z.object({ id: z.string().max(100), filename: z.string().max(500), kind: z.enum(['text', 'pdf', 'image']), text,
   method: z.enum(['pdf-text', 'ocr', 'mixed', 'text', 'unreadable']), pageCount: z.number().int().min(1).max(10_000).optional() }).strict()

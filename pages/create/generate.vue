@@ -2,39 +2,14 @@
   <main>
     <CreateModeSwitcher />
     <AiErrorModal :open="aiErrorOpen" :error="aiError" from="/create/generate" @close="closeAiError" />
-    <BaseModal
-      :open="Boolean(parseFailureOpen)"
-      :title="(t('create.files')) + &quot;·&quot; + (t('common.invalid'))"
-      panel-class="max-w-lg"
-      :close-label="t('common.close')"
+    <GenerateParseFailureDialog
+      :open="parseFailureOpen"
+      :failures="parseFailures"
+      :can-continue="parseFailureCanContinue"
+      :busy="busy || parseBusy"
       @close="abortParseFailures"
-    >
-      <div>
-        <p v-if="parseFailureCanContinue" class="mt-1 text-sm text-slate-600 dark:text-slate-300">
-          Tracer can continue with the files that were parsed successfully, or abort without generating.
-        </p>
-        <p v-else class="mt-1 text-sm text-slate-600 dark:text-slate-300">
-          None of the selected files produced readable text. Generation was not started.
-        </p>
-      </div>
-      <ul class="mt-4 max-h-64 space-y-2 overflow-auto rounded-[var(--tracer-radius-surface)] border border-slate-200 bg-slate-50 p-3 text-sm dark:border-slate-800 dark:bg-slate-900">
-        <li v-for="failure in parseFailures" :key="failure.id" class="grid gap-1">
-          <span class="font-medium text-slate-900 dark:text-slate-50">{{ failure.filename }}</span>
-          <span class="text-slate-600 dark:text-slate-300">{{ failure.reason }}</span>
-        </li>
-      </ul>
-      <div class="mt-4 flex flex-wrap justify-end gap-2">
-        <AppButton ui
-          v-if="parseFailureCanContinue"
-          type="button"
-          class="inline-flex items-center bg-slate-900 px-4 py-2.5 text-sm font-medium text-white shadow-sm transition hover:bg-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60 dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-white dark:focus-visible:ring-slate-500 dark:focus-visible:ring-offset-slate-950"
-          :disabled="busy || parseBusy"
-          @click="continueAfterParseFailures"
-        >
-          {{ t('common.continue') }}
-        </AppButton>
-      </div>
-    </BaseModal>
+      @continue="continueAfterParseFailures"
+    />
     <div class="tracer-content tracer-content-form">
       <div class="tracer-page-toolbar sticky top-16 z-20 flex flex-wrap items-center justify-between gap-4 bg-default/95 py-2 backdrop-blur">
         <div class="flex min-w-0 items-center gap-4">
@@ -50,7 +25,7 @@
             @click="onGenerate"
            size="md">
             <LoadingSpinner v-if="busy || parseBusy" size="sm" :label="generateButtonLabel" :show-label="false" />
-            {{ generateButtonLabel }}
+            <MobileActionLabel icon="generate">{{ generateButtonLabel }}</MobileActionLabel>
           </AppButton>
           <p
             v-if="generateProgressLabel"
@@ -126,7 +101,7 @@
                     @click="openPicker"
                    size="md">
                     <LoadingSpinner v-if="ingestBusy" size="sm" :label="t('create.checking')" />
-                    <template v-else>{{ t('create.chooseFiles') }}</template>
+                    <template v-else><AppIcon name="file-input" class="mobile-action-icon md:hidden" /><span class="max-md:sr-only">{{ t('create.chooseFiles') }}</span></template>
                   </AppButton>
                   <AppButton
                     v-if="pickedAny"
@@ -135,7 +110,7 @@
                     :disabled="operationBusy || isWebPreview || ingestBusy"
                     @click="clearPicked"
                    size="md">
-                    {{ t('common.clear') }}
+                    <AppIcon name="trash" class="mobile-action-icon md:hidden" /><span class="max-md:sr-only">{{ t('common.clear') }}</span>
                   </AppButton>
                 </div>
               </div>
@@ -195,7 +170,7 @@
                 :disabled="!rawOutput"
                 @click="copyRaw"
               >
-                <AppIcon name="copy" class="mr-1 inline-block align-middle" />{{ t('common.copy') }}
+                <AppIcon name="copy" class="mobile-action-icon md:mr-1 inline-block align-middle" /><span class="max-md:sr-only">{{ t('common.copy') }}</span>
               </AppButton>
               <AppButton
                 type="button"
@@ -203,7 +178,7 @@
                 :disabled="!rawOutput"
                 @click="selectAllRaw"
                size="md">
-                {{ t('common.selectAll') }}
+                <AppIcon name="select" class="mobile-action-icon md:hidden" /><span class="max-md:sr-only">{{ t('common.selectAll') }}</span>
               </AppButton>
             </div>
           </div>
@@ -237,12 +212,9 @@ import { lockGetStatus } from '~/src/composables/lock'
 import {
   createProfileRepo,
   createSettingsRepo,
-  createSetsRepo,
-  createStudyGuidesRepo,
-  useTracerDb,
-  type Uuid
+  useTracerDb
 } from '~/src/composables/db'
-import { syncPrivateSets } from '~/src/composables/private-set-sync'
+import { saveGeneratedStudyMaterial } from '~/src/composables/generate/save-study-material'
 import { useLockSession } from '~/src/composables/lock-session'
 import { hasTauriRuntime } from '~/src/composables/tauri'
 import { normalizeAiError, aiErrorForMissingDefaultModel, type AiErrorUx } from '~/src/composables/ai/ux-errors'
@@ -251,19 +223,15 @@ import {
   assertGenerateSourceLimits,
   createGenerateParseDecision,
   extractGenerateSources,
-  getPdfPageCount,
   type ExtractedGenerateSource,
-  type FailedGenerateSource,
-  type GenerateSourceFile
+  type FailedGenerateSource
 } from '~/src/composables/generate/source-extraction'
 import { useAppLanguage } from '~/src/composables/language'
 import { open } from '@tauri-apps/plugin-dialog'
 
-import { loadGeneratePlan, type GeneratePlan } from '~/src/composables/generate/subscription'
-import { GENERATE_PLAN_LIMITS } from '~/src/composables/generate/source-extraction/limits'
+import { loadGeneratePlan } from '~/src/composables/generate/subscription'
+import { useGenerateSources } from '~/src/composables/generate/use-generate-sources'
 
-const plan = ref<GeneratePlan>('free')
-const sourceLimits = computed(() => GENERATE_PLAN_LIMITS[plan.value])
 const router = useRouter()
 const { t } = useAppLanguage()
 const { unlockedThisSession, markLocked, markUnlocked } = useLockSession()
@@ -275,13 +243,6 @@ const isWebPreview = computed(() => isWebPreviewRuntime())
 const title = ref('')
 const instructions = ref('')
 
-type PickedPdf = { id: string; kind: 'pdf'; file: File; pages: number }
-type PickedImage = { id: string; kind: 'image'; file: File }
-
-const pickedPdfs = ref<PickedPdf[]>([])
-const pickedImages = ref<PickedImage[]>([])
-
-const ingestBusy = ref(false)
 const parseBusy = ref(false)
 const busy = ref(false)
 const linkBusy = ref(false)
@@ -292,8 +253,6 @@ const formError = ref<string | null>(null)
 const rawOutput = ref<string | null>(null)
 const rawMessage = ref<string | null>(null)
 const rawTextareaEl = ref<{ textareaRef: HTMLTextAreaElement } | null>(null)
-const fileInputEl = ref<HTMLInputElement | null>(null)
-
 const aiError = ref<AiErrorUx | null>(null)
 const aiErrorOpen = ref(false)
 
@@ -342,33 +301,24 @@ async function copyRaw() {
   rawMessage.value = 'Select the text and copy it manually.'
 }
 
-function sourceId() {
-  return crypto.randomUUID()
-}
-
-function isPdfFile(file: File) {
-  return file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf')
-}
-
-function isImageFile(file: File) {
-  const name = file.name.toLowerCase()
-  return file.type.startsWith('image/') || /\.(png|jpe?g|webp)$/.test(name)
-}
-
-const totalPdfPages = computed(() => pickedPdfs.value.reduce((sum, p) => sum + p.pages, 0))
-const pickedCount = computed(() => pickedPdfs.value.length + pickedImages.value.length)
-const pickedAny = computed(() => pickedCount.value > 0)
-
-const pickedSummary = computed(() => {
-  const pdfs = pickedPdfs.value.length
-  const imgs = pickedImages.value.length
-  const parts: string[] = []
-  if (pdfs) parts.push(`${pdfs} PDF${pdfs === 1 ? '' : 's'}`)
-  if (imgs) parts.push(`${imgs} image${imgs === 1 ? '' : 's'}`)
-  return parts.length ? `Selected: ${parts.join(' · ')}` : ''
-})
-
 const operationBusy = computed(() => busy.value || parseBusy.value || linkBusy.value)
+
+const {
+  plan,
+  sourceLimits,
+  pickedPdfs,
+  pickedImages,
+  ingestBusy,
+  fileInputEl,
+  totalPdfPages,
+  pickedCount,
+  pickedAny,
+  pickedSummary,
+  openPicker,
+  onPicked,
+  resetSources,
+  selectedGenerateSources,
+} = useGenerateSources({ hasTauriInternals, isWebPreview, operationBusy, formError })
 
 const generateButtonLabel = computed(() => {
   if (parseBusy.value) return t('create.generating')
@@ -403,33 +353,6 @@ const generateDisabled = computed(() => {
   if (pickedImages.value.length > sourceLimits.value.images) return true
   return false
 })
-
-async function openPicker() {
-  if (operationBusy.value || ingestBusy.value || isWebPreview.value) return
-  formError.value = null
-  if (!hasTauriInternals) { fileInputEl.value?.click(); return }
-  ingestBusy.value = true
-  try {
-    const [{ open }, { readFile }] = await Promise.all([
-      import('@tauri-apps/plugin-dialog'), import('@tauri-apps/plugin-fs'),
-    ])
-    const selected = await open({ multiple: true, directory: false, filters: [
-      { name: 'PDF and images', extensions: ['pdf', 'png', 'jpg', 'jpeg', 'webp', 'gif', 'bmp', 'tiff', 'avif', 'heic'] },
-    ] })
-    if (!selected) return
-    const paths = Array.isArray(selected) ? selected : [selected]
-    const files: File[] = []
-    for (const path of paths) {
-      const filename = path.split(/[\\/]/).at(-1) || 'source'
-      const extension = filename.split('.').at(-1)?.toLowerCase()
-      const mime = extension === 'pdf' ? 'application/pdf' : extension === 'jpg' ? 'image/jpeg' : `image/${extension}`
-      files.push(new File([await readFile(path)], filename, { type: mime }))
-    }
-    await ingestPickedFiles(files)
-  } catch (error) {
-    formError.value = toErrorMessage(error, 'Could not read the selected files.')
-  } finally { ingestBusy.value = false }
-}
 
 async function onLinkFolder() {
   if (operationBusy.value || ingestBusy.value || isWebPreview.value) return
@@ -488,58 +411,9 @@ function clearParseFailureState() {
 }
 
 function clearPicked() {
-  pickedPdfs.value = []
-  pickedImages.value = []
+  resetSources()
   formError.value = null
   clearParseFailureState()
-  if (fileInputEl.value) fileInputEl.value.value = ''
-}
-
-async function onPicked(e: Event) {
-  formError.value = null
-  const input = e.target
-  if (!(input instanceof HTMLInputElement)) return
-  const list = input.files
-  if (!list) return
-
-  const files = Array.from(list)
-  input.value = ''
-  await ingestPickedFiles(files)
-}
-
-async function ingestPickedFiles(files: File[]) {
-  if (!files.length) return
-  ingestBusy.value = true
-  try {
-    plan.value = await loadGeneratePlan()
-    const pdfFiles = files.filter(isPdfFile)
-    const imageFiles = files.filter((f) => !isPdfFile(f) && isImageFile(f))
-
-    const pdfs = await Promise.all(
-      pdfFiles.map(async (f): Promise<PickedPdf> => ({
-        id: sourceId(),
-        kind: 'pdf',
-        file: f,
-        pages: await getPdfPageCount(f)
-      }))
-    )
-
-    const nextPdfs = [...pickedPdfs.value, ...pdfs]
-    const nextImages: PickedImage[] = [
-      ...pickedImages.value,
-      ...imageFiles.map((f) => ({ id: sourceId(), kind: 'image' as const, file: f }))
-    ]
-
-    const total = nextPdfs.reduce((sum, p) => sum + p.pages, 0)
-    assertGenerateSourceLimits({ pdfPages: total, imageCount: nextImages.length }, sourceLimits.value)
-
-    pickedPdfs.value = nextPdfs
-    pickedImages.value = nextImages
-  } catch (err) {
-    formError.value = toErrorMessage(err, 'Failed to process selected files.')
-  } finally {
-    ingestBusy.value = false
-  }
 }
 
 function generateTitleFromFiles() {
@@ -548,13 +422,6 @@ function generateTitleFromFiles() {
   const first = pickedPdfs.value[0]?.file?.name ?? pickedImages.value[0]?.file?.name
   if (first) return `Generated · ${first}`
   return 'Generated'
-}
-
-function selectedGenerateSources(): GenerateSourceFile[] {
-  return [
-    ...pickedPdfs.value.map((source) => ({ id: source.id, kind: 'pdf' as const, file: source.file })),
-    ...pickedImages.value.map((source) => ({ id: source.id, kind: 'image' as const, file: source.file }))
-  ]
 }
 
 async function prepareGenerateModelContext(): Promise<GenerateModelContext> {
@@ -599,31 +466,7 @@ async function saveGeneratedOutput(
       onRawOutput: (raw) => { rawOutput.value = raw }
     })
     rawOutput.value = generated.rawOutput
-    const terms = generated.terms
-
-    const setId = crypto.randomUUID() as Uuid
-    const setsRepo = createSetsRepo(db)
-    await setsRepo.create({
-      id: setId,
-      title: generateTitleFromFiles(),
-      description: null,
-      terms
-    })
-
-    const guidesRepo = createStudyGuidesRepo(db)
-    try {
-      await guidesRepo.create({
-        id: crypto.randomUUID() as Uuid,
-        setId,
-        markdown: generated.studyGuideMarkdown
-      })
-    } catch (error) {
-      // Do not leave a seemingly successful generated set without its guide.
-      await setsRepo.delete(setId)
-      throw error
-    }
-
-    void syncPrivateSets().catch(() => false)
+    const setId = await saveGeneratedStudyMaterial(db, generateTitleFromFiles(), generated)
 
     completedGenerationNavigation = true
     await router.replace(`/set/${setId}`)
