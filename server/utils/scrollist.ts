@@ -10,11 +10,14 @@ export type Video = {
 function taggedAI(video: Video) {
   if (video.status.containsSyntheticMedia) return true
   const { title, description = '', tags = [] } = video.snippet
-  const label = /(?:#|\b)(?:a\.?i\.?(?:[\s_-]?(?:generated|art|video|voice|animation|shorts?|content|tools?|artwork|music|videos))?|artificial[\s_-]?intelligence|generativeai|chatgpt|genai)\b/i
-  if (tags.some(tag => label.test(tag))) return true
-  const text = title + '\n' + description
-  return (text.match(/#[\p{L}\p{N}_-]+/gu) || []).some(tag => label.test(tag)) ||
-    /\b(?:ai[\s_-]?(?:generated|created|made|voiced)|(?:generated|made|created) (?:with|by|using) (?:an? )?ai)\b/i.test(text)
+  const normalize = (text: string) => text.normalize('NFKC').replace(/\p{Cf}/gu, '').toLowerCase()
+  const isLabel = (text: string) => /^(?:ai(?:generated|created|made|art|videos?|voice(?:over)?|animation|shorts?|content|tools?|artwork|music|slop|assisted|powered|edited|enhanced)*|artificialintelligence|generativeai|chatgpt|genai|syntheticmedia)$/
+    .test(normalize(text).replace(/[^\p{L}\p{N}]/gu, ''))
+  if (tags.some(isLabel)) return true
+  const text = normalize(title + '\n' + description)
+  const labels = text.match(/#[\p{L}\p{N}_-]+|\[[^\]\n]+\]|\([^)\n]+\)/gu) ?? []
+  return labels.some(isLabel) ||
+    /\b(?:a\.?i\.?[\s_\p{Pd}]*(?:generated|created|made|voiced|assisted|enhanced)|(?:generated|made|created|voiced) (?:with|by|using) (?:an? )?a\.?i\.?|altered or synthetic (?:content|media)|synthetic media)\b/u.test(text)
 }
 
 export function selectShorts(ids: string[], items: Video[]) {

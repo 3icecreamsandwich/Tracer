@@ -1,4 +1,5 @@
 export interface Player {
+  getPlayerState(): number
   unMute(): void
   mute(): void
   playVideo(): void

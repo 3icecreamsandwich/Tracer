@@ -10,6 +10,16 @@ const src = 'https://www.youtube-nocookie.com/embed/' + props.clip.id +
 let player: Player | undefined
 let ready = false
 
+function togglePlayback() {
+  if (!props.active || !ready || !player) return
+  const state = player.getPlayerState()
+  // YouTube reports 1 while playing and 3 while buffering.
+  if (state === 1 || state === 3) player.pauseVideo()
+  else player.playVideo()
+}
+
+defineExpose({ togglePlayback })
+
 function syncPlayback() {
   if (!ready || !player) return
   if (!props.active) return player.pauseVideo()

@@ -56,8 +56,8 @@ async function start() {
 </script>
 
 <template>
-  <main v-if="!cards.length" class="mx-auto flex w-full max-w-[720px] flex-col gap-5 pt-9 pb-12 sm:pt-16">
-    <h1 class="mx-auto max-w-[408px] text-center text-[38px] leading-[1.11] font-[650] tracking-[-0.045em] sm:text-[56px]">
+  <main v-if="!cards.length" class="mx-auto flex w-full max-w-180 flex-col gap-5 pt-9 pb-12 sm:pt-16">
+    <h1 class="mx-auto max-w-102 text-center text-[38px] leading-[1.11] font-bold tracking-[-0.045em] sm:text-[56px]">
       What do you<br> want to study?
     </h1>
     <p class="text-center text-[17px] text-muted">Pick a few topics for a feed of short videos and quizzes.</p>
@@ -76,18 +76,18 @@ async function start() {
         <button :disabled="loading || !draft.trim() || topics.length >= 5" class="action">Add</button>
       </div>
     </form>
-    <h2 class="text-[15px] font-[650]">Suggested topics</h2>
+    <h2 class="text-[15px] font-bold">Suggested topics</h2>
     <div class="grid grid-cols-2 gap-3 sm:grid-cols-4">
-      <button v-for="[topic, subject] in suggestions" :key="topic" class="flex min-h-[84px] flex-col justify-center gap-1 rounded-[14px] bg-muted p-3 text-left hover:bg-elevated"
+      <button v-for="[topic, subject] in suggestions" :key="topic" class="flex min-h-21 flex-col justify-center gap-1 rounded-[14px] bg-muted p-3 text-left hover:bg-elevated"
         :aria-pressed="selected(topic) >= 0" :disabled="loading || (topics.length >= (draft.trim() ? 4 : 5) && selected(topic) < 0)"
         @click="selected(topic) >= 0 ? topics.splice(selected(topic), 1) : add(topic)">
-        <span class="flex items-center gap-1 text-sm font-[650]"><AppIcon :name="selected(topic) >= 0 ? 'check' : 'plus'" :size="14" /> {{ topic }}</span>
+        <span class="flex items-center gap-1 text-sm font-bold"><AppIcon :name="selected(topic) >= 0 ? 'check' : 'plus'" :size="14" /> {{ topic }}</span>
         <span class="text-[13px] font-normal! text-muted">{{ subject }}</span>
       </button>
     </div>
     <p v-if="error" role="alert" class="text-sm text-error">{{ error }}</p>
     <button class="action mt-3 self-end" :disabled="loading || (!topics.length && !draft.trim())" @click="start">
-      {{ loading ? 'Finding videos…' : 'Start study feed' }} <ArrowRight :size="18" />
+      {{ loading ? 'Finding videos…' : 'Start study feed' }}
     </button>
   </main>
   <ScrollistFeed v-else :cards="cards" :owner="owner" :notice="error" @edit="cards = []; error = ''" />

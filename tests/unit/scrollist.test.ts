@@ -19,7 +19,10 @@ test('filters synthetic disclosures and AI tags before ranking by public views a
   tagged.snippet.tags = ['AI animation']
   const hashtag = video('hashtag', 300, 30)
   hashtag.snippet.description = '#shorts #AIGenerated'
-  const items = [disclosed, tagged, hashtag, video('Air resistance', 99, 5), video('liked', 50, 20), video('popular', 100, 1)]
+  const badge = video('Gravity [ＡＩ]', 200, 25)
+  const combinedTag = video('combined', 190, 21)
+  combinedTag.snippet.tags = ['AI_Generated_Video']
+  const items = [disclosed, tagged, hashtag, badge, combinedTag, video('Air resistance', 99, 5), video('liked', 50, 20), video('popular', 100, 1)]
   expect(selectShorts(items.map(item => item.id), items).map(clip => clip.id))
     .toEqual(['popular', 'liked', 'Air resistance'])
 })

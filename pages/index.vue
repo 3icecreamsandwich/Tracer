@@ -411,7 +411,9 @@ onMounted(() => {
           Recent student activity
         </h2>
         <AppButton to="/teacher" color="primary" class="shrink-0"
-          ><MobileActionLabel icon="dashboard">Dashboard</MobileActionLabel></AppButton
+          ><MobileActionLabel icon="dashboard"
+            >Dashboard</MobileActionLabel
+          ></AppButton
         >
       </header>
       <LoadingSpinner v-if="activityLoading" centered />
@@ -616,8 +618,14 @@ onMounted(() => {
   flex: 1;
 }
 @media (max-width: 767px) {
-  .library-metrics, .tracer-card-grid { scrollbar-width: none; }
-  .library-metrics::-webkit-scrollbar, .tracer-card-grid::-webkit-scrollbar { display: none; }
+  .library-metrics,
+  .tracer-card-grid {
+    scrollbar-width: none;
+  }
+  .library-metrics::-webkit-scrollbar,
+  .tracer-card-grid::-webkit-scrollbar {
+    display: none;
+  }
 
   .tracer-card-grid {
     grid-template-columns: none;
@@ -627,7 +635,9 @@ onMounted(() => {
     scroll-snap-type: x proximity;
   }
 
-  .tracer-card-grid > * { scroll-snap-align: start; }
+  .tracer-card-grid > * {
+    scroll-snap-align: start;
+  }
 
   .library-metrics {
     overflow-x: auto;

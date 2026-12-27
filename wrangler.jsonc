@@ -24,6 +24,8 @@
     }
   },
   "vars": {
+    "SCROLLIST_DAILY_SEARCH_LIMIT": "10",
+    "SCROLLIST_ACCOUNT_DAILY_SEARCH_LIMIT": "5",
     "TRACER_MAINTENANCE": "0",
     "TRACER_BUILD_SHA": "local",
     "NUXT_APP_BASE_URL": "/",
@@ -32,6 +34,10 @@
     "NUXT_SUPABASE_URL": "",
     "NUXT_SUPABASE_PUBLISHABLE_KEY": ""
   },
+  "durable_objects": {
+    "bindings": [{ "name": "SCROLLIST_QUOTA", "class_name": "ScrollistQuota" }]
+  },
+  "migrations": [{ "tag": "scrollist-quota-v1", "new_sqlite_classes": ["ScrollistQuota"] }],
   "ratelimits": [
     {
       "name": "WEB_RATE_LIMITER",
@@ -63,6 +69,8 @@
       "name": "tracer-app",
       "workers_dev": false,
       "vars": {
+        "SCROLLIST_DAILY_SEARCH_LIMIT": "90",
+        "SCROLLIST_ACCOUNT_DAILY_SEARCH_LIMIT": "20",
         "TRACER_MAINTENANCE": "0",
         "BUILTIN_AI_ENABLED": "1",
         "BUILTIN_AI_PUBLIC": "1",
@@ -73,6 +81,10 @@
         "NUXT_SUPABASE_URL": "",
         "NUXT_SUPABASE_PUBLISHABLE_KEY": ""
       },
+      "durable_objects": {
+        "bindings": [{ "name": "SCROLLIST_QUOTA", "class_name": "ScrollistQuota" }]
+      },
+      "migrations": [{ "tag": "scrollist-quota-v1", "new_sqlite_classes": ["ScrollistQuota"] }],
       "ratelimits": [
         {
           "name": "WEB_RATE_LIMITER",

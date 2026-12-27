@@ -1,6 +1,7 @@
-import { createError, defineEventHandler, readBody } from 'h3'
+import { createError, defineEventHandler, readBody, type H3Event } from 'h3'
 import { authenticatedWebContext } from '../utils/web-auth'
 import { webBindings } from '../utils/web-config'
+import { reserveScrollistSearch } from '../utils/scrollist-quota'
 
 import { selectShorts, type Video } from '../utils/scrollist'
 
@@ -21,7 +22,9 @@ async function youtube<T>(key: string, endpoint: string, params: Record<string, 
 }
 
 // Cache only public metadata. Never include the request, credentials or user ID in the cache.
-const search = defineCachedFunction(async (topic: string, language: string, key: string) => {
+const search = defineCachedFunction(async (event: H3Event, topic: string, language: string, key: string, userId: string) => {
+  // This callback only runs on a cache miss. Count attempts even if YouTube fails.
+  await reserveScrollistSearch(event, userId)
   const results = await youtube<{ items: { id: { videoId: string } }[] }>(key, 'search', {
     part: 'snippet', type: 'video', q: topic + ' #shorts', videoDuration: 'short',
     videoEmbeddable: 'true', videoSyndicated: 'true', safeSearch: 'strict',
@@ -35,12 +38,12 @@ const search = defineCachedFunction(async (topic: string, language: string, key:
   })
   return selectShorts(ids, details.items)
 }, {
-  name: 'scrollist-ranked-shorts', maxAge: 86400, swr: false,
-  getKey: (topic, language) => language + '-' + encodeURIComponent(topic),
+  name: 'scrollist-ranked-shorts-v2', maxAge: 86400, swr: false,
+  getKey: (_event, topic, language) => language + '-' + encodeURIComponent(topic),
 })
 
 export default defineEventHandler(async event => {
-  await authenticatedWebContext(event)
+  const { userId } = await authenticatedWebContext(event)
   const env = webBindings(event) as { YOUTUBE_API_KEY?: string } | undefined
   const key = env?.YOUTUBE_API_KEY || process.env.YOUTUBE_API_KEY
   if (!key) throw createError({ statusCode: 503, statusMessage: 'YouTube search is not configured on this server.' })
@@ -48,5 +51,5 @@ export default defineEventHandler(async event => {
   const topic = typeof body?.topic === 'string' ? body.topic.trim().replace(/\s+/g, ' ').toLowerCase() : ''
   if (!topic || topic.length > 100) throw createError({ statusCode: 400, statusMessage: 'Enter a topic of up to 100 characters.' })
   const language = typeof body.language === 'string' && /^[a-z]{2}$/.test(body.language) ? body.language : 'en'
-  return search(topic, language, key)
+  return search(event, topic, language, key, userId)
 })
