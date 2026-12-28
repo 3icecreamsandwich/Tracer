@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { renderMarkdownHtml } from '../../src/composables/markdown/parse'
+import { renderMarkdownHtml } from '../../app/composables/markdown/parse'
 
 describe('renderMarkdownHtml', () => {
   it('renders inline markdown formatting instead of literal markers', () => {

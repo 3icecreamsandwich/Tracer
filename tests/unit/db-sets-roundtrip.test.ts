@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 
-vi.mock('../../src/composables/auth/client', () => ({ isSupabaseConfigured: () => false }))
+vi.mock('../../app/composables/auth/client', () => ({ isSupabaseConfigured: () => false }))
 import { mkdtemp, readFile, rm } from 'node:fs/promises'
 import path from 'node:path'
 import os from 'node:os'
@@ -41,22 +41,22 @@ function runSqlite(dbPath: string, script: string) {
 }
 
 async function applyMigrations(dbPath: string) {
-  const migrationPath = path.resolve(process.cwd(), 'src-tauri', 'migrations', '001_core.sql')
+  const migrationPath = path.resolve(process.cwd(), 'app/composables/db', 'migrations', '001_core.sql')
   const migrationSql = await readFile(migrationPath, 'utf8')
   const foldersMigrationSql = await readFile(
-    path.resolve(process.cwd(), 'src-tauri', 'migrations', '004_folders.sql'),
+    path.resolve(process.cwd(), 'app/composables/db', 'migrations', '004_folders.sql'),
     'utf8'
   )
   const iconsMigrationSql = await readFile(
-    path.resolve(process.cwd(), 'src-tauri', 'migrations', '006_set_icons.sql'),
+    path.resolve(process.cwd(), 'app/composables/db', 'migrations', '006_set_icons.sql'),
     'utf8'
   )
   const iconToneMigrationSql = await readFile(
-    path.resolve(process.cwd(), 'src-tauri', 'migrations', '008_set_icon_tone.sql'),
+    path.resolve(process.cwd(), 'app/composables/db', 'migrations', '008_set_icon_tone.sql'),
     'utf8'
   )
   const assignedCopiesMigrationSql = await readFile(
-    path.resolve(process.cwd(), 'src-tauri', 'migrations', '018_hide_assigned_set_copies.sql'),
+    path.resolve(process.cwd(), 'app/composables/db', 'migrations', '018_hide_assigned_set_copies.sql'),
     'utf8'
   )
   const res = await runSqlite(dbPath, `${migrationSql}\n${foldersMigrationSql}\n${iconsMigrationSql}\n${iconToneMigrationSql}\n${assignedCopiesMigrationSql}`)
@@ -93,9 +93,9 @@ describe('sets repo roundtrip (sqlite:tracer.db)', () => {
 
       const db = createSqliteCliDb(dbPath)
 
-      const { createLocalSetsRepo: createSetsRepo } = await import('../../src/composables/db/repos/sets.repo')
-      const { createLocalStudyGuidesRepo: createStudyGuidesRepo } = await import('../../src/composables/db/repos/study-guides.repo')
-      const { restoreAssignmentStudyGuide } = await import('../../src/composables/classrooms')
+      const { createLocalSetsRepo: createSetsRepo } = await import('../../app/composables/db/repos/sets.repo')
+      const { createLocalStudyGuidesRepo: createStudyGuidesRepo } = await import('../../app/composables/db/repos/study-guides.repo')
+      const { restoreAssignmentStudyGuide } = await import('../../app/composables/classrooms')
       const repo = createSetsRepo(db)
 
       const setId = '00000000-0000-4000-8000-000000000123'

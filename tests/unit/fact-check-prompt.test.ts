@@ -4,7 +4,7 @@ import {
   buildFactCheckSystemPrompt,
   buildFactCheckUserPrompt,
   factCheckNoSuggestionsText
-} from '../../src/composables/ai/fact-check'
+} from '../../app/composables/ai/fact-check'
 
 describe('fact-check prompt', () => {
   it('requires the exact Markdown suggestion format and conservative safety rules', () => {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { findDuplicateCardIssues } from '../../src/composables/cards/duplicates'
+import { findDuplicateCardIssues } from '../../app/composables/cards/duplicates'
 
 describe('findDuplicateCardIssues', () => {
   it('reports duplicate terms and definitions with card references', () => {

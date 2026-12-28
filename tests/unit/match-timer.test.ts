@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { formatMatchTime, MATCH_DURATION_MS } from "../../src/composables/match/timer";
+import { formatMatchTime, MATCH_DURATION_MS } from "../../app/composables/match/timer";
 
 describe("match timer", () => {
     it("formats elapsed time with millisecond precision", () => {

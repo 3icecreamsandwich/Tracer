@@ -6,7 +6,7 @@ import {
   sanitizeFlashcardMastery,
   sortTermsByFlashcardMastery,
   updateFlashcardMastery,
-} from '../../src/composables/cards/flashcard-mastery'
+} from '../../app/composables/cards/flashcard-mastery'
 
 describe('flashcard mastery', () => {
   it('shows all flashcards by default', () => {

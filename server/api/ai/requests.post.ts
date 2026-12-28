@@ -5,7 +5,7 @@ import { gatewayContext } from '../../utils/ai/store'
 import { gatewayUnavailable } from '../../utils/ai/config'
 import { parseBuiltinRequest } from '../../utils/ai/contract'
 import { runBuiltin } from '../../utils/ai/run'
-import { BuiltinAiError } from '../../../src/composables/ai/builtin/types'
+import { BuiltinAiError } from '../../../app/composables/ai/builtin/types'
 
 export default defineEventHandler(async event=>{
   try {

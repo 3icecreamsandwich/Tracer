@@ -1,8 +1,7 @@
 import { beforeEach, expect, it, vi } from 'vitest'
 const state = vi.hoisted(() => ({ signInWithPassword: vi.fn(), setSession: vi.fn(), invoke: vi.fn(), onAuthStateChange: vi.fn(), unsubscribe: vi.fn() }))
-vi.mock('../../src/composables/auth/client', () => ({ getSupabaseClient: () => ({ auth: { signInWithPassword: state.signInWithPassword, setSession: state.setSession, onAuthStateChange: state.onAuthStateChange }, functions: { invoke: state.invoke } }) }))
-vi.mock('../../src/composables/tauri', () => ({ hasTauriRuntime: () => false }))
-import { signInWithEmail, waitForEmailVerification } from '../../src/composables/auth/account'
+vi.mock('../../app/composables/auth/client', () => ({ getSupabaseClient: () => ({ auth: { signInWithPassword: state.signInWithPassword, setSession: state.setSession, onAuthStateChange: state.onAuthStateChange }, functions: { invoke: state.invoke } }) }))
+import { signInWithEmail, waitForEmailVerification } from '../../app/composables/auth/account'
 const session = { access_token: 'access', refresh_token: 'refresh', user: { id: 'owner', email: 'test@example.invalid' } } as any
 beforeEach(() => { vi.clearAllMocks(); state.signInWithPassword.mockResolvedValue({ data: { session }, error: null }); state.setSession.mockResolvedValue({ data: { session }, error: null }); state.invoke.mockResolvedValue({ data: { session }, error: null }) })
 it('signs in by email using the password flow', async () => {
@@ -19,7 +18,7 @@ it('continues email verification after the auth callback returns', async () => {
   try {
     let callback!: (event: string, session: any) => void
     state.onAuthStateChange.mockImplementation((fn) => { callback = fn; return { data: { subscription: { unsubscribe: state.unsubscribe } } } })
-    const pending = waitForEmailVerification({ listener: { id: 'browser', port: 0 }, email: 'test@example.invalid', role: 'student' })
+    const pending = waitForEmailVerification({ email: 'test@example.invalid', role: 'student' })
     let resolved = false
     void pending.then(() => { resolved = true })
     callback('SIGNED_IN', session)

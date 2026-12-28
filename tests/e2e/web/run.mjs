@@ -13,7 +13,6 @@ function run(args) {
 
 const channel = process.env.TRACER_WEB_CHANNEL ?? 'chrome'
 
-process.env.VITE_TRACER_FORCE_WEB = '1'
 
 if (process.platform === 'darwin' && channel === 'chrome') {
   try {

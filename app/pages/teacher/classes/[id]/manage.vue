@@ -1,0 +1,317 @@
+<template>
+  <main class="min-h-[calc(100vh-4rem)] text-default">
+    <div class="tracer-content">
+      <LoadingSpinner v-if="loading" screen />
+
+      <div v-else-if="loadError" class="rounded-[var(--tracer-radius-surface)] border border-red-200 bg-red-50 p-6 dark:border-red-900 dark:bg-red-950/30">
+        <p class="text-sm text-red-700 dark:text-red-300" role="alert">{{ loadError }}</p>
+        <div class="mt-4 flex flex-wrap gap-2">
+          <AppButton variant="white" @click="loadManagement">{{ t('classroom.retry') }}</AppButton>
+          <AppButton variant="white" to="/teacher">{{ t('classroom.backToDashboard') }}</AppButton>
+        </div>
+      </div>
+
+      <template v-else-if="classroom">
+        <header class="flex flex-wrap items-start justify-between gap-5">
+          <div>
+            <h1 class="tracer-page-title">{{ t('classroom.manageClass') }}</h1>
+          </div>
+          <AppButton variant="white" to="/teacher">{{ t('classroom.backToDashboard') }}</AppButton>
+        </header>
+
+        <section class="mt-8 tracer-panel p-4" aria-labelledby="class-information-title">
+          <h2 id="class-information-title" class="text-2xl font-semibold">{{ t('classroom.classInformation') }}</h2>
+          <form class="mt-6 grid gap-5 sm:grid-cols-2" @submit.prevent="saveClassInformation">
+            <label>
+              <span class="text-sm font-medium">{{ t('classroom.className') }}</span>
+              <UInput v-model="classForm.name" required maxlength="120" :placeholder="t('classroom.classNamePlaceholder')" class="w-full mt-2" />
+            </label>
+            <label>
+              <span class="text-sm font-medium">{{ t('classroom.subject') }}</span>
+              <UInput v-model="classForm.subject" maxlength="120" :placeholder="t('classroom.subjectPlaceholder')" class="w-full mt-2" />
+            </label>
+            <label>
+              <span class="text-sm font-medium">{{ t('classroom.section') }}</span>
+              <UInput v-model="classForm.section" maxlength="80" :placeholder="t('classroom.sectionPlaceholder')" class="w-full mt-2" />
+            </label>
+            <label>
+              <span class="text-sm font-medium">{{ t('classroom.schoolYear') }}</span>
+              <UInput v-model="classForm.schoolYear" maxlength="40" :placeholder="t('classroom.schoolYearPlaceholder')" class="w-full mt-2" />
+            </label>
+            <div class="flex flex-wrap items-center gap-3 sm:col-span-2">
+              <AppButton type="submit" size="lg" :busy="saveBusy" :disabled="!classForm.name.trim()">
+                {{ t('common.update') }}
+              </AppButton>
+              <p v-if="saveError" class="text-sm text-red-700 dark:text-red-300" role="alert">{{ saveError }}</p>
+              <p v-else-if="saveSuccess" class="text-sm text-slate-600 dark:text-slate-300" role="status">{{ t('classroom.classChangesSaved') }}</p>
+            </div>
+          </form>
+        </section>
+
+        <section class="mt-8 tracer-panel p-4" aria-labelledby="manage-assignments-title">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 id="manage-assignments-title" class="text-2xl font-semibold">{{ t('classroom.assignedMaterials') }}</h2>
+            </div>
+            <AppButton :to="`/teacher/classes/${classId}/assign`">{{ t('classroom.assignSet') }}</AppButton>
+          </div>
+          <p v-if="assignments.length === 0" class="mt-3 text-sm text-muted">
+            {{ t('classroom.noAssignedMaterials') }}
+          </p>
+          <ul v-else class="mt-3 grid gap-2">
+            <li v-for="assignment in assignments" :key="assignment.id" class="flex items-center justify-between gap-3 rounded-(--tracer-radius-control) bg-default p-3">
+              <div class="flex min-w-0 items-center gap-4">
+
+                <div class="min-w-0">
+                  <p class="truncate">{{ assignment.title }}</p>
+                  <p class="mt-1 truncate text-sm text-slate-500 dark:text-slate-400">
+                    {{ assignment.kind === 'study-guide' ? t('home.studyGuide') : t('classroom.cardCount', { count: assignment.cardCount }) }}
+                  </p>
+                </div>
+              </div>
+              <AppButton ui
+                type="button"
+                class="inline-flex h-10 shrink-0 items-center justify-center border border-red-600 bg-white text-red-700 transition hover:bg-red-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500 dark:border-red-500 dark:bg-slate-950 dark:text-red-300 dark:hover:bg-red-950/30"
+                :aria-label="`${t('classroom.removeMaterial')}: ${assignment.title}`"
+                @click="requestAssignmentRemoval(assignment)"
+              >
+                {{ t('common.remove') }}
+              </AppButton>
+            </li>
+          </ul>
+        </section>
+
+        <section class="mt-8 tracer-panel p-4" aria-labelledby="manage-students-title">
+          <div>
+            <div>
+              <h2 id="manage-students-title" class="text-2xl font-semibold">{{ t('classroom.manageStudents') }}</h2>
+            </div>
+          </div>
+          <p v-if="members.length === 0" class="mt-3 text-sm text-muted">
+            {{ t('classroom.noStudents') }}
+          </p>
+          <ul v-else class="mt-3 grid gap-2">
+            <li v-for="member in members" :key="member.userId" class="flex items-center justify-between gap-3 rounded-(--tracer-radius-control) bg-default p-3">
+              <p class="min-w-0 truncate">{{ member.displayName }}</p>
+              <AppButton ui
+                type="button"
+                class="inline-flex h-10 shrink-0 items-center justify-center border border-red-600 bg-white text-red-700 transition hover:bg-red-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500 dark:border-red-500 dark:bg-slate-950 dark:text-red-300 dark:hover:bg-red-950/30"
+                :aria-label="`${t('classroom.removeStudent')}: ${member.displayName}`"
+                @click="requestStudentRemoval(member)"
+              >
+                {{ t('common.remove') }}
+              </AppButton>
+            </li>
+          </ul>
+        </section>
+      </template>
+    </div>
+
+    <AppDialog
+      :open="studentToRemove !== null"
+      :title="t('classroom.removeStudentTitle')"
+      :description="t('classroom.removeStudentConfirmation', { name: studentToRemove?.displayName ?? '' })"
+      :close-label="t('common.close')"
+      :busy="actionBusy"
+      @close="closeConfirmation"
+    >
+      <p v-if="actionError" class="mt-3 text-sm text-red-700 dark:text-red-300" role="alert">{{ actionError }}</p>
+
+      <div class="mt-6 flex flex-wrap justify-end gap-2">
+        <AppButton variant="white" :disabled="actionBusy" @click="closeConfirmation">{{ t('common.cancel') }}</AppButton>
+        <AppButton variant="danger" :busy="actionBusy" @click="confirmStudentRemoval">
+          {{ t('classroom.removeStudent') }}
+        </AppButton>
+      </div>
+    </AppDialog>
+
+    <AppDialog
+      :open="assignmentToRemove !== null"
+      :title="t('classroom.removeMaterialTitle')"
+      :description="t('classroom.removeMaterialConfirmation', { name: assignmentToRemove?.title ?? '' })"
+      :close-label="t('common.close')"
+      :busy="assignmentActionBusy"
+      @close="closeAssignmentConfirmation"
+    >
+      <p v-if="assignmentActionError" class="mt-3 text-sm text-red-700 dark:text-red-300" role="alert">{{ assignmentActionError }}</p>
+
+      <div class="mt-6 flex flex-wrap justify-end gap-2">
+        <AppButton variant="white" :disabled="assignmentActionBusy" @click="closeAssignmentConfirmation">{{ t('common.cancel') }}</AppButton>
+        <AppButton variant="danger" :busy="assignmentActionBusy" @click="confirmAssignmentRemoval">
+          {{ t('classroom.removeMaterial') }}
+        </AppButton>
+      </div>
+    </AppDialog>
+  </main>
+</template>
+
+<script setup lang="ts">
+import {
+  ClassroomError,
+  classroomErrorKey,
+  canManageClassrooms,
+  getAccountRole,
+  listClassroomAssignments,
+  listClassroomMembers,
+  listClassrooms,
+  removeClassroomAssignment,
+  removeClassroomStudent,
+  updateClassroom,
+  type Classroom,
+  type ClassroomMember,
+  type ClassroomAssignment,
+} from '~/composables/classrooms'
+import { useAppLanguage } from '~/composables/language'
+
+const route = useRoute()
+const router = useRouter()
+const { t } = useAppLanguage()
+const loading = ref(true)
+const loadError = ref<string | null>(null)
+const classroom = ref<Classroom | null>(null)
+const members = ref<ClassroomMember[]>([])
+const assignments = ref<ClassroomAssignment[]>([])
+const assignmentToRemove = ref<ClassroomAssignment | null>(null)
+const assignmentActionBusy = ref(false)
+const assignmentActionError = ref<string | null>(null)
+const studentToRemove = ref<ClassroomMember | null>(null)
+const actionBusy = ref(false)
+const actionError = ref<string | null>(null)
+const saveBusy = ref(false)
+const saveError = ref<string | null>(null)
+const saveSuccess = ref(false)
+const classForm = reactive({ name: '', subject: '', section: '', schoolYear: '' })
+let managementRequestId = 0
+let managementRequest: { classId: string; promise: Promise<void> } | null = null
+
+const classId = computed(() => String(route.params.id ?? ''))
+
+onMounted(loadManagement)
+watch(classId, loadManagement)
+
+async function loadManagement() {
+  const requestedClassId = classId.value
+  if (managementRequest?.classId === requestedClassId) return managementRequest.promise
+  const requestId = ++managementRequestId
+  const promise = runManagementLoad(requestedClassId, requestId).finally(() => {
+    if (managementRequest?.promise === promise) managementRequest = null
+  })
+  managementRequest = { classId: requestedClassId, promise }
+  return promise
+}
+
+async function runManagementLoad(requestedClassId: string, requestId: number) {
+  loading.value = true
+  loadError.value = null
+  try {
+    const [role, nextClasses, nextMembers, nextAssignments] = await Promise.all([
+      getAccountRole(),
+      listClassrooms(),
+      listClassroomMembers(requestedClassId),
+      listClassroomAssignments(requestedClassId),
+    ])
+    if (requestId !== managementRequestId) return
+    if (!canManageClassrooms(role)) {
+      await router.replace('/')
+      return
+    }
+    const nextClassroom = nextClasses.find((item) => item.id === requestedClassId)
+    if (!nextClassroom) throw new ClassroomError('not_found', 'Class was not found')
+    classroom.value = nextClassroom
+    classForm.name = nextClassroom.name
+    classForm.subject = nextClassroom.subject ?? ''
+    classForm.section = nextClassroom.section ?? ''
+    classForm.schoolYear = nextClassroom.schoolYear ?? ''
+    members.value = nextMembers
+    assignments.value = nextAssignments
+  } catch (error) {
+    if (requestId !== managementRequestId) return
+    loadError.value = t(classroomErrorKey(error))
+  } finally {
+    if (requestId === managementRequestId) loading.value = false
+  }
+}
+
+async function saveClassInformation() {
+  if (!classroom.value || !classForm.name.trim()) return
+  saveBusy.value = true
+  saveError.value = null
+  saveSuccess.value = false
+  try {
+    classroom.value = await updateClassroom(classroom.value.id, {
+      name: classForm.name,
+      subject: classForm.subject,
+      section: classForm.section,
+      schoolYear: classForm.schoolYear,
+      timezone: classroom.value.timezone,
+    })
+    classForm.name = classroom.value.name
+    classForm.subject = classroom.value.subject ?? ''
+    classForm.section = classroom.value.section ?? ''
+    classForm.schoolYear = classroom.value.schoolYear ?? ''
+    saveSuccess.value = true
+  } catch (error) {
+    saveError.value = t(classroomErrorKey(error))
+  } finally {
+    saveBusy.value = false
+  }
+}
+
+function requestStudentRemoval(member: ClassroomMember) {
+  studentToRemove.value = member
+  actionError.value = null
+}
+
+function closeConfirmation() {
+  if (actionBusy.value) return
+  studentToRemove.value = null
+  actionError.value = null
+}
+
+async function confirmStudentRemoval() {
+  const student = studentToRemove.value
+  if (!student) return
+  actionBusy.value = true
+  actionError.value = null
+  try {
+    await removeClassroomStudent(classId.value, student.userId)
+    members.value = members.value.filter((member) => member.userId !== student.userId)
+    studentToRemove.value = null
+  } catch (error) {
+    actionError.value = error instanceof ClassroomError && error.code === 'not_found'
+      ? t('classroom.manageItemNotFound')
+      : t(classroomErrorKey(error))
+  } finally {
+    actionBusy.value = false
+  }
+}
+
+function requestAssignmentRemoval(assignment: ClassroomAssignment) {
+  assignmentToRemove.value = assignment
+  assignmentActionError.value = null
+}
+
+function closeAssignmentConfirmation() {
+  if (assignmentActionBusy.value) return
+  assignmentToRemove.value = null
+  assignmentActionError.value = null
+}
+
+async function confirmAssignmentRemoval() {
+  const assignment = assignmentToRemove.value
+  if (!assignment) return
+  assignmentActionBusy.value = true
+  assignmentActionError.value = null
+  try {
+    await removeClassroomAssignment(assignment.id)
+    assignments.value = assignments.value.filter((item) => item.id !== assignment.id)
+    assignmentToRemove.value = null
+  } catch (error) {
+    assignmentActionError.value = error instanceof ClassroomError && error.code === 'not_found'
+      ? t('classroom.manageItemNotFound')
+      : t(classroomErrorKey(error))
+  } finally {
+    assignmentActionBusy.value = false
+  }
+}
+</script>

@@ -1,5 +1,5 @@
 import { afterEach,expect,it,vi } from 'vitest'
-import {registerModal,unregisterModal,isTopModal,releaseOrphanedScrollLock} from '../../src/composables/modal-stack'
+import {registerModal,unregisterModal,isTopModal,releaseOrphanedScrollLock} from '../../app/composables/modal-stack'
 afterEach(()=>vi.unstubAllGlobals())
 it('tracks nested dialogs without adding a second body scroll lock',()=>{
   const style={overflow:'',removeProperty:vi.fn()}

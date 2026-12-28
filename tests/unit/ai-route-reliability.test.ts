@@ -1,11 +1,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { LanguageModelV4, LanguageModelV4StreamPart } from '@ai-sdk/provider'
 import { generateText, streamText } from 'ai'
-import { createRoutedModel } from '../../src/composables/ai/registry/route'
-import { checkedAiText } from '../../src/composables/ai/stream'
-import { streamGroundedChatText } from '../../src/composables/ai/chat'
-import { streamFactCheckText } from '../../src/composables/ai/fact-check'
-import { normalizeAiError } from '../../src/composables/ai/ux-errors'
+import { createRoutedModel } from '../../app/composables/ai/registry/route'
+import { checkedAiText } from '../../app/composables/ai/stream'
+import { streamGroundedChatText } from '../../app/composables/ai/chat'
+import { streamFactCheckText } from '../../app/composables/ai/fact-check'
+import { normalizeAiError } from '../../app/composables/ai/ux-errors'
 
 const usage = { inputTokens: { total: 1, noCache: 1, cacheRead: 0, cacheWrite: 0 }, outputTokens: { total: 1, text: 1, reasoning: 0 } }
 const finish: LanguageModelV4StreamPart = { type: 'finish', finishReason: { unified: 'stop', raw: 'stop' }, usage }
@@ -205,7 +205,7 @@ describe('live Ollama wire format compatibility',()=>{
   async function ollamaRoute(records:unknown[],fallback=model(text('fallback'))) {
     const {createOllama}=await import('ollama-ai-provider-v2')
     const {wrapLanguageModel}=await import('ai')
-    const {checkedOllamaResponse}=await import('../../src/composables/ai/registry/ollama-stream')
+    const {checkedOllamaResponse}=await import('../../app/composables/ai/registry/ollama-stream')
     const upstream=new Response(records.map(record=>JSON.stringify(record)).join('\n')+'\n',{headers:{'content-type':'application/json'}})
     const primary=wrapLanguageModel({model:createOllama({fetch:async()=>checkedOllamaResponse(upstream)})('gpt-oss:20b'),middleware:[]})
     return {route:createRoutedModel(['ollama','fallback'],async id=>id==='ollama'?primary:fallback),fallback}

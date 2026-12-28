@@ -1,36 +1,24 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const mocks = vi.hoisted(() => ({
-  invoke: vi.fn(),
-  setSession: vi.fn(),
+  getSession: vi.fn(),
   signOut: vi.fn(),
-  clearMemory: vi.fn(),
   syncCloudProviderApiKeysToDevice: vi.fn(async () => []),
 }))
 
-vi.mock('@tauri-apps/api/core', () => ({ invoke: mocks.invoke }))
-vi.mock('../../src/composables/tauri', () => ({ hasTauriRuntime: () => true }))
-vi.mock('../../src/composables/auth/client', () => ({
-  clearSupabaseMemorySession: mocks.clearMemory,
+vi.mock('../../app/composables/auth/client', () => ({
   getSupabaseClient: () => ({
     auth: {
-      setSession: mocks.setSession,
+      getSession: mocks.getSession,
       signOut: mocks.signOut,
     },
   }),
 }))
-vi.mock('../../src/composables/ai/cloud-provider-keys', () => ({
+vi.mock('../../app/composables/ai/cloud-provider-keys', () => ({
   syncCloudProviderApiKeysToDevice: mocks.syncCloudProviderApiKeysToDevice,
 }))
 
-import { restoreAuthSession, waitForProviderKeySync } from '../../src/composables/auth/session'
-
-const stored = JSON.stringify({
-  accessToken: 'old-access',
-  refreshToken: 'old-refresh',
-  expiresAt: 1,
-  user: { id: 'user-1', email: 'teacher@example.com', userMetadata: {} },
-})
+import { restoreAuthSession, waitForProviderKeySync } from '../../app/composables/auth/session'
 
 const refreshedSession = {
   access_token: 'new-access',
@@ -40,21 +28,16 @@ const refreshedSession = {
 }
 
 beforeEach(() => {
-  mocks.invoke.mockReset()
-  mocks.setSession.mockReset()
+  mocks.getSession.mockReset()
   mocks.signOut.mockReset()
-  mocks.clearMemory.mockReset()
   mocks.syncCloudProviderApiKeysToDevice.mockReset()
   mocks.syncCloudProviderApiKeysToDevice.mockResolvedValue([])
-  mocks.invoke.mockImplementation(async (command: string) => {
-    if (command === 'auth_session_get') return stored
-    return null
-  })
+  vi.stubGlobal('navigator', { onLine: true })
 })
 
 describe('Supabase session restoration', () => {
   it('revokes the server session for a deliberate sign-out', async () => {
-    const { clearAuthSession } = await import('../../src/composables/auth/session')
+    const { clearAuthSession } = await import('../../app/composables/auth/session')
 
     await clearAuthSession()
 
@@ -62,7 +45,7 @@ describe('Supabase session restoration', () => {
   })
 
   it('shares one refresh across simultaneous startup callers', async () => {
-    mocks.setSession.mockResolvedValue({ data: { session: refreshedSession }, error: null })
+    mocks.getSession.mockResolvedValue({ data: { session: refreshedSession }, error: null })
 
     const results = await Promise.all([
       restoreAuthSession(),
@@ -70,15 +53,14 @@ describe('Supabase session restoration', () => {
       restoreAuthSession(),
     ])
 
-    expect(mocks.setSession).toHaveBeenCalledTimes(1)
+    expect(mocks.getSession).toHaveBeenCalledTimes(1)
     expect(mocks.syncCloudProviderApiKeysToDevice).toHaveBeenCalledTimes(1)
-    expect(mocks.invoke.mock.calls.filter(([command]) => command === 'auth_session_get')).toHaveLength(1)
     expect(results.every((result) => result?.online)).toBe(true)
   })
 
   it('can report account connectivity before cloud provider keys finish syncing', async () => {
     let finishProviderKeySync: (() => void) | undefined
-    mocks.setSession.mockResolvedValue({ data: { session: refreshedSession }, error: null })
+    mocks.getSession.mockResolvedValue({ data: { session: refreshedSession }, error: null })
     mocks.syncCloudProviderApiKeysToDevice.mockImplementation(() => new Promise<void>((resolve) => {
       finishProviderKeySync = resolve
     }).then(() => []))
@@ -93,23 +75,14 @@ describe('Supabase session restoration', () => {
     await waitForProviderKeySync()
   })
 
-  it('clears an invalid rotated token instead of reporting the app offline', async () => {
-    mocks.setSession.mockResolvedValue({
-      data: { session: null },
-      error: { code: 'refresh_token_already_used', message: 'Already used' },
-    })
-
+  it('returns null for signed-out browsers', async () => {
+    mocks.getSession.mockResolvedValue({ data: { session: null }, error: null })
     await expect(restoreAuthSession()).resolves.toBeNull()
-    expect(mocks.invoke).toHaveBeenCalledWith('auth_session_delete')
   })
 
-  it('preserves the stored identity for a genuine network outage', async () => {
-    mocks.setSession.mockRejectedValue(new Error('Failed to fetch'))
-
-    await expect(restoreAuthSession()).resolves.toMatchObject({
-      online: false,
-      identity: { id: 'user-1' },
-    })
-    expect(mocks.invoke).not.toHaveBeenCalledWith('auth_session_delete')
+  it('reports offline status for a cached browser session', async () => {
+    vi.stubGlobal('navigator', { onLine: false })
+    mocks.getSession.mockResolvedValue({ data: { session: refreshedSession }, error: null })
+    await expect(restoreAuthSession()).resolves.toMatchObject({ online: false, identity: { id: 'user-1' } })
   })
 })

@@ -14,39 +14,39 @@ import {
   parseCachedAccountRole,
   summarizeClassProgress,
   summarizeStudentProgress,
-} from '../../src/composables/classrooms'
+} from '../../app/composables/classrooms'
 
 const appDialogSource = readFileSync(
-  fileURLToPath(new URL('../../components/ui/AppDialog.vue', import.meta.url)),
+  fileURLToPath(new URL('../../app/components/ui/AppDialog.vue', import.meta.url)),
   'utf8',
 )
-const detailedClassPageUrl = new URL('../../pages/teacher/classes/[id]/index.vue', import.meta.url)
-const manageClassPageUrl = new URL('../../pages/teacher/classes/[id]/manage.vue', import.meta.url)
-const dashboardPageUrl = new URL('../../pages/teacher/index.vue', import.meta.url)
-const assignClassPageUrl = new URL('../../pages/teacher/classes/[id]/assign.vue', import.meta.url)
-const studentClassPageUrl = new URL('../../pages/student/classes/[id].vue', import.meta.url)
-const setViewerSource = readFileSync(new URL('../../components/study/SetViewer.vue', import.meta.url), 'utf8')
-const setViewerControllerSource = readFileSync(new URL('../../src/composables/use-set-viewer.ts', import.meta.url), 'utf8')
-const studySessionSource = readFileSync(new URL('../../src/composables/study/use-study-session.ts', import.meta.url), 'utf8')
+const detailedClassPageUrl = new URL('../../app/pages/teacher/classes/[id]/index.vue', import.meta.url)
+const manageClassPageUrl = new URL('../../app/pages/teacher/classes/[id]/manage.vue', import.meta.url)
+const dashboardPageUrl = new URL('../../app/pages/teacher/index.vue', import.meta.url)
+const assignClassPageUrl = new URL('../../app/pages/teacher/classes/[id]/assign.vue', import.meta.url)
+const studentClassPageUrl = new URL('../../app/pages/student/classes/[id].vue', import.meta.url)
+const setViewerSource = readFileSync(new URL('../../app/components/study/SetViewer.vue', import.meta.url), 'utf8')
+const setViewerControllerSource = readFileSync(new URL('../../app/composables/use-set-viewer.ts', import.meta.url), 'utf8')
+const studySessionSource = readFileSync(new URL('../../app/composables/study/use-study-session.ts', import.meta.url), 'utf8')
 const detailedClassPageSource = readFileSync(fileURLToPath(detailedClassPageUrl), 'utf8')
 const manageClassPageSource = readFileSync(fileURLToPath(manageClassPageUrl), 'utf8')
 const assignClassPageSource = readFileSync(fileURLToPath(assignClassPageUrl), 'utf8')
 const dashboardPageSource = readFileSync(fileURLToPath(dashboardPageUrl), 'utf8')
 const studentClassPageSource = readFileSync(fileURLToPath(studentClassPageUrl), 'utf8')
 const libraryPageSource = readFileSync(
-  fileURLToPath(new URL('../../components/library/LibraryWorkspace.vue', import.meta.url)),
+  fileURLToPath(new URL('../../app/components/library/LibraryWorkspace.vue', import.meta.url)),
   'utf8',
 )
 const libraryClassroomsSource = readFileSync(
-  new URL('../../src/composables/library/use-library-classrooms.ts', import.meta.url),
+  new URL('../../app/composables/library/use-library-classrooms.ts', import.meta.url),
   'utf8',
 )
 const classroomComposableSource = readFileSync(
-  fileURLToPath(new URL('../../src/composables/classrooms.ts', import.meta.url)),
+  fileURLToPath(new URL('../../app/composables/classrooms.ts', import.meta.url)),
   'utf8',
 )
 const studyModeSources = ['flashcards', 'learn', 'match', 'test'].map((mode) => readFileSync(
-  fileURLToPath(new URL(`../../pages/set/[id]-${mode}.vue`, import.meta.url)),
+  fileURLToPath(new URL(`../../app/pages/set/[id]-${mode}.vue`, import.meta.url)),
   'utf8',
 ))
 
@@ -91,11 +91,11 @@ const hardenedExposedClassroomRpcsSql = readFileSync(
   'utf8',
 )
 const matchLeaderboardComponentSource = readFileSync(
-  fileURLToPath(new URL('../../components/study/MatchLeaderboard.vue', import.meta.url)),
+  fileURLToPath(new URL('../../app/components/study/MatchLeaderboard.vue', import.meta.url)),
   'utf8',
 )
 const testModeSource = readFileSync(
-  fileURLToPath(new URL('../../pages/set/[id]-test.vue', import.meta.url)),
+  fileURLToPath(new URL('../../app/pages/set/[id]-test.vue', import.meta.url)),
   'utf8',
 )
 
@@ -182,7 +182,7 @@ describe('classroom data mapping', () => {
 describe('shared app dialog', () => {
   it('uses the framework dialog for focus and dismissal while preserving the shared modal stack', () => {
     expect(appDialogSource).toContain('<BaseModal')
-    const modalSource = readFileSync(new URL('../../components/ui/BaseModal.vue', import.meta.url), 'utf8')
+    const modalSource = readFileSync(new URL('../../app/components/ui/BaseModal.vue', import.meta.url), 'utf8')
     expect(modalSource).toContain('<UModal')
     expect(modalSource).toContain('registerModal(modalId)')
     expect(modalSource).toContain(':dismissible="!busy"')
@@ -198,7 +198,7 @@ describe('teacher classroom routes', () => {
   it('keeps detailed roster and class management as distinct sibling pages', () => {
     expect(existsSync(fileURLToPath(detailedClassPageUrl))).toBe(true)
     expect(existsSync(fileURLToPath(manageClassPageUrl))).toBe(true)
-    expect(existsSync(fileURLToPath(new URL('../../pages/teacher/classes/[id].vue', import.meta.url)))).toBe(false)
+    expect(existsSync(fileURLToPath(new URL('../../app/pages/teacher/classes/[id].vue', import.meta.url)))).toBe(false)
     expect(detailedClassPageSource).toContain("t('classroom.studentRoster')")
     expect(detailedClassPageSource).toContain("t('classroom.meanAccuracy')")
     expect(detailedClassPageSource).toContain('listClassroomProgress')
@@ -256,7 +256,7 @@ describe('teacher classroom routes', () => {
     expect(setViewerControllerSource).toContain('finishInlineAssignedMode')
     expect(setViewerControllerSource).toContain('recordInlineAssignedAnswer')
     expect(setViewerControllerSource).toContain('nextMode === "chat"')
-    expect(readFileSync(new URL('../../components/study/StudyFlashcards.vue', import.meta.url), 'utf8'))
+    expect(readFileSync(new URL('../../app/components/study/StudyFlashcards.vue', import.meta.url), 'utf8'))
       .toContain("fullscreenModePath('flashcards')")
   })
 
@@ -339,7 +339,7 @@ describe('classroom progress migration', () => {
   it('shows assigned Match leaderboards on both result surfaces with avatar fallbacks', () => {
     expect(studyModeSources[2]).toContain('fullscreen-mode="match"')
     expect(setViewerSource).toContain('<StudyMatch')
-    expect(readFileSync(new URL('../../components/study/StudyMatch.vue', import.meta.url), 'utf8')).toContain('<MatchLeaderboard')
+    expect(readFileSync(new URL('../../app/components/study/StudyMatch.vue', import.meta.url), 'utf8')).toContain('<MatchLeaderboard')
     expect(matchLeaderboardComponentSource).toContain('entries.slice(0, 6)')
     expect(matchLeaderboardComponentSource).toContain(':path="entry.avatarPath"')
     expect(matchLeaderboardComponentSource).toContain('formatMatchTime(entry.durationMs)')

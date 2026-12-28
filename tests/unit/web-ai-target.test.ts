@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { resolveWebAiTarget } from '../../src/composables/platform/ai-target'
+import { resolveWebAiTarget } from '../../app/composables/platform/ai-target'
 
 describe('web AI proxy destinations', () => {
   it('allows only the provider operations Tracer uses', () => {

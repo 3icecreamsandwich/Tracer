@@ -6,7 +6,7 @@ import {
   getSmartReviewOverride,
   resolveSmartReviewEnabled,
   saveSmartReviewEnabled,
-} from '../../src/composables/cards/spaced-repetition'
+} from '../../app/composables/cards/spaced-repetition'
 
 class MemoryStorage {
   private values = new Map<string, string>()

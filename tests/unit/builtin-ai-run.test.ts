@@ -1,10 +1,10 @@
 import { describe,it,expect,vi,afterEach } from 'vitest'
 import { runBuiltin } from '../../server/utils/ai/run'
-import type { BuiltinRequest } from '../../src/composables/ai/builtin/types'
+import type { BuiltinRequest } from '../../app/composables/ai/builtin/types'
 import type { Candidate } from '../../server/utils/ai/config'
 import { cloudflareModel } from '../../server/utils/ai/workers-ai'
 import { streamText } from 'ai'
-import { checkedAiText } from '../../src/composables/ai/stream'
+import { checkedAiText } from '../../app/composables/ai/stream'
 const candidates:Candidate[]=[0,1,2].map(n=>({id:`GROQ_KEY_${n}`,provider:'groq',model:'openai/gpt-oss-20b',group:`groq:${n}`,key:`secret-${n}`,rpm:30,rpd:100,tpm:100000,tpd:1000000,concurrency:1,context:100000,resetTimezone:'UTC',verifiedUntil:'2099-01-01'}))
 function context(){
  let attempt=0

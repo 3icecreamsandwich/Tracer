@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   parseGenerateContractOutput,
   GenerateContractParseError
-} from '../../src/composables/ai/generate-contract'
+} from '../../app/composables/ai/generate-contract'
 
 describe('parseGenerateContractOutput', () => {
   it('preserves nested code examples and all content after them', () => {

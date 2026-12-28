@@ -1,5 +1,4 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-vi.mock('../../src/composables/tauri', () => ({ hasTauriRuntime: () => true }))
 
 const mocks = vi.hoisted(() => ({
   aiProviderApiKeyPresence: vi.fn(async () => ({
@@ -19,7 +18,7 @@ const mocks = vi.hoisted(() => ({
   ensureProviderDefaultModels: vi.fn(async () => [] as string[]),
 }))
 
-vi.mock('../../src/composables/ai/credentials', () => {
+vi.mock('../../app/composables/ai/credentials', () => {
   return {
     aiProviderApiKeyPresence: mocks.aiProviderApiKeyPresence,
     aiProviderSettingsSave: mocks.aiProviderSettingsSave,
@@ -27,12 +26,12 @@ vi.mock('../../src/composables/ai/credentials', () => {
   }
 })
 
-vi.mock('../../src/composables/ai/cloud-provider-keys', () => ({
+vi.mock('../../app/composables/ai/cloud-provider-keys', () => ({
   saveProviderApiKeysToCloud: mocks.saveProviderApiKeysToCloud,
   deleteProviderApiKeyFromCloud: mocks.deleteProviderApiKeyFromCloud,
 }))
 
-vi.mock('../../src/composables/ai/provider-model-defaults', () => ({
+vi.mock('../../app/composables/ai/provider-model-defaults', () => ({
   ensureProviderDefaultModels: mocks.ensureProviderDefaultModels,
 }))
 
@@ -62,7 +61,7 @@ describe('provider settings API key helpers', () => {
   })
 
   it('does not invoke key save for blank drafts', async () => {
-    const { saveProviderApiKeyDrafts } = await import('../../src/composables/ai/provider-settings')
+    const { saveProviderApiKeyDrafts } = await import('../../app/composables/ai/provider-settings')
 
     const result = await saveProviderApiKeyDrafts({
       openai: '',
@@ -76,7 +75,7 @@ describe('provider settings API key helpers', () => {
   })
 
   it('sends multiple non-empty drafts through one batched save call', async () => {
-    const { saveProviderApiKeyDrafts } = await import('../../src/composables/ai/provider-settings')
+    const { saveProviderApiKeyDrafts } = await import('../../app/composables/ai/provider-settings')
     mocks.aiProviderSettingsSave.mockResolvedValue({
       savedApiKeyIds: ['openai', 'gemini'],
       savedOpenAiCompatConfig: false
@@ -101,17 +100,14 @@ describe('provider settings API key helpers', () => {
       },
       openAiCompatConfig: undefined
     })
-    expect(mocks.saveProviderApiKeysToCloud).toHaveBeenCalledWith({
-      openai: 'sk-openai',
-      gemini: 'AIza-test'
-    })
+    expect(mocks.saveProviderApiKeysToCloud).not.toHaveBeenCalled()
     expect(mocks.ensureProviderDefaultModels).toHaveBeenCalledWith(['openai', 'gemini'], {
       openAiCompatModelId: undefined,
     })
   })
 
   it('passes OpenAI Compatible config through the batched save call', async () => {
-    const { saveProviderApiKeyDrafts } = await import('../../src/composables/ai/provider-settings')
+    const { saveProviderApiKeyDrafts } = await import('../../app/composables/ai/provider-settings')
     mocks.aiProviderSettingsSave.mockResolvedValue({
       savedApiKeyIds: [],
       savedOpenAiCompatConfig: true
@@ -137,7 +133,7 @@ describe('provider settings API key helpers', () => {
   })
 
   it('loads only boolean key presence without exposing secret values', async () => {
-    const { loadProviderApiKeyPresence } = await import('../../src/composables/ai/provider-settings')
+    const { loadProviderApiKeyPresence } = await import('../../app/composables/ai/provider-settings')
     mocks.aiProviderApiKeyPresence.mockResolvedValue({
       openai: true,
       anthropic: false,
@@ -160,13 +156,13 @@ describe('provider settings API key helpers', () => {
   })
 
   it('clears provider keys using delete, not empty secret writes', async () => {
-    const { clearProviderApiKey } = await import('../../src/composables/ai/provider-settings')
+    const { clearProviderApiKey } = await import('../../app/composables/ai/provider-settings')
 
     await clearProviderApiKey('openai_compat')
 
     expect(mocks.aiSecretsDelete).toHaveBeenCalledTimes(1)
     expect(mocks.aiSecretsDelete).toHaveBeenCalledWith('openai_compat_api_key')
-    expect(mocks.deleteProviderApiKeyFromCloud).toHaveBeenCalledWith('openai_compat')
+    expect(mocks.deleteProviderApiKeyFromCloud).not.toHaveBeenCalled()
     expect(mocks.aiProviderSettingsSave).not.toHaveBeenCalled()
   })
 })

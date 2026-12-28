@@ -1,5 +1,5 @@
 <div align="center">
-    <img src="/src-tauri/icons/128x128.png" alt="Tracer logo" width="120" />
+    <img src="/public/tracer-favicon.png" alt="Tracer logo" width="120" />
     <h1>Tracer</h1>
 </div>
 
@@ -10,35 +10,13 @@ Its main features are:
 - 3 study modes: flashcards, learn (multiple choice and true or false questions), and match
 - Integrated AI chat that supports OpenAI, Anthropic, Google, and OpenAI Compatible (OAuth providers such as GitHub Copilot is not supported yet)
 
-## Installation
-Go to the latest [release](https://github.com/3icecreamsandwich/Tracer/releases) to install. Windows, macOS, and Linux are the only supported platforms.
+## Getting started
 
-Note: for macOS, please run in Terminal:
-```zsh
-codesign --force --deep --sign - /Applications/Tracer.app
-xattr -dr com.apple.quarantine /Applications/Tracer.app
-```
-This is to override macOS's requirement for a developer certificate, which we do not have yet.
+Open [Tracer](https://app.tracerquiz.com) and sign in with Google or verified email.
 
-## How to Use
-On first startup, create or open a Tracer account with Google or verified email.
-Google accounts use a random device key protected by the operating system keychain,
-so no local password is required and the vault can open offline. Email accounts use
-a separate local app password. The account identifies you to Tracer's Supabase
-backend; either local vault mode encrypts provider keys and other secrets on this
-device. A Google device-key vault has no password recovery if its keychain entry is
-lost and must be reset in that case.
-
-Once you signed up, you'll see the homepage. Your future flashcards are on the left and the create modes are on the right.
-
-Email-account vaults may require your password to unlock for subsequent sessions.
-You can disable this with the "Require password on startup" toggle in Settings.
-Google device-key vaults always use seamless keychain unlock, so that toggle is not
-available. Settings is also where you provide API keys for AI features, toggle Dark
-mode, and manage the connected account.
+For local development, run `bun install` and `bun run dev`. See the [web setup guide](docs/web-app.md) for authentication, provider settings and testing.
 
 ## Credits
-- **Tauri**, as the app framework Tracer uses
 - **Nuxt/Vue** for frontend
 - **TailwindCSS** for UI styling
 - And other open source projects...

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { getCardReviews, recordCardReview, reviewBucket } from '../../src/composables/cards/spaced-repetition'
+import { getCardReviews, recordCardReview, reviewBucket } from '../../app/composables/cards/spaced-repetition'
 
 const MINUTE = 60_000
 const DAY = 24 * 60 * MINUTE

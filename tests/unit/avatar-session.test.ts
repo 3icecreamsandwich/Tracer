@@ -2,7 +2,7 @@ import { expect, it, vi } from 'vitest'
 
 const profiles = new Map<string, string>()
 let userId = 'alice'
-vi.mock('../../src/composables/auth/client', () => ({
+vi.mock('../../app/composables/auth/client', () => ({
   getSupabaseClient: () => ({
     auth: { getSession: async () => ({ data: { session: { user: { id: userId } } } }) },
     from(table: string) {
@@ -30,11 +30,11 @@ vi.mock('../../src/composables/auth/client', () => ({
 }))
 
 it('restores the saved profile choice in a fresh session and isolates users', async () => {
-  const first = await import('../../src/composables/avatars')
+  const first = await import('../../app/composables/avatars')
   await first.saveAvatar('dicebear:7:3')
   expect(profiles.get('alice')).toBe('dicebear:7:3')
   vi.resetModules()
-  const second = await import('../../src/composables/avatars')
+  const second = await import('../../app/composables/avatars')
   expect(second.accountAvatar.value).toBeNull()
   await second.refreshAvatar()
   expect(second.accountAvatar.value).toBe('dicebear:7:3')

@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { avatarImage, colors, parseAvatar } from '../../src/utils/avatar'
+import { avatarImage, colors, parseAvatar } from '../../app/utils/avatar'
 import { PGlite } from '@electric-sql/pglite'
 import { readFileSync } from 'node:fs'
 

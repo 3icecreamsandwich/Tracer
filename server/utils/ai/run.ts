@@ -1,13 +1,13 @@
 import { generateText,streamText } from 'ai'
-import { BuiltinAiError,type BuiltinRequest,type BuiltinEvent } from '../../../src/composables/ai/builtin/types'
-import { checkedAiText } from '../../../src/composables/ai/stream'
-import { errorStatus } from '../../../src/composables/ai/ux-errors/predicates'
-import { createRoutedModel } from '../../../src/composables/ai/registry/route'
+import { BuiltinAiError,type BuiltinRequest,type BuiltinEvent } from '../../../app/composables/ai/builtin/types'
+import { checkedAiText } from '../../../app/composables/ai/stream'
+import { errorStatus } from '../../../app/composables/ai/ux-errors/predicates'
+import { createRoutedModel } from '../../../app/composables/ai/registry/route'
 import { builtinPrompt,outputLimit,validateBuiltinOutput } from './contract'
 import { providerModel,type ProviderObservations } from './providers'
 import { usage,type GatewayStore } from './store'
 import { gatewayUnavailable,type Candidate } from './config'
-import { normalizeWrittenAnswerGradeFormat } from '../../../src/composables/ai/written-answer-grader'
+import { normalizeWrittenAnswerGradeFormat } from '../../../app/composables/ai/written-answer-grader'
 
 type Context = { store:GatewayStore; candidates:Candidate[]; env:Record<string,any> }
 export async function* runBuiltin(request:BuiltinRequest, context:Context, signal:AbortSignal):AsyncGenerator<BuiltinEvent> {

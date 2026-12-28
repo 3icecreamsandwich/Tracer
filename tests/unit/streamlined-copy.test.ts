@@ -8,12 +8,12 @@ function source(path: string) {
 
 describe('streamlined non-settings copy', () => {
   it('removes explanatory descriptions and enlarges their headings', () => {
-    const home = source('../../pages/index.vue')
-    const basic = source('../../pages/create/basic.vue')
-    const generate = source('../../pages/create/generate.vue')
-    const synthesize = source('../../pages/create/synthesize.vue')
-    const edit = source('../../pages/set/[id]/edit/index.vue')
-    const destination = source('../../components/library/HomeDestinationLink.vue')
+    const home = source('../../app/pages/index.vue')
+    const basic = source('../../app/pages/create/basic.vue')
+    const generate = source('../../app/pages/create/generate.vue')
+    const synthesize = source('../../app/pages/create/synthesize.vue')
+    const edit = source('../../app/pages/set/[id]/edit/index.vue')
+    const destination = source('../../app/components/library/HomeDestinationLink.vue')
 
     expect(home).not.toMatch(/home\.(?:subtitle|chooseMode|basicHint|synthesizeHint|generateHint)/)
     expect(home).toContain('Recently used')
@@ -26,9 +26,9 @@ describe('streamlined non-settings copy', () => {
   })
 
   it('keeps essential destructive confirmations', () => {
-    const settings = source('../../components/account/DeleteAccountDialog.vue')
-    const manage = source('../../pages/teacher/classes/[id]/manage.vue')
-    const edit = source('../../pages/set/[id]/edit/index.vue')
+    const settings = source('../../app/components/account/DeleteAccountDialog.vue')
+    const manage = source('../../app/pages/teacher/classes/[id]/manage.vue')
+    const edit = source('../../app/pages/set/[id]/edit/index.vue')
 
     expect(settings).toMatch(/t\(\s*(['"])settings\.deleteAccountDescription\1\s*\)/)
     expect(manage).toContain("t('classroom.removeStudentConfirmation'")

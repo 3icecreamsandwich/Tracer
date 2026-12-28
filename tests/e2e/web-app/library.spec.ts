@@ -115,21 +115,20 @@ test('Back returns from direct set links and preserves in-app history', async ({
   }]])
   await signInFixture(context, page, owner, rows)
   const setPath = 'set/' + id
-  const back = () => page.keyboard.press('Control+ArrowLeft')
+  const back = page.locator('.desktop-back').getByRole('button', { name: 'Back', exact: true })
   const setTitle = page.getByRole('heading', { name: 'Back navigation fixture', exact: true })
 
   for (const subpage of ['edit', 'results?mode=learn&correct=1&attempted=1']) {
     await page.goto(setPath + '/' + subpage)
     await expect.poll(() => page.evaluate(() => window.history.state?.back)).toBeNull()
-    await expect(page.getByRole('banner')).toBeVisible()
-    await back()
+    await back.click()
     await expect(page).toHaveURL(new RegExp('/' + setPath + '$'))
     await expect(setTitle).toBeVisible()
   }
 
   await page.getByRole('link', { name: 'Edit', exact: true }).click()
   await expect(page).toHaveURL(new RegExp('/' + setPath + '/edit$'))
-  await back()
+  await back.click()
   await expect(page).toHaveURL(new RegExp('/' + setPath + '$'))
   await expect.poll(() => page.evaluate(() => window.history.state?.forward)).toContain('/edit')
 })
@@ -275,7 +274,6 @@ test('authentication defaults to sign in and skips browser profile editing', asy
 })
 
 test('creation pages stay open without a configured AI model', async ({ context, page }) => {
-  // Match Tauri's freezePrototype setting, including before lazy imports load.
   await context.addInitScript(() => Object.freeze(Object.prototype))
   await signInFixture(context, page)
   for (const path of ['basic', 'generate', 'synthesize']) {
@@ -332,10 +330,10 @@ test('dropping on the top, middle, or bottom of a folder moves the set into it',
   await signInFixture(context, page, owner, rows)
   const folder = page.locator('[data-root-entry-kind="folder"]').filter({ hasText: 'Drop target' }).locator('[data-root-entry-hit]')
   const lastSet = page.locator('main [data-home-library-item]').filter({ hasText: 'Drop set 2' })
+  const box = (await folder.boundingBox())!
+  const target = (await lastSet.boundingBox())!
   await expect(folder.getByRole('button', { name: 'Drag folder' })).toHaveCount(0)
-  await folder.getByRole('button', { name: 'Open folder Drop target' }).hover()
-  const target = await lastSet.boundingBox()
-  if (!target) throw new Error('Missing drag target geometry')
+  await page.mouse.move(box.x + box.width / 2, box.y + 30)
   await page.mouse.down()
   await page.mouse.move(target.x + target.width / 2, target.y + target.height * 0.75, { steps: 10 })
   await page.mouse.up()
@@ -343,9 +341,10 @@ test('dropping on the top, middle, or bottom of a folder moves the set into it',
   await expect(folder.locator('..')).toHaveCSS('order', '3')
   for (const [index, fraction] of [0.1, 0.5, 0.9].entries()) {
     const source = page.locator('main [data-home-library-item]').filter({ hasText: `Drop set ${index}` })
-    await source.hover()
+    const sourceBox = await source.boundingBox()
     const folderBox = await folder.boundingBox()
-    if (!folderBox) throw new Error('Missing folder geometry')
+    if (!sourceBox || !folderBox) throw new Error('Missing drag geometry')
+    await page.mouse.move(sourceBox.x + sourceBox.width / 2, sourceBox.y + sourceBox.height / 2)
     await page.mouse.down()
     await page.mouse.move(folderBox.x + folderBox.width / 2, folderBox.y + folderBox.height * fraction, { steps: 10 })
     await expect(page.getByRole('status', { name: 'Moving 1 item' })).toBeVisible()
@@ -378,8 +377,8 @@ test('dragging a set near the library edges scrolls until the pointer moves away
   await page.mouse.up()
 })
 
-test('real browser library persists edits and progress across reloads and tabs', async ({ context, page }) => {
-  await signInFixture(context, page)
+test('real browser library persists edits and progress across reloads and tabs', async ({ context, page, browser, baseURL }) => {
+  const { rows } = await signInFixture(context, page)
   const url = await createSet(page)
   await page.reload()
   await expect(page.getByRole('heading', { name: 'Persistent web set', exact: true })).toBeVisible()
@@ -394,6 +393,15 @@ test('real browser library persists edits and progress across reloads and tabs',
   await expect(second.getByRole('region', { name: 'Flashcards' }).getByText('1/2', { exact: true })).toBeVisible()
   await second.reload()
   await expect(second.getByRole('region', { name: 'Flashcards' }).getByText('1/2', { exact: true })).toBeVisible()
+  const device = await browser.newContext({ baseURL })
+  try {
+    const fresh = await device.newPage()
+    await signInFixture(device, fresh, owner, rows)
+    await fresh.goto(url)
+    await expect(fresh.getByRole('region', { name: 'Flashcards' }).getByText('1/2', { exact: true })).toBeVisible()
+  } finally {
+    await device.close()
+  }
 })
 
 test('practice and results remain usable at desktop and phone widths', async ({ context, page }) => {
@@ -985,3 +993,43 @@ for (const fullscreen of [false, true]) {
     await expect(page.locator('.animate-card-swipe-left:visible')).toHaveCount(0)
   })
 }
+
+test('linked folder syncs new files after reload', async ({ context, page, browserName }) => {
+  test.skip(browserName !== 'chromium')
+  await signInFixture(context, page)
+  await page.goto('create/generate')
+  await page.evaluate(() => {
+    Object.assign(window, { showDirectoryPicker: async () => {
+      const root = await navigator.storage.getDirectory()
+      return root.getDirectoryHandle('Biology', { create: true })
+    } })
+  })
+  async function addNote(name: string) {
+    await page.evaluate(async name => {
+      const root = await navigator.storage.getDirectory()
+      const folder = await root.getDirectoryHandle('Biology', { create: true })
+      const file = await folder.getFileHandle(name + '.txt', { create: true })
+      const writer = await file.createWritable()
+      await writer.write(name + ' is a cell structure.')
+      await writer.close()
+    }, name)
+  }
+  await context.route('**/api/ai/requests', route => {
+    const term = route.request().postData()?.includes('Ribosome') ? 'Ribosome' : 'Nucleus'
+    const text = '```study_guide_md\n# Biology\n' + term + '\n```\n```flashcards_tsv\n' + term + '\tCell structure\n```'
+    return route.fulfill({ contentType: 'text/event-stream',
+      body: 'data: ' + JSON.stringify({ type: 'result', text }) + '\n\ndata: {"type":"done","usage":{}}\n\n' })
+  })
+  await addNote('Nucleus')
+  await page.getByRole('button', { name: 'Link Folder' }).click()
+  await expect(page.getByText('Nucleus', { exact: true }).first()).toBeVisible()
+  await page.reload()
+  await addNote('Ribosome')
+  const updated = page.waitForResponse(response =>
+    response.url().includes('save_cloud_library_item') && Boolean(response.request().postData()?.includes('Ribosome')))
+  await page.getByRole('button', { name: 'Sync now' }).click()
+  await updated
+  await expect(page.getByRole('button', { name: 'Sync now' })).toBeEnabled()
+  await expect(page.getByText('Ribosome', { exact: true }).first()).toBeVisible()
+  await expect(page.getByText('Nucleus', { exact: true }).first()).toBeVisible()
+})

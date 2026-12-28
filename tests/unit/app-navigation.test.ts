@@ -7,7 +7,7 @@ import {
   navigateBack,
   resolveAppShortcut,
   shouldPreventFullscreenExit,
-} from '../../src/composables/navigation/app-navigation'
+} from '../../app/composables/navigation/app-navigation'
 
 function shortcut(
   overrides: Partial<Parameters<typeof resolveAppShortcut>[0]>,

@@ -4,14 +4,14 @@ import { describe, expect, it } from 'vitest'
 import {
   setTestSessionCompleted,
   useTestSessionState,
-} from '../../src/composables/test-session'
+} from '../../app/composables/test-session'
 
 const appShellSource = readFileSync(
-  fileURLToPath(new URL('../../components/layout/AppShell.vue', import.meta.url)),
+  fileURLToPath(new URL('../../app/layouts/default.vue', import.meta.url)),
   'utf8',
 )
 const testModeSource = readFileSync(
-  fileURLToPath(new URL('../../pages/set/[id]-test.vue', import.meta.url)),
+  fileURLToPath(new URL('../../app/pages/set/[id]-test.vue', import.meta.url)),
   'utf8',
 )
 

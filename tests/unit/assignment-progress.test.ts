@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import {
   beginAssignedAttempt,
   completeAssignedAttempt,
-} from '../../src/composables/assignment-progress'
+} from '../../app/composables/assignment-progress'
 
 class MemoryStorage {
   private values = new Map<string, string>()

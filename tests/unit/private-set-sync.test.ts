@@ -1,18 +1,18 @@
 import { beforeEach, expect, it, vi } from 'vitest'
 const mocks = vi.hoisted(() => ({ rpc: vi.fn(), refresh: vi.fn(), cache: new Map(), db: { select: vi.fn(), execute: vi.fn().mockResolvedValue({}) }, owner: 'owner' }))
-vi.mock('../../src/composables/db', () => ({ useTracerDb: async () => mocks.db }))
-vi.mock('../../src/composables/cloud-library/client', () => ({
+vi.mock('../../app/composables/db', () => ({ useTracerDb: async () => mocks.db }))
+vi.mock('../../app/composables/cloud-library/client', () => ({
   libraryOwner: async () => mocks.owner,
   authenticatedLibrary: async () => ({ rpc: mocks.rpc }),
   refreshLibrary: mocks.refresh,
 }))
-vi.mock('../../src/composables/cloud-library/preferences', () => ({ personalPreferences: (value: unknown) => value }))
-vi.mock('../../src/composables/db/repos/settings.repo', () => ({ createLocalSettingsRepo: () => ({ get: async () => ({ language: 'en' }) }) }))
-vi.mock('../../src/composables/cloud-library/cache', () => ({
+vi.mock('../../app/composables/cloud-library/preferences', () => ({ personalPreferences: (value: unknown) => value }))
+vi.mock('../../app/composables/db/repos/settings.repo', () => ({ createLocalSettingsRepo: () => ({ get: async () => ({ language: 'en' }) }) }))
+vi.mock('../../app/composables/cloud-library/cache', () => ({
   readCache: async (owner: string, key: string) => mocks.cache.get(`${owner}:${key}`),
   writeCache: async (owner: string, key: string, value: unknown) => { mocks.cache.set(`${owner}:${key}`, value) },
 }))
-import { syncPrivateSets } from '../../src/composables/private-set-sync'
+import { syncPrivateSets } from '../../app/composables/private-set-sync'
 beforeEach(() => {
   vi.clearAllMocks(); mocks.cache.clear(); mocks.owner = crypto.randomUUID()
   mocks.rpc.mockResolvedValue({ error: null }); mocks.refresh.mockResolvedValue(undefined)

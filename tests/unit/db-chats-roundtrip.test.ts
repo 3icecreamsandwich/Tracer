@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { mkdtemp, readFile, rm } from 'node:fs/promises'
 import path from 'node:path'
 import os from 'node:os'
@@ -8,6 +8,11 @@ type DbClient = {
   execute: (sql: string, bindValues?: unknown[]) => Promise<unknown>
   select: <T>(sql: string, bindValues?: unknown[]) => Promise<T[]>
 }
+
+vi.mock('../../app/composables/cloud-library/client', async importOriginal => ({
+  ...await importOriginal<typeof import('../../app/composables/cloud-library/client')>(),
+  cloudLibraryEnabled: () => false
+}))
 
 function quoteSqlValue(value: unknown) {
   if (value === null || value === undefined) return 'NULL'
@@ -58,7 +63,7 @@ function createSqliteCliDb(dbPath: string): DbClient {
 async function applyMigrations(dbPath: string) {
   const migrations = await Promise.all(
     ['001_core.sql', '002_language.sql', '003_chats.sql', '004_folders.sql'].map((name) =>
-      readFile(path.resolve(process.cwd(), 'src-tauri', 'migrations', name), 'utf8')
+      readFile(path.resolve(process.cwd(), 'app/composables/db', 'migrations', name), 'utf8')
     )
   )
   const result = await runSqlite(dbPath, migrations.join('\n'))
@@ -77,7 +82,7 @@ describe('chats repo roundtrip (sqlite:tracer.db)', () => {
          VALUES ('set-1', 'Biology', '[]');`
       )
 
-      const { createChatsRepo } = await import('../../src/composables/db/repos/chats.repo')
+      const { createChatsRepo } = await import('../../app/composables/db/repos/chats.repo')
       const repo = createChatsRepo(db)
       const firstPayload = {
         version: 1 as const,

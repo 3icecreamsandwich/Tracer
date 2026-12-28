@@ -1,10 +1,15 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { mkdtemp, readFile, rm } from 'node:fs/promises'
 import path from 'node:path'
 import os from 'node:os'
 import { spawn } from 'node:child_process'
 
-import type { DbClient } from '../../src/composables/db/types'
+import type { DbClient } from '../../app/composables/db/types'
+
+vi.mock('../../app/composables/cloud-library/client', async importOriginal => ({
+  ...await importOriginal<typeof import('../../app/composables/cloud-library/client')>(),
+  cloudLibraryEnabled: () => false
+}))
 
 function quoteSqlValue(value: unknown) {
   if (value === null || value === undefined) return 'NULL'
@@ -82,7 +87,7 @@ async function applyMigrations(dbPath: string) {
     , '023_builtin_ai_mode.sql'
   ]
   const migrations = await Promise.all(
-    names.map((name) => readFile(path.resolve(process.cwd(), 'src-tauri', 'migrations', name), 'utf8'))
+    names.map((name) => readFile(path.resolve(process.cwd(), 'app/composables/db', 'migrations', name), 'utf8'))
   )
   const result = await runSqlite(dbPath, migrations.join('\n;\n'))
   if (result.code !== 0) throw new Error(result.stderr || 'sqlite3 migrations failed')
@@ -101,10 +106,10 @@ describe('flashcard autosave persistence (sqlite:tracer.db)', () => {
       )
 
       const { createFlashcardProgressRepo } = await import(
-        '../../src/composables/db/repos/flashcard-progress.repo'
+        '../../app/composables/db/repos/flashcard-progress.repo'
       )
       const { createSettingsRepo } = await import(
-        '../../src/composables/db/repos/settings.repo'
+        '../../app/composables/db/repos/settings.repo'
       )
       const progressRepo = createFlashcardProgressRepo(db)
       const settingsRepo = createSettingsRepo(db)
@@ -170,7 +175,7 @@ describe('flashcard autosave persistence (sqlite:tracer.db)', () => {
       )
 
       const { createPracticeProgressRepo } = await import(
-        '../../src/composables/db/repos/practice-progress.repo'
+        '../../app/composables/db/repos/practice-progress.repo'
       )
       const repo = createPracticeProgressRepo(db)
       const questions = [

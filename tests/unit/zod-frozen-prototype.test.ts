@@ -1,7 +1,7 @@
 import { execFileSync } from 'node:child_process'
 import { describe, expect, it } from 'vitest'
 
-describe('Zod compatibility with Tauri prototype protection', () => {
+describe('Zod compatibility with frozen prototypes', () => {
   for (const mode of ['esm', 'commonjs']) {
     it(`loads and validates through ${mode} with Object.prototype frozen`, () => {
       const load = mode === 'esm' ? "await import('zod/v3')" : "createRequire(import.meta.url)('zod/v3')"

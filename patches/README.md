@@ -3,12 +3,12 @@
 ## Zod 4.6.6
 
 The AI SDK imports Zod's v3 compatibility entry point. Its `errorUtil` initializer
-assigns `toString` on an ordinary object. With Tauri's `freezePrototype` enabled,
+assigns `toString` on an ordinary object. With frozen prototypes,
 the inherited `Object.prototype.toString` is non-writable, so this assignment
 throws before the creation pages can load.
 
 The patch defines an own property with the same value and ordinary assignment
-descriptors in both ESM and CommonJS builds. Tauri's protection remains enabled.
+descriptors in both ESM and CommonJS builds.
 Bun applies it through `patchedDependencies` during installation.
 
 When upgrading Zod, check whether this initializer still needs the patch. The

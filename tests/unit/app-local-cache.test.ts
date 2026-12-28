@@ -6,7 +6,7 @@ const mocks = vi.hoisted(() => ({
   useTracerDb: vi.fn(),
 }))
 
-vi.mock('../../src/composables/db', () => ({
+vi.mock('../../app/composables/db', () => ({
   createProfileRepo: () => ({ get: mocks.profileGet }),
   createSettingsRepo: () => ({ get: mocks.settingsGet }),
   useTracerDb: mocks.useTracerDb,
@@ -21,7 +21,7 @@ describe('document-local shell data caches', () => {
   })
 
   it('shares one settings query across all startup consumers', async () => {
-    const { loadAppSettingsOnce } = await import('../../src/composables/app-settings-cache')
+    const { loadAppSettingsOnce } = await import('../../app/composables/app-settings-cache')
 
     const values = await Promise.all([
       loadAppSettingsOnce(),
@@ -36,7 +36,7 @@ describe('document-local shell data caches', () => {
   })
 
   it('shares the shell profile query with the active page', async () => {
-    const { loadAppProfileOnce } = await import('../../src/composables/app-profile-cache')
+    const { loadAppProfileOnce } = await import('../../app/composables/app-profile-cache')
 
     const [shellProfile, pageProfile] = await Promise.all([
       loadAppProfileOnce(),
@@ -49,7 +49,7 @@ describe('document-local shell data caches', () => {
   })
 
   it('reloads Smart Review for both flashcard views after Settings invalidates the cache', async () => {
-    const { loadAppSettingsOnce, clearAppSettingsRequest } = await import('../../src/composables/app-settings-cache')
+    const { loadAppSettingsOnce, clearAppSettingsRequest } = await import('../../app/composables/app-settings-cache')
     mocks.settingsGet.mockResolvedValue({ smartReviewEnabled: false })
     expect((await loadAppSettingsOnce()).smartReviewEnabled).toBe(false)
 

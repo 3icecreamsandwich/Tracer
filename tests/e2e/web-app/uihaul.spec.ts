@@ -145,11 +145,7 @@ test('Home shows study metrics and Library adapts its card columns without metri
       await expect.poll(() => card.evaluate(element =>
         getComputedStyle(element.closest('.tracer-card-grid')!).gridTemplateColumns.split(' ').length,
       )).toBe(columns)
-      if (width >= 768) {
-        expect(Math.abs((await card.boundingBox())!.width - homeWidths[index])).toBeLessThanOrEqual(1)
-      } else {
-        expect(homeWidths[index]).toBeCloseTo(Math.min((width - 32) * 0.86, 352), 0)
-      }
+      expect(Math.abs((await card.boundingBox())!.width - homeWidths[index])).toBeLessThanOrEqual(1)
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
     }
   }
@@ -295,11 +291,11 @@ test('teachers see recent student activity on the homepage', async ({ context, p
   await expect(activity.getByRole('listitem').first()).toContainText('Cells')
   await expect(activity.getByRole('listitem').first()).toContainText('90%')
   await expect(activity.getByRole('listitem').first()).toHaveCSS('border-top-width', '0px')
-  await expect(activity.getByRole('listitem').first().locator('img')).toHaveCSS('width', '48px')
+  await expect(activity.locator('.tracer-dashboard-icon').first()).toHaveCSS('width', '48px')
   await expect(activity.getByText('90%').first()).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
   const dashboard = activity.getByRole('link', { name: 'Dashboard', exact: true })
   await expect(dashboard).toBeVisible()
-  await expect(dashboard.locator('svg')).toBeHidden()
+  await expect(dashboard.locator('svg')).toHaveCount(0)
   expect(errors).toEqual([])
 })
 
@@ -311,7 +307,7 @@ test('sidebar follows hover and cards stay consistent across separate library ro
   const mainX = await page.locator('main').first().evaluate(el => el.getBoundingClientRect().x)
   await sidebar.hover()
   expect(await page.locator('main').first().evaluate(el => el.getBoundingClientRect().x)).toBe(mainX)
-  await expect(page.getByRole('banner').getByRole('link', { name: 'Home', exact: true })).toBeInViewport()
+  expect((await page.getByRole('button', {name:'Back',exact:true}).boundingBox())!.x).toBeLessThanOrEqual(24)
   await expect.poll(async () => sidebar.evaluate(el => el.getBoundingClientRect().width)).toBeGreaterThan(200)
   await expect(page.locator('main').first()).toHaveCSS('opacity','1')
   await page.waitForTimeout(350)
@@ -579,7 +575,8 @@ test('flashcard settings use compact icon controls in inline and fullscreen view
 test('public catalog places popular topic rows before the remaining sets', async ({ context, page }) => {
   await seed(context, page)
   const longTitle = 'Middle School English: Figurative Language and Literary Devices with Examples and Practice Questions'
-  const item = (id: string) => ({ id, title: id === 'featured' ? longTitle : `Public ${id}`, description: 'A set', publisher_name: 'Teacher', created_at: '2026-01-01', tags: ['science'] })
+  const longDescription = 'Explore the concepts in this set through examples, definitions, and practice questions. '.repeat(5)
+  const item = (id: string) => ({ id, title: id === 'featured' ? longTitle : `Public ${id}`, description: id === 'featured' ? longDescription : 'A set', publisher_name: 'Teacher', created_at: '2026-01-01', tags: ['science'] })
   await context.route('**/rest/v1/rpc/popular_published_sets', route => route.fulfill({ json: [{ ...item('featured'), topic: 'science' }] }))
   await context.route('**/rest/v1/rpc/search_published_sets', route => route.fulfill({ json: [item('featured'), item('other')] }))
   await page.goto('/public-sets')
@@ -595,7 +592,12 @@ test('public catalog places popular topic rows before the remaining sets', async
   for (const width of [390, 1440]) {
     await page.setViewportSize({ width, height: 900 })
     await expect(featured.locator('p')).toHaveCSS('-webkit-line-clamp', '2')
-    expect(await featured.locator('p').evaluate(el => el.clientWidth === el.parentElement!.clientWidth)).toBe(true)
+    const description = await featured.locator('p').evaluate(el => ({
+      fullWidth: el.clientWidth === el.parentElement!.clientWidth,
+      visibleLines: el.clientHeight / parseFloat(getComputedStyle(el).lineHeight),
+      hasOverflow: el.scrollHeight > el.clientHeight,
+    }))
+    expect(description).toEqual({ fullWidth: true, visibleLines: 2, hasOverflow: true })
     const title = featured.getByRole('link', { name: longTitle })
     await expect(title.locator('span')).toHaveCSS('-webkit-line-clamp', '2')
     expect((await featured.boundingBox())!.height).toBe((await shortCard.boundingBox())!.height)
@@ -610,6 +612,7 @@ test('the set mode rail opens Practice and its compact settings menu', async ({ 
   await expect(page.locator('.card-face')).toBeVisible()
   const modes = page.getByRole('navigation', { name: 'Study modes' })
   const flashcardsMode = modes.getByRole('link', { name: 'Flashcards' })
+  await expect(flashcardsMode.locator('svg.lucide-playing-cards-fan')).toBeVisible()
   await expect(flashcardsMode.locator('.mode-icon')).toHaveCSS('background-color', 'rgb(255, 245, 196)')
   const flashcardsSelection = await flashcardsMode.evaluate(link => getComputedStyle(link).backgroundColor)
   await page.setViewportSize({ width: 375, height: 740 })
@@ -619,8 +622,9 @@ test('the set mode rail opens Practice and its compact settings menu', async ({ 
   await modes.getByRole('link', { name: 'Practice' }).click()
   const practiceMode = modes.getByRole('link', { name: 'Practice' })
   await expect(practiceMode).toHaveAttribute('aria-current', 'page')
-  await expect(practiceMode.locator('.mode-icon')).toHaveCSS('background-color', 'rgb(252, 229, 224)')
-  await expect(practiceMode).not.toHaveCSS('background-color', 'rgb(252, 229, 224)')
+  await expect(practiceMode.locator('.mode-icon')).toHaveCSS('background-color', 'rgb(255, 232, 215)')
+  await expect(practiceMode).not.toHaveCSS('background-color', 'rgb(255, 232, 215)')
+  await expect(modes.getByRole('link', { name: 'Match' }).locator('.mode-icon')).toHaveCSS('background-color', 'rgb(252, 229, 224)')
   await expect(practiceMode).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
   await expect(practiceMode).not.toHaveCSS('background-color', flashcardsSelection)
   const question = page.locator('.study-panel--practice .tracer-practice-card')
@@ -664,7 +668,7 @@ test('fullscreen written answers sit at the bottom with a soft disabled check bu
   expect(checkBox!.x - (answerBox!.x + answerBox!.width)).toBeGreaterThanOrEqual(15)
   expect(cardBox!.y + cardBox!.height - (checkBox!.y + checkBox!.height)).toBeLessThanOrEqual(36)
   const colors = await check.evaluate(el => ({ color: getComputedStyle(el).color, background: getComputedStyle(el).backgroundColor }))
-  expect(colors.color).toBe('rgb(86, 102, 123)')
+  expect(colors.color).toBe('rgb(74, 89, 110)')
   expect(colors.background).toBe('rgb(231, 235, 240)')
 })
 
@@ -966,7 +970,8 @@ test('signup checkboxes and mobile study cards render correctly', async ({ conte
   for (const id of ['gen-title', 'gen-instructions']) {
     await expect(page.locator('label[for="' + id + '"]')).toHaveCSS('font-weight', '650')
   }
-  await expect(page.getByRole('button', { name: 'Link Folder' })).toHaveCount(0)
+  const supportsFolders = await page.evaluate(() => 'showDirectoryPicker' in window)
+  await expect(page.getByRole('button', { name: 'Link Folder' })).toHaveCount(supportsFolders ? 1 : 0)
 })
 
 test('AI pressure does not claim users must wait and request link has dark hover contrast', async ({ context, page }) => {
@@ -1224,7 +1229,7 @@ test('study controls adapt to their surface and menus share spacing', async ({ c
     await page.locator('html').evaluate((el, enabled) => el.classList.toggle('dark', enabled), dark)
     const colors = await switcher.locator('a svg').evaluateAll(icons => icons.map(icon => getComputedStyle(icon).color))
     expect(new Set(colors).size).toBe(5)
-    expect(colors[0]).toBe(dark ? 'rgb(255, 240, 163)' : 'rgb(107, 80, 0)')
+    expect(colors[0]).toBe(dark ? 'rgb(85, 70, 18)' : 'rgb(255, 245, 196)')
   }
   await page.locator('html').evaluate(el => el.classList.remove('dark'))
   const nav = page.locator('.mobile-bottom-nav')
@@ -1237,7 +1242,7 @@ test('study controls adapt to their surface and menus share spacing', async ({ c
     await expect(menu).toHaveCSS('padding', '4px')
     const row = menu.locator('.settings-row, [role="menuitemradio"]').first()
     await expect(row).toHaveCSS('font-weight', '400')
-    await expect(row).toHaveCSS('padding', name === 'Flashcard settings' ? '10px 12px' : '8px')
+    await expect(row).toHaveCSS('padding', '8px')
     const box = (await menu.boundingBox())!
     expect(box.x).toBeGreaterThanOrEqual(0)
     expect(box.x + box.width).toBeLessThanOrEqual(360)

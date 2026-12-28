@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { filterSetSearch, normalizeSetSearchQuery } from '../../src/composables/search/set-search'
+import { filterSetSearch, normalizeSetSearchQuery } from '../../app/composables/search/set-search'
 
 describe('set search', () => {
   it('normalizes queries by trimming and lowercasing', () => {

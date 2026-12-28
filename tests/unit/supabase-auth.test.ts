@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 
-import { displayNameFromUser, isGoogleUser, normalizeUsername, validateUsername } from '../../src/composables/auth/account'
-import { normalizeAuthError, TracerAuthError } from '../../src/composables/auth/errors'
-import { isInvalidStoredSessionError, parseStoredSession } from '../../src/composables/auth/session'
+import { displayNameFromUser, isGoogleUser, normalizeUsername, validateUsername } from '../../app/composables/auth/account'
+import { normalizeAuthError, TracerAuthError } from '../../app/composables/auth/errors'
+import { isInvalidStoredSessionError, parseStoredSession } from '../../app/composables/auth/session'
 
 describe('Supabase account authentication', () => {
   it('prefers a submitted display name and falls back to provider metadata', () => {

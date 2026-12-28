@@ -44,7 +44,7 @@ function createMemoryStorage(): Storage {
 
 async function importFreshLockSession() {
   vi.resetModules()
-  const mod = await import('../../src/composables/lock-session')
+  const mod = await import('../../app/composables/lock-session')
   return mod
 }
 

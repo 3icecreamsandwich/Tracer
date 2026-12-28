@@ -6,8 +6,8 @@ const read = (path: string) => readFileSync(fileURLToPath(new URL(path, import.m
 
 describe('hosted web cookie disclosure', () => {
   it('documents the actual necessary sign-in cookie instead of claiming optional tracking consent', () => {
-    const privacy = read('../../pages/privacy.vue')
-    const terms = read('../../pages/terms.vue')
+    const privacy = read('../../app/pages/privacy.vue').replace(/\s+/g, ' ')
+    const terms = read('../../app/pages/terms.vue').replace(/\s+/g, ' ')
 
     expect(privacy).toContain('short-lived, strictly necessary, HTTP-only cookie')
     expect(privacy).toContain('no more than 90 seconds')

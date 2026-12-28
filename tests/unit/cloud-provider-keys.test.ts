@@ -2,18 +2,18 @@ import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 
-import { normalizeCloudProviderApiKeyRows } from '../../src/composables/ai/cloud-provider-keys'
+import { normalizeCloudProviderApiKeyRows } from '../../app/composables/ai/cloud-provider-keys'
 
 const source = readFileSync(
-  fileURLToPath(new URL('../../src/composables/ai/cloud-provider-keys.ts', import.meta.url)),
+  fileURLToPath(new URL('../../app/composables/ai/cloud-provider-keys.ts', import.meta.url)),
   'utf8',
 )
 const providerSettingsSource = readFileSync(
-  fileURLToPath(new URL('../../src/composables/ai/provider-settings.ts', import.meta.url)),
+  fileURLToPath(new URL('../../app/composables/ai/provider-settings.ts', import.meta.url)),
   'utf8',
 )
 const authSessionSource = readFileSync(
-  fileURLToPath(new URL('../../src/composables/auth/session.ts', import.meta.url)),
+  fileURLToPath(new URL('../../app/composables/auth/session.ts', import.meta.url)),
   'utf8',
 )
 
@@ -35,12 +35,9 @@ describe('cloud provider API key sync', () => {
     expect(source).toContain("client.rpc('delete_tracer_user_api_key'")
   })
 
-  it('uploads after local saves and restores into the encrypted device vault after sign-in', () => {
-    expect(providerSettingsSource).toMatch(/aiProviderSettingsSave[\s\S]*saveProviderApiKeysToCloud/)
-    expect(source).toMatch(/loadProviderApiKeysFromCloud[\s\S]*aiProviderSettingsSave/)
-    expect(source).toMatch(/newlyRestoredProviderIds[\s\S]*ensureProviderDefaultModels/)
-    expect(source).toMatch(/if \(!value\) newlyRestoredProviderIds\.push\(id\)/)
-    expect(source).toMatch(/aiSecretsGet\(providerApiKeyCredentialKinds\[id\]\)[\s\S]*saveProviderApiKeysToCloud\(localOnlyKeys\)/)
+  it('restores provider availability through the browser endpoint', () => {
+    expect(source).toContain('webProviderPresence(true)')
+    expect(providerSettingsSource).toContain('aiProviderSettingsSave')
     expect(authSessionSource).toContain('syncCloudProviderApiKeysToDevice()')
   })
 })

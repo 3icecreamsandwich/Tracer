@@ -26,7 +26,7 @@ export default defineNuxtConfig({
     ...(process.env.TRACER_CLOUDFLARE === '1' ? { preset: 'cloudflare-module', output: { dir: '.output-cloudflare' }, cloudflare: { deployConfig: false } } : {}),
   },
   compatibilityDate: '2026-07-10',
-  ignore: ['src-tauri/**', '/.tracer-release[.-]*', '/.build', '/.nuxt-*', '/.output-*'],
+  ignore: ['/.tracer-release[.-]*', '/.build', '/.nuxt-*', '/.output-*'],
 
   modules: ['@nuxt/ui'],
   components: [{ path: '~/components', pathPrefix: false }],
@@ -43,7 +43,7 @@ export default defineNuxtConfig({
   },
 
   devServer: {
-    host: '127.0.0.1',
+    host: 'localhost',
     port: 3000
   },
 
@@ -56,11 +56,10 @@ export default defineNuxtConfig({
       // Slot helpers and the renderer must share Vue's component-instance state.
       dedupe: ['vue', '@vue/runtime-core', '@vue/runtime-dom', '@vue/reactivity', '@vue/shared']
     },
-    envPrefix: ['VITE_', 'TAURI_'],
     server: {
       strictPort: true,
       watch: {
-        ignored: ['**/src-tauri/**', generatedDirectories]
+        ignored: [generatedDirectories]
       }
     },
     optimizeDeps: {
@@ -70,8 +69,6 @@ export default defineNuxtConfig({
         '@ai-sdk/openai',
         '@ai-sdk/openai-compatible',
         '@supabase/supabase-js',
-        '@tauri-apps/api/event',
-        '@tauri-apps/plugin-http',
         'ai',
         'ollama-ai-provider-v2',
         'pdfjs-dist',
@@ -80,9 +77,6 @@ export default defineNuxtConfig({
     }
   },
 
-  watch: {
-    ignore: ['**/src-tauri/**']
-  },
 
   devtools: {
     enabled: false

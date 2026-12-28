@@ -1,7 +1,7 @@
 import {containsWaterFormula} from './reference'
 import {readFile,writeFile} from 'node:fs/promises'
 import assert from 'node:assert/strict'
-import {readBuiltinEvents} from '../../../src/composables/ai/builtin/events'
+import {readBuiltinEvents} from '../../../app/composables/ai/builtin/events'
 const config=JSON.parse(await readFile('/tmp/tracer-ai-staging/session.json','utf8'))
 assert.equal(config.project,'incejztkdiregaaxltiv')
 const origin=process.env.TRACER_AI_STAGING_GATEWAY_URL||'http://127.0.0.1:3111'

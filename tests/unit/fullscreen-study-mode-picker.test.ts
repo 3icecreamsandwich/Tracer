@@ -9,23 +9,23 @@ function source(path: string) {
 describe('fullscreen study mode picker', () => {
   it('is shared by every fullscreen study route with the correct active mode', () => {
     const routes = [
-      ['flashcards', '../../pages/set/[id]-flashcards.vue'],
-      ['learn', '../../pages/set/[id]-learn.vue'],
-      ['match', '../../pages/set/[id]-match.vue'],
-      ['chat', '../../pages/set/[id]-chat.vue'],
+      ['flashcards', '../../app/pages/set/[id]-flashcards.vue'],
+      ['learn', '../../app/pages/set/[id]-learn.vue'],
+      ['match', '../../app/pages/set/[id]-match.vue'],
+      ['chat', '../../app/pages/set/[id]-chat.vue'],
     ] as const
 
     for (const [mode, path] of routes) {
       expect(source(path)).toContain(`fullscreen-mode="${mode}"`)
     }
-    expect(source('../../components/study/SetViewer.vue')).toContain('<FullscreenStudyModePicker :mode="fullscreenMode"')
-    expect(source('../../pages/set/[id]-test.vue')).toContain('<FullscreenStudyModePicker mode="test"')
+    expect(source('../../app/components/study/SetViewer.vue')).toContain('<FullscreenStudyModePicker :mode="fullscreenMode"')
+    expect(source('../../app/pages/set/[id]-test.vue')).toContain('<FullscreenStudyModePicker mode="test"')
   })
 
   it('renders responsive choices and preserves the current query', () => {
-    const picker = source('../../components/study/FullscreenStudyModePicker.vue')
+    const picker = source('../../app/components/study/FullscreenStudyModePicker.vue')
 
-    expect(picker).toContain("'flashcards' | 'learn' | 'match' | 'test' | 'chat'")
+    expect(picker.replaceAll('"', "'")).toContain("'flashcards' | 'learn' | 'match' | 'test' | 'chat'")
     expect(picker).toContain("query: { ...route.query }")
     expect(picker).toContain(':aria-controls="open ? menuId : undefined"')
     expect(picker).toContain('class="desktop-modes"')
@@ -33,7 +33,7 @@ describe('fullscreen study mode picker', () => {
   })
 
   it('routes Test mode switches through the existing quit confirmation', () => {
-    const testPage = source('../../pages/set/[id]-test.vue')
+    const testPage = source('../../app/pages/set/[id]-test.vue')
 
     expect(testPage).toContain('@select="requestStudyMode"')
     expect(testPage).toContain('pendingTestExit.value = "mode"')

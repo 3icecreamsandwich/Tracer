@@ -41,7 +41,7 @@ function runSqlite(dbPath: string, script: string) {
 }
 
 async function applyMigrations(dbPath: string) {
-  const migrationPath = path.resolve(process.cwd(), 'src-tauri', 'migrations', '001_core.sql')
+  const migrationPath = path.resolve(process.cwd(), 'app/composables/db', 'migrations', '001_core.sql')
   const migrationSql = await readFile(migrationPath, 'utf8')
   const res = await runSqlite(dbPath, migrationSql)
   if (res.code !== 0) throw new Error(`sqlite3 migrations failed: ${res.stderr}`)
@@ -76,7 +76,7 @@ describe('stars repo roundtrip (sqlite:tracer.db)', () => {
       await applyMigrations(dbPath)
 
       const db = createSqliteCliDb(dbPath)
-      const { createStarsRepo } = await import('../../src/composables/db/repos/stars.repo')
+      const { createStarsRepo } = await import('../../app/composables/db/repos/stars.repo')
       const repo = createStarsRepo(db)
 
       const setId = '00000000-0000-4000-8000-000000000123'

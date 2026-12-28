@@ -7,7 +7,7 @@ import {
   markPrivateSetsSyncedThisSession,
   setCachedHomeDashboard,
   toHomeDashboardSetItem,
-} from '../../src/composables/home-dashboard-cache'
+} from '../../app/composables/home-dashboard-cache'
 
 describe('home dashboard cache', () => {
   beforeEach(clearCachedHomeDashboard)

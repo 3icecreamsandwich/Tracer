@@ -1,7 +1,7 @@
 import { defineEventHandler,getRouterParam,createError } from 'h3'
 import { authenticatedWebContext } from '../../../utils/web-auth'
 import { gatewayContext } from '../../../utils/ai/store'
-import { BuiltinAiError } from '../../../../src/composables/ai/builtin/types'
+import { BuiltinAiError } from '../../../../app/composables/ai/builtin/types'
 export default defineEventHandler(async event=>{
   const {userId}=await authenticatedWebContext(event)
   const id=getRouterParam(event,'id')

@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import {
   addProviderDefaultsToModelRoute,
   providerDefaultModelId,
-} from '../../src/composables/ai/provider-model-defaults'
+} from '../../app/composables/ai/provider-model-defaults'
 
 describe('provider model defaults', () => {
   it('uses the recommended catalog model for each built-in API-key provider', () => {

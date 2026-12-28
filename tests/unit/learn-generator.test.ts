@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest'
 import {
   generateLearnQuestions,
   generateLearnQuestionsWithFallback
-} from '../../src/composables/learn/generator'
-import type { Term } from '../../src/composables/db/types'
+} from '../../app/composables/learn/generator'
+import type { Term } from '../../app/composables/db/types'
 
 function makeTerms(count: number): Term[] {
   const out: Term[] = []

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { redactSensitive, redactSensitiveText } from '../../src/composables/security/redact'
+import { redactSensitive, redactSensitiveText } from '../../app/composables/security/redact'
 
 describe('security redact', () => {
   it('redacts common token patterns in free-form text', () => {

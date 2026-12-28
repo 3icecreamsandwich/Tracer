@@ -1,7 +1,7 @@
 import { createGoogleGenerativeAI } from '@ai-sdk/google'
 import { createOpenAICompatible } from '@ai-sdk/openai-compatible'
 import { createOllama } from 'ollama-ai-provider-v2'
-import { checkedOllamaResponse } from '../../../src/composables/ai/registry/ollama-stream'
+import { checkedOllamaResponse } from '../../../app/composables/ai/registry/ollama-stream'
 import { cloudflareModel } from './workers-ai'
 import { wrapLanguageModel } from 'ai'
 import type { Candidate } from './config'

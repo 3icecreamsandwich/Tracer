@@ -64,7 +64,7 @@ describe('folders repo roundtrip (sqlite:tracer.db)', () => {
       const dbPath = path.join(tmpDir, 'test.db')
       const migrations = await Promise.all(
         ['001_core.sql', '004_folders.sql', '006_set_icons.sql', '007_folder_order.sql', '008_set_icon_tone.sql', '010_home_library_order.sql', '018_hide_assigned_set_copies.sql'].map((name) =>
-          readFile(path.resolve(process.cwd(), 'src-tauri', 'migrations', name), 'utf8')
+          readFile(path.resolve(process.cwd(), 'app/composables/db', 'migrations', name), 'utf8')
         )
       )
       const migrationResult = await runSqlite(dbPath, migrations.join('\n'))
@@ -76,8 +76,8 @@ describe('folders repo roundtrip (sqlite:tracer.db)', () => {
          VALUES ('set-1', 'Biology', '[]'), ('set-2', 'Chemistry', '[]');`
       )
 
-      const { createLocalFoldersRepo: createFoldersRepo } = await import('../../src/composables/db/repos/folders.repo')
-      const { createLocalSetsRepo: createSetsRepo } = await import('../../src/composables/db/repos/sets.repo')
+      const { createLocalFoldersRepo: createFoldersRepo } = await import('../../app/composables/db/repos/folders.repo')
+      const { createLocalSetsRepo: createSetsRepo } = await import('../../app/composables/db/repos/sets.repo')
       const foldersRepo = createFoldersRepo(db)
       const setsRepo = createSetsRepo(db)
 

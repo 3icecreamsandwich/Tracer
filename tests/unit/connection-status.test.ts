@@ -8,16 +8,16 @@ const mocks = vi.hoisted(() => ({
   waitForProviderKeySync: vi.fn(),
 }))
 
-vi.mock('../../src/composables/ai/credentials', () => ({
+vi.mock('../../app/composables/ai/credentials', () => ({
   aiProviderApiKeyPresence: mocks.aiProviderApiKeyPresence,
   aiOpenAiCompatGetConfig: mocks.aiOpenAiCompatGetConfig,
 }))
 
-vi.mock('../../src/composables/ai/github-state', () => ({
+vi.mock('../../app/composables/ai/github-state', () => ({
   githubModelsLoadAuthState: mocks.githubModelsLoadAuthState,
 }))
 
-vi.mock('../../src/composables/auth/session', () => ({
+vi.mock('../../app/composables/auth/session', () => ({
   restoreAuthSession: mocks.restoreAuthSession,
   waitForProviderKeySync: mocks.waitForProviderKeySync,
 }))
@@ -29,7 +29,7 @@ import {
   resetConnectionStatusCache,
   setProviderApiKeyPresence,
   useConnectionStatus,
-} from '../../src/composables/connection-status'
+} from '../../app/composables/connection-status'
 
 const emptyPresence = {
   openai: false,
