@@ -24,7 +24,7 @@
           <section class="tracer-card-page min-w-0" aria-labelledby="assign-library-title">
             <h2 id="assign-library-title" class="sr-only">{{ t('classroom.chooseAssignment') }}</h2>
 
-            <div class="assignment-tools flex items-center gap-2">
+            <div class="assignment-tools flex items-stretch gap-2">
               <HorizontalSwitcher
                 :label="t('home.libraryType')"
                 :options="libraryTabs.map(tab => ({ ...tab, label: t(tab.label) }))"
@@ -32,15 +32,18 @@
                 @select="activeKind = $event; folder = null"
               />
               <input v-model="search" type="search" :aria-label="t('nav.searchPlaceholder')" :placeholder="t('nav.search')"
-                class="h-10 min-w-0 flex-1 rounded-(--tracer-radius-control) bg-muted px-3 text-sm">
+                class="min-w-0 flex-1 rounded-(--tracer-radius-control) bg-muted px-3 text-sm">
             </div>
 
-            <button v-if="folder && !query" class="mt-3 flex max-w-full items-center gap-2 rounded-lg bg-muted px-3 py-2 font-semibold" @click="folder = null">
-              ← <span class="truncate">{{ folder.name }}</span>
-            </button>
+            <div v-if="folder && !query" class="mt-3 flex items-center gap-3">
+              <button class="shrink-0 rounded-[12px] bg-muted p-2.5 hover:bg-elevated" :aria-label="t('common.back')" @click="folder = null">
+                <ArrowLeft :size="20" aria-hidden="true" />
+              </button>
+              <h2 class="truncate text-lg font-bold">{{ folder.name }}</h2>
+            </div>
             <ul class="tracer-card-grid mt-3">
               <li v-for="group in folderCards" :key="group.folder.id" class="min-w-0">
-                <button class="material p-4" @click="folder = group.folder">
+                <button class="material flex flex-col items-stretch justify-start p-4" @click="folder = group.folder">
                   <strong class="mb-3 block truncate text-lg">{{ group.folder.name }}</strong>
                   <span v-for="item in group.preview" :key="itemKey(item)" class="block truncate text-[15px] leading-6 text-muted">{{ item.title }}</span>
                 </button>
@@ -53,7 +56,7 @@
                   <span class="mt-auto flex w-full items-center justify-between gap-1 text-sm text-muted">
                     <span class="truncate">{{ item.kind === 'set' ? (language === 'en' && item.cardCount === 1 ? '1 card' : t('classroom.cardCount', { count: item.cardCount })) : t('home.studyGuide') }}</span>
                     <span v-if="isAlreadyAssigned(item)" class="text-xs font-semibold">{{ t('classroom.alreadyAssigned') }}</span>
-                    <span v-else aria-hidden="true" class="check">{{ selected.has(itemKey(item)) ? '✓' : '' }}</span>
+                    <component :is="selected.has(itemKey(item)) ? CircleCheck : Circle" v-else :size="20" aria-hidden="true" class="shrink-0" />
                   </span>
                 </button>
               </li>
@@ -63,29 +66,30 @@
             </p>
           </section>
 
-          <aside class="selection rounded-xl bg-muted p-3" :aria-label="t('create.selected')">
+          <aside class="selection rounded-[12px] bg-muted p-3" :aria-label="t('create.selected')">
             <div role="slider" tabindex="0" aria-orientation="vertical" aria-label="Selection panel height"
               aria-valuemin="18" aria-valuemax="65" :aria-valuenow="sheetHeight"
               class="handle" @pointerdown="startResize" @pointermove="resize"
               @keydown.up.prevent="setHeight(sheetHeight + 5)" @keydown.down.prevent="setHeight(sheetHeight - 5)"
               @keydown.home.prevent="setHeight(18)" @keydown.end.prevent="setHeight(65)" />
+            <h2 class="mb-2 text-lg font-bold">{{ t('home.create') }}</h2>
             <nav class="grid grid-cols-3 gap-1" :aria-label="t('home.create')">
               <NuxtLink v-for="mode in createModes" :key="mode.to" :to="mode.to"
                 class="flex flex-col items-center gap-1 rounded-lg py-1 text-xs font-semibold hover:bg-elevated">
-                <CreateModeIcon :name="mode.name" class="size-10" />
+                <CreateModeIcon colored :name="mode.name" class="size-10" />
                 <span class="max-w-full truncate">{{ t(mode.label) }}</span>
               </NuxtLink>
             </nav>
-            <div class="mt-3 flex items-center justify-between gap-2">
+            <div class="mt-6 flex items-center justify-between gap-2">
               <h2 class="text-lg font-bold">{{ t('create.selected') }}</h2>
               <AppButton :disabled="!selected.size" :busy="assignBusy" @click="assignSelected">{{ t('classroom.assign') }}</AppButton>
             </div>
             <p v-if="assignError" class="my-2 text-sm text-red-600" role="alert">{{ assignError }}</p>
-            <ul class="mt-2">
+            <ul v-if="selected.size" class="mt-2">
               <li v-for="[key, entry] in selected" :key="key">
                 <button class="flex w-full items-center justify-between gap-2 rounded-lg p-2 text-left text-sm font-bold hover:bg-elevated"
                   :disabled="assignBusy" :aria-label="'Remove ' + entry.item.title" @click="selectItem(entry.item)">
-                  <span class="wrap-anywhere">{{ entry.item.title }}</span><span aria-hidden="true">×</span>
+                  <span class="wrap-anywhere">{{ entry.item.title }}</span><X :size="18" class="shrink-0" aria-hidden="true" />
                 </button>
               </li>
             </ul>
@@ -97,6 +101,10 @@
 </template>
 
 <script setup lang="ts">
+import ArrowLeft from '@lucide/vue/dist/esm/icons/arrow-left.mjs'
+import Circle from '@lucide/vue/dist/esm/icons/circle.mjs'
+import CircleCheck from '@lucide/vue/dist/esm/icons/circle-check.mjs'
+import X from '@lucide/vue/dist/esm/icons/x.mjs'
 import {
   assignLocalItemToClass,
   classroomErrorKey,
@@ -334,9 +342,7 @@ async function assignSelected() {
 .material:hover { background: var(--ui-bg-elevated); }
 .material:disabled { cursor: default; opacity: .6; }
 .material[aria-pressed=true] { box-shadow: inset 0 0 0 2px currentColor; }
-.check { width: 20px; height: 20px; border: 1px solid; border-radius: 50%; text-align: center; }
-.material[aria-pressed=true] .check { background: var(--ui-text); color: var(--ui-bg); }
-.selection { position: sticky; top: 5rem; height: max(16rem, 40dvh); overflow-y: auto; overscroll-behavior: contain; }
+.selection { position: sticky; top: 5rem; max-height: calc(100dvh - 11rem); overflow-y: auto; overscroll-behavior: contain; }
 .handle { display: none; }
 @media (max-width: 767px) {
   .assign-layout { display: block; padding-bottom: var(--sheet-height); }
@@ -344,6 +350,7 @@ async function assignSelected() {
     position: fixed;
     z-index: 25;
     inset: auto 0 calc(62px + 1vh + env(safe-area-inset-bottom));
+    max-height: none;
     height: var(--sheet-height);
     padding-top: 0;
     box-shadow: 0 -3px 18px #0001;

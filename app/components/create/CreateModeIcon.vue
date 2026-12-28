@@ -1,7 +1,7 @@
 <template>
   <span
     class="inline-flex shrink-0 items-center justify-center rounded-[var(--tracer-radius-control)] p-2.5"
-    :class="modeStyles[name]"
+    :class="colored ? modeStyles[name] : neutralStyle"
     aria-hidden="true"
   >
     <component :is="modeIcons[name]" :stroke-width="2" class="h-full w-full" />
@@ -15,7 +15,7 @@ import Sparkles from '@lucide/vue/dist/esm/icons/sparkles.mjs'
 
 type CreateMode = 'basic' | 'synthesize' | 'generate'
 
-defineProps<{ name: CreateMode }>()
+defineProps<{ name: CreateMode; colored?: boolean }>()
 
 const modeIcons = {
   basic: Pencil,
@@ -23,9 +23,10 @@ const modeIcons = {
   generate: Sparkles,
 }
 
+const neutralStyle = 'bg-slate-100 text-slate-800 dark:bg-slate-800 dark:text-slate-100'
 const modeStyles = {
-  basic: 'bg-slate-100 text-slate-800 dark:bg-slate-800 dark:text-slate-100',
-  synthesize: 'bg-slate-100 text-slate-800 dark:bg-slate-800 dark:text-slate-100',
-  generate: 'bg-slate-100 text-slate-800 dark:bg-slate-800 dark:text-slate-100',
+  basic: 'bg-tracer-nav-yellow text-tracer-nav-yellow-text',
+  synthesize: 'bg-tracer-nav-orange text-tracer-nav-orange-text',
+  generate: 'bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-200',
 }
 </script>

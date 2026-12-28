@@ -10,14 +10,9 @@
             <header
                 class="mb-2 flex items-center justify-between gap-2"
             >
-                <div class="flex min-w-0 items-center gap-2.5">
-                    <StudyModeArtwork class="max-md:hidden" name="chat" :size="24" />
-                    <h2 id="page-chat-title"
-                        class="truncate text-lg font-semibold text-default"
-                    >
-                        <span class="md:hidden">Chat</span><span class="max-md:hidden">Chat with Tracer</span>
-                    </h2>
-                </div>
+                <h2 id="page-chat-title" class="truncate text-lg font-semibold text-default">
+                    {{ t('set.chat') }}
+                </h2>
                 <div class="flex shrink-0 items-center gap-1">
                     <AppButton
                         color="secondary"
@@ -35,7 +30,7 @@
                         aria-label="Close chat"
                         @click="closePanel"
                     >
-                        <AppIcon name="close" :size="20" />
+                        <X aria-hidden="true" :size="20" />
                     </AppButton>
                 </div>
             </header>
@@ -125,7 +120,7 @@
                         class="absolute bottom-2 right-2 size-9 justify-center"
                         :disabled="busy || !input.trim()"
                     >
-                        <AppIcon name="arrow-up" :size="20" />
+                        <ArrowUp aria-hidden="true" :size="20" />
                     </AppButton>
                 </div>
             </form>
@@ -145,6 +140,9 @@
 </template>
 
 <script setup lang="ts">
+import { useAppLanguage } from "~/composables/language";
+import X from "@lucide/vue/dist/esm/icons/x.mjs";
+import ArrowUp from "@lucide/vue/dist/esm/icons/arrow-up.mjs";
 import MessageSquare from "@lucide/vue/dist/esm/icons/message-square.mjs";
 import { isWebPreviewRuntime } from "~/composables/platform/web";
 import type { ChatMessage } from "~/composables/ai/chat";
@@ -157,6 +155,7 @@ const builtinChatSessionId = crypto.randomUUID();
 
 type FloatingMessage = ChatMessage & { id: string; fullContent?: string };
 
+const { t } = useAppLanguage();
 const route = useRoute();
 const { floatingChatEnabled, floatingChatReady } = useFloatingChatPreference();
 const panelOpen = ref(false);

@@ -100,7 +100,7 @@
           <section class="tracer-panel tracer-dashboard-panel" aria-labelledby="assigned-materials-title">
             <div class="tracer-dashboard-header">
               <h2 id="assigned-materials-title" class="text-xl font-semibold">{{ t('classroom.assignedMaterials') }}</h2>
-              <AppButton v-if="selectedClass" class="teacher-primary" :to="`/teacher/classes/${selectedClass.id}/assign`"><MobileActionLabel icon="assign">{{ t('classroom.assignSet') }}</MobileActionLabel></AppButton>
+              <AppButton v-if="selectedClass" class="teacher-primary" :to="`/teacher/classes/${selectedClass.id}/assign`"><MobileActionLabel icon="assign">{{ t('classroom.assign') }}</MobileActionLabel></AppButton>
             </div>
             <p v-if="assignments.length === 0" class="mt-3 py-2 text-sm text-muted">
               {{ t('classroom.noAssignedMaterials') }}

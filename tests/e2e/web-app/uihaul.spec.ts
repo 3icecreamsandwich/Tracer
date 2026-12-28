@@ -1007,7 +1007,7 @@ test('assigned materials fit a phone and use compact dates', async ({ context, p
   }))
   await page.setViewportSize({ width: 320, height: 844 })
   await page.goto('/teacher')
-  const section = page.getByRole('region', { name: 'Assigned sets and material' })
+  const section = page.getByRole('region', { name: 'Assigned materials' })
   await expect(section).toBeVisible()
   await expect(section).toContainText('Study guide ·')
   await expect(section).not.toContainText('58 cards')
@@ -1047,7 +1047,7 @@ test('teacher class switcher scrolls and its chevron only indicates overflow', a
   await expect(page.getByRole('heading', { name: 'Biology period 6', level: 1 })).toBeVisible()
 
   await page.setViewportSize({ width: 1440, height: 900 })
-  const materials = await page.getByRole('region', { name: 'Assigned sets and material' }).boundingBox()
+  const materials = await page.getByRole('region', { name: 'Assigned materials' }).boundingBox()
   const activity = await page.getByRole('region', { name: 'Recent activity' }).boundingBox()
   expect(materials!.x + materials!.width).toBeLessThan(activity!.x)
 })
@@ -1316,9 +1316,12 @@ test('teacher roster opens individual progress and material search filters the l
     const box = (await search.boundingBox())!
     const switcher = (await tabs.boundingBox())!
     expect(Math.abs(box.y + box.height / 2 - switcher.y - switcher.height / 2)).toBeLessThan(2)
+    expect(box.height).toBe(switcher.height)
     expect(box.width).toBeGreaterThan(70)
   }
   const panel = page.locator('.selection')
+  await expect(panel).toHaveCSS('border-radius', '12px')
+  await expect(panel.getByRole('heading', { name: 'Create' })).toBeVisible()
   const handle = panel.getByRole('slider')
   await expect(handle).toBeVisible()
   await handle.press('ArrowUp')
@@ -1340,6 +1343,7 @@ test('teacher roster opens individual progress and material search filters the l
   await search.fill('')
   await expect(page.locator('.tracer-card-grid').first()).toHaveCSS('--card-columns', '3')
   await page.getByRole('button', { name: /^Biology 1 / }).click()
+  const expandedHeight = (await panel.boundingBox())!.height
   const sent: string[] = []
   await context.route('**/rest/v1/rpc/assign_tracer_class_item', route => {
     sent.push(route.request().postDataJSON().requested_assignment_title)
@@ -1348,6 +1352,7 @@ test('teacher roster opens individual progress and material search filters the l
   await panel.getByRole('button', { name: 'Assign', exact: true }).click()
   await expect(panel.getByRole('listitem')).toHaveCount(0)
   expect(sent).toEqual(['Biology 0', 'Biology 1'])
+  expect((await panel.boundingBox())!.height).toBeLessThan(expandedHeight)
 })
 
 test('dashboards fit portrait, landscape and laptop screens', async ({ context, page }) => {
@@ -1393,7 +1398,7 @@ test('mobile creation and study controls fit a phone', async ({ context, page })
   await page.getByRole('button', { name: 'Chat with Tracer' }).click()
   const chat = page.getByRole('dialog', { name: 'Chat', exact: true })
   await expect(chat).toBeVisible()
-  await expect(chat.locator('header svg').first()).toBeHidden()
+  await expect(chat.locator('header svg:not(button svg)')).toHaveCount(0)
   await chat.getByRole('button', { name: 'Close chat' }).click()
   const set = '/set/00000000-0000-4000-8000-000000000082'
   await page.goto(set + '?mode=learn')
