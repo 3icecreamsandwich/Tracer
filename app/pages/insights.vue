@@ -236,6 +236,8 @@ async function refreshTips(force: boolean) {
 </script>
 
 <style scoped>
+/* Through the bottom of the fifth recent session, including four row gaps. */
+.dashboard-lists { --dashboard-list-min: 344px; }
 .insights-time {
   --chart-bar: #e9aa99;
   --chart-accent: var(--tracer-accuracy);

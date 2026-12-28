@@ -147,7 +147,8 @@ test('inline study updates Insights and manual tips refresh returns new suggesti
   await expect(page.getByRole('heading', { name: 'Recent studying', exact: true })).toBeVisible()
   const panels = page.locator('.dashboard-lists > section')
   await expect(panels).toHaveCount(2)
-  expect(await panels.evaluateAll(nodes => nodes.map(node => node.clientHeight))).toEqual([418, 418])
+  expect(await panels.evaluateAll(nodes => nodes.map(node => getComputedStyle(node).minHeight))).toEqual(['344px', '344px'])
+  expect(await panels.first().evaluate(node => node.clientHeight)).toBe(await panels.last().evaluate(node => node.clientHeight))
   await expect(page.locator('[aria-labelledby="tips-title"] li').first()).toHaveCSS('align-items', 'center')
 
   await context.route('**/api/ai/requests', route => route.fulfill({
@@ -188,6 +189,8 @@ test('Insights overview uses one seven-day window without hiding older history',
       json: route.request().method() === 'GET' ? [
         makeSession('weekly-new', 'inside-set', dayStart(1), 1, 2),
         makeSession('weekly-edge', 'outside-set', dayStart(6), 3, 3),
+        makeSession('older-a', 'outside-set', dayStart(8), 1, 2),
+        makeSession('older-b', 'outside-set', dayStart(9), 1, 2),
         makeSession('weekly-old', 'inside-set', dayStart(6) - 1, 8, 8, 'match'),
       ] : [],
     }))
@@ -202,6 +205,12 @@ test('Insights overview uses one seven-day window without hiding older history',
   await expect(overview.getByText('in the past week')).toHaveCount(0)
   await overview.getByRole('button', { name: 'Metrics time range' }).hover()
   await expect(overview.getByRole('tooltip')).toHaveText('Metrics are determined from data during the past week.')
+  const recent = page.getByRole('region', { name: 'Recent studying' })
+  await expect(recent.getByRole('listitem')).toHaveCount(5)
+  expect(await recent.evaluate(panel => {
+    const bottom = panel.querySelector('li:last-child')!.getBoundingClientRect().bottom
+    return bottom - panel.getBoundingClientRect().top
+  })).toBe(344)
   await expect(metric('Accuracy')).toHaveText('80%')
   await expect(metric('Accuracy')).toHaveClass(/metric-positive/)
   await expect(metric('Questions answered')).toHaveText('5')
