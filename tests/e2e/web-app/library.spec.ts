@@ -144,7 +144,11 @@ test('inline study updates Insights and manual tips refresh returns new suggesti
   await expect(page.locator('article').filter({ hasText: 'Questions answered' })).toContainText('1')
   await expect(page.locator('article').filter({ hasText: 'Accuracy' }).first()).toContainText('100%')
   await expect(page.locator('article').filter({ hasText: 'Sessions' })).toContainText('1')
-  await expect(page.getByRole('heading', { name: 'Recent study' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Recent studying', exact: true })).toBeVisible()
+  const panels = page.locator('.dashboard-lists > section')
+  await expect(panels).toHaveCount(2)
+  expect(await panels.evaluateAll(nodes => nodes.map(node => node.clientHeight))).toEqual([418, 418])
+  await expect(page.locator('[aria-labelledby="tips-title"] li').first()).toHaveCSS('align-items', 'center')
 
   await context.route('**/api/ai/requests', route => route.fulfill({
     contentType: 'text/event-stream',

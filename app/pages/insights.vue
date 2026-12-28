@@ -4,7 +4,7 @@
       <option value="overview">Study overview</option>
       <option value="time">Study time</option>
       <option value="accuracy">Accuracy</option>
-      <option v-if="recentSessions.length" value="recent">Recent study</option>
+      <option v-if="recentSessions.length" value="recent">Recent studying</option>
       <option value="tips">Study suggestions</option>
     </select>
     <header class="tracer-dashboard-header">
@@ -63,8 +63,8 @@
 
       <div class="dashboard-lists">
         <section v-if="recentSessions.length" class="tracer-panel tracer-dashboard-panel" aria-labelledby="recent-insights-title">
-          <h2 id="recent-insights-title" class="text-xl font-semibold">Recent study</h2>
-          <ul class="mt-3" tabindex="0">
+          <h2 id="recent-insights-title" class="text-xl font-semibold">Recent studying</h2>
+          <ul class="divided-list">
             <li v-for="session in recentSessions" :key="session.id" class="tracer-dashboard-row">
               <span class="tracer-dashboard-icon bg-tracer-nav-orange text-tracer-nav-orange-text">
                 <AppIcon name="cards" />
@@ -89,8 +89,8 @@
           </div>
           <p v-if="tipsError" class="mt-3 text-sm text-warning">{{ tipsError }}</p>
           <p v-else-if="tipsStatus" class="mt-3 text-sm text-muted" role="status">{{ tipsStatus }}</p>
-          <ul class="mt-3" tabindex="0">
-            <li v-for="tip in displayedTips" :key="tip" class="tracer-dashboard-row !items-start leading-relaxed">
+          <ul>
+            <li v-for="tip in displayedTips" :key="tip" class="tracer-dashboard-row leading-relaxed">
               <span class="tracer-dashboard-icon bg-tracer-nav-purple text-tracer-nav-purple-text"><Sparkles :size="18" aria-hidden="true" /></span>
               <p class="min-w-0 wrap-break-word text-sm">{{ tip }}</p>
             </li>
@@ -206,7 +206,7 @@ async function refreshTips(force: boolean) {
   tipsError.value = ''; tipsStatus.value = ''
   const key = tipsKey.value
   if (!force) {
-    try { const cached = JSON.parse(localStorage.getItem(key) || 'null'); if (cached && Date.now() - cached.at < 7 * 86400000 && Array.isArray(cached.tips)) { tips.value = cached.tips; tipsStatus.value = 'Showing saved AI suggestions.'; return } } catch {}
+    try { const cached = JSON.parse(localStorage.getItem(key) || 'null'); if (cached && Date.now() - cached.at < 7 * 86400000 && Array.isArray(cached.tips)) { tips.value = cached.tips; return } } catch {}
   }
   tips.value = []
   if (!selected.value.length && !force) { tipsStatus.value = 'Study a set to unlock personalized AI suggestions, or refresh now for a starting plan.'; return }

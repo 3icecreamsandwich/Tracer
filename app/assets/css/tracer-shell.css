@@ -153,6 +153,8 @@
 }
 
 .tracer-dashboard {
+  /* Header and six assignment rows at the original desktop spacing. */
+  --dashboard-list-min: 418px;
   --tracer-dashboard-gap: clamp(8px, 1.5dvh, 16px);
   --plot-height: clamp(64px, 14dvh, 180px);
   display: flex;
@@ -180,8 +182,8 @@
 .tracer-dashboard-metrics > article { min-width: 0; overflow-wrap: anywhere; }
 .tracer-dashboard-metrics > article > :first-child { font-size: 0.8rem; line-height: 1.2; }
 .tracer-dashboard-panel .tracer-dashboard-header { align-items: flex-start; }
-@media (min-width: 768px) and (min-height: 600px) {
-  .teacher-lists { margin-bottom: clamp(24px, 5dvh, 60px); }
+@media (min-width: 768px) {
+  .tracer-dashboard { overflow-y: auto; }
 }
 .dashboard-charts, .dashboard-lists {
   display: grid;
@@ -189,18 +191,26 @@
   gap: var(--tracer-dashboard-gap);
 }
 .dashboard-lists {
-  flex: 1 1 0;
-  min-height: 0;
+  flex: none;
   grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
-  grid-auto-rows: minmax(0, 1fr);
+  grid-auto-rows: 1fr;
 }
 .dashboard-lists > :only-child { grid-column: 1 / -1; }
 .dashboard-lists > section {
   display: flex;
   flex-direction: column;
-  overflow: auto;
+  min-height: var(--dashboard-list-min);
 }
-.dashboard-lists ul { margin-top: 6px; overflow: auto; overscroll-behavior: contain; }
+.dashboard-lists ul { margin-top: 6px; }
+.dashboard-lists li + li { position: relative; margin-top: 4px; }
+.dashboard-lists .divided-list > li + li::before {
+  content: "";
+  position: absolute;
+  inset: -2px 0 auto;
+  height: 1px;
+  background: var(--ui-border);
+  pointer-events: none;
+}
 .dashboard-lists .tracer-dashboard-header { flex-shrink: 0; }
 .dashboard-picker { display: none; }
 
@@ -216,8 +226,6 @@
   .tracer-dashboard-panel { padding: clamp(12px, 4vw, 18px); }
   .tracer-dashboard-panel .tracer-dashboard-header { align-items: center; }
   .dashboard-lists, .dashboard-charts { grid-template-columns: minmax(0, 1fr); }
-  .dashboard-lists { flex: none; grid-auto-rows: auto; }
-  .dashboard-lists > section, .dashboard-lists ul { overflow: visible; }
   .dashboard-lists ul { margin-top: 12px; }
   .dashboard-lists h2 { flex: 1 1 6rem; }
   .tracer-dashboard-metrics { row-gap: 16px; }

@@ -96,7 +96,7 @@
           </div>
         </section>
 
-        <div class="dashboard-lists teacher-lists">
+        <div class="dashboard-lists">
           <section class="tracer-panel tracer-dashboard-panel" aria-labelledby="assigned-materials-title">
             <div class="tracer-dashboard-header">
               <h2 id="assigned-materials-title" class="text-xl font-semibold">{{ t('classroom.assignedMaterials') }}</h2>
@@ -107,8 +107,7 @@
             </p>
             <ul
               v-else
-              class="mt-3"
-              tabindex="0"
+              class="divided-list"
               aria-labelledby="assigned-materials-title"
             >
               <li v-for="assignment in assignments" :key="assignment.id" class="min-w-0">
@@ -141,7 +140,7 @@
               <AppButton v-if="selectedClass" variant="white" @click="openCode"><MobileActionLabel icon="invite">{{ t('classroom.addStudents') }}</MobileActionLabel></AppButton>
             </div>
             <p v-if="recentProgress.length === 0" class="mt-3 py-2 text-sm text-muted">{{ t('classroom.noActivity') }}</p>
-            <ul v-else class="mt-3" tabindex="0">
+            <ul v-else class="divided-list">
               <li v-for="row in recentProgress" :key="row.attemptId ?? undefined" class="tracer-dashboard-row">
                 <UserAvatar :name="row.displayName" :student="row.studentId" class="size-10" />
                 <div class="min-w-0 flex-1">

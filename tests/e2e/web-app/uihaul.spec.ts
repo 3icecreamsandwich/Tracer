@@ -1014,6 +1014,13 @@ test('assigned materials fit a phone and use compact dates', async ({ context, p
   await expect(section).not.toContainText('9:51')
   await expect(page.getByRole('group', { name: 'Your Classes' })).toHaveCount(0)
   await expect(section.getByRole('listitem')).toHaveCount(7)
+  const heights = await page.locator('.dashboard-lists > section').evaluateAll(nodes => nodes.map(node => node.clientHeight))
+  expect(heights[0]).toBeGreaterThan(418)
+  expect(heights[1]).toBe(heights[0])
+  const dividers = await section.getByRole('listitem').evaluateAll(rows =>
+    rows.map(row => getComputedStyle(row, '::before').height))
+  expect(dividers.slice(1)).toEqual(Array(6).fill('1px'))
+  expect(dividers[0]).not.toBe('1px')
   await expect(section).toHaveCSS('overflow', 'visible')
   expect(await section.getByRole('list').evaluate(el => el.scrollHeight <= el.clientHeight + 1)).toBe(true)
   await expect(page.getByRole('region', { name: 'Progress', exact: true }).locator('article').first()).toHaveCSS('border-inline-start-width', '0px')
