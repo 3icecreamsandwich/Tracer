@@ -42,7 +42,7 @@ copies. Original SQLite content remains available for recovery. A durable SQLite
 receipt is written only after every batch succeeds; clearing the disposable cache
 does not cause an old library to be imported again. Failed batches can be retried.
 
-Apply `supabase/migrations/20261227000100_private_study_state.sql` for study state.
+Apply `supabase/migrations/20261227221444_private_study_state.sql` for study state.
 The first study or chat access imports local records in batches. Newer timestamps
 take precedence and deleted chats remain deleted.
 
