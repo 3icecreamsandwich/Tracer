@@ -998,13 +998,34 @@ for (const fullscreen of [false, true]) {
 test('linked folder syncs new files after reload', async ({ context, page, browserName }) => {
   test.skip(browserName !== 'chromium')
   await signInFixture(context, page)
-  await page.goto('create/generate')
-  await page.evaluate(() => {
-    Object.assign(window, { showDirectoryPicker: async () => {
-      const root = await navigator.storage.getDirectory()
-      return root.getDirectoryHandle('Biology', { create: true })
-    } })
+  await page.addInitScript(() => {
+    const marker = 'tracer-test:biology-directory'
+    const folder = {
+      name: 'Biology',
+      async queryPermission() { return 'granted' },
+      async *values() {
+        const root = await navigator.storage.getDirectory()
+        const directory = await root.getDirectoryHandle('Biology', { create: true })
+        yield* (directory as unknown as { values(): AsyncIterable<FileSystemHandle> }).values()
+      },
+    }
+    // This substitutes for the OS picker and its handle serialization. Chromium
+    // can crash when an origin-private directory handle is deserialized after reload.
+    Object.assign(window, { showDirectoryPicker: async () => folder })
+    const put = IDBObjectStore.prototype.put
+    IDBObjectStore.prototype.put = function (value, key) {
+      return put.call(this, this.transaction.db.name === 'tracer-linked-folder-handles' && value === folder ? marker : value, key)
+    }
+    const result = Object.getOwnPropertyDescriptor(IDBRequest.prototype, 'result')!
+    Object.defineProperty(IDBRequest.prototype, 'result', {
+      ...result,
+      get() {
+        const value = result.get!.call(this)
+        return value === marker ? folder : value
+      },
+    })
   })
+  await page.goto('create/generate')
   async function addNote(name: string) {
     await page.evaluate(async name => {
       const root = await navigator.storage.getDirectory()
