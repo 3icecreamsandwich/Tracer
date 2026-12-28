@@ -1374,7 +1374,6 @@ export function useSetViewer(props: SetViewerProps) {
       const [
         profile,
         settings,
-        loadedSet,
         loadedLinkedFolder,
         guide,
         starredIds,
@@ -1382,7 +1381,6 @@ export function useSetViewer(props: SetViewerProps) {
       ] = await Promise.all([
         loadAppProfileOnce(),
         loadAppSettingsOnce(),
-        createSetsRepo(db).get(setId),
         createLinkedFoldersRepo(db).getBySetId(setId),
         createStudyGuidesRepo(db).getBySetId(setId),
         createStarsRepo(db)
@@ -1418,6 +1416,7 @@ export function useSetViewer(props: SetViewerProps) {
       }
       if (mode.value === "chat") warmChatModel()
 
+      const loadedSet = await createSetsRepo(db).get(setId)
       set.value = loadedSet
       linkedFolder.value = loadedLinkedFolder
       studyGuideSetId.value = loadedSet && guide ? setId : null
