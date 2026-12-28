@@ -5,7 +5,7 @@ test('generate: web preview shows gating banner and disables generate', async ({
 
   await expect(page.getByRole('heading', { name: 'Create · Generate' })).toBeVisible()
   await expect(
-    page.getByText('Generate requires the desktop app (Tauri) for vault + database access.')
+    page.getByText('Generate is unavailable in preview.')
   ).toBeVisible()
 
   const generate = page.getByRole('button', { name: 'Generate' })

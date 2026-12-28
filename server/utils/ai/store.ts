@@ -1,7 +1,7 @@
 import { createClient } from '@supabase/supabase-js'
 import type { H3Event } from 'h3'
 import { webRuntimeConfig, webBindings } from '../web-config'
-import { BuiltinAiError, type BuiltinUsage } from '../../../src/composables/ai/builtin/types'
+import { BuiltinAiError, type BuiltinUsage } from '../../../app/composables/ai/builtin/types'
 import { gatewayConfig, gatewayUnavailable, type Candidate } from './config'
 import { revalidateFreeCapacity } from './free-capacity'
 

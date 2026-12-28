@@ -1,10 +1,10 @@
 import { describe,it,expect } from 'vitest'
 import { gatewayConfig } from '../../server/utils/ai/config'
 import { parseBuiltinRequest,builtinPrompt,validateBuiltinOutput,outputLimit } from '../../server/utils/ai/contract'
-import { effectiveAiSettings } from '../../src/composables/ai/builtin/settings'
-import { BuiltinAiError } from '../../src/composables/ai/builtin/types'
-import { normalizeAiError } from '../../src/composables/ai/ux-errors'
-import { readBuiltinEvents } from '../../src/composables/ai/builtin/events'
+import { effectiveAiSettings } from '../../app/composables/ai/builtin/settings'
+import { BuiltinAiError } from '../../app/composables/ai/builtin/types'
+import { normalizeAiError } from '../../app/composables/ai/ux-errors'
+import { readBuiltinEvents } from '../../app/composables/ai/builtin/events'
 const ids={requestId:'00000000-0000-4000-8000-000000000001',sessionId:'00000000-0000-4000-8000-000000000002'}
 const verified={provider:'groq',freeVerified:true,verifiedUntil:'2099-01-01',rpm:10,rpd:100,tpm:10000,tpd:100000,context:100000,concurrency:1}
 const env={BUILTIN_AI_ENABLED:'1',BUILTIN_AI_COHORT:'*',GROQ_KEY_0:'secret-0',GROQ_KEY_1:'secret-1',BUILTIN_AI_CAPACITY:JSON.stringify([verified])}

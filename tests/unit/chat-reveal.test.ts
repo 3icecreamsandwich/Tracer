@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { createChatRevealQueue } from '../../src/composables/ai/chat-reveal'
+import { createChatRevealQueue } from '../../app/composables/ai/chat-reveal'
 
 type Message = { id: string; content: string; fullContent?: string }
 

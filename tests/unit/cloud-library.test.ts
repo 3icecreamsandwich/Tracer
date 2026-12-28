@@ -5,14 +5,13 @@ const state = vi.hoisted(() => ({
   beforeListReply: undefined as undefined | (() => Promise<void>),
   rows: new Map<string, any>(), cache: new Map<string, any>(), calls: [] as any[], imports: vi.fn(),
 }))
-vi.mock('../../src/composables/cloud-library/cache', () => ({
+vi.mock('../../app/composables/cloud-library/cache', () => ({
   readCache: async (owner: string, key: string) => structuredClone(state.cache.get(`${owner}:${key}`)),
   writeCache: async (owner: string, key: string, value: unknown) => { state.cache.set(`${owner}:${key}`, structuredClone(value)) },
 }))
-vi.mock('../../src/composables/cloud-library/migrate', () => ({ importLegacyLibrary: state.imports }))
-vi.mock('../../src/composables/tauri', () => ({ hasTauriRuntime: () => false }))
-vi.mock('../../src/composables/auth/session', () => ({ restoreAuthSession: vi.fn() }))
-vi.mock('../../src/composables/auth/client', () => ({
+vi.mock('../../app/composables/cloud-library/migrate', () => ({ importLegacyLibrary: state.imports }))
+vi.mock('../../app/composables/auth/session', () => ({ restoreAuthSession: vi.fn() }))
+vi.mock('../../app/composables/auth/client', () => ({
   isSupabaseConfigured: () => true,
   getSupabaseClient: () => ({
     auth: { getSession: async () => ({ data: { session: { user: { id: state.sessionOwner } } } }) },
@@ -56,10 +55,10 @@ vi.mock('../../src/composables/auth/client', () => ({
     },
   }),
 }))
-import { cloudSetsRepo, cloudFoldersRepo } from '../../src/composables/cloud-library/repos'
-import { cloudPreferencesRepo } from '../../src/composables/cloud-library/preferences'
-import { getRow, listRows, saveRow } from '../../src/composables/cloud-library/client'
-import type { DbClient } from '../../src/composables/db/types'
+import { cloudSetsRepo, cloudFoldersRepo } from '../../app/composables/cloud-library/repos'
+import { cloudPreferencesRepo } from '../../app/composables/cloud-library/preferences'
+import { getRow, listRows, saveRow } from '../../app/composables/cloud-library/client'
+import type { DbClient } from '../../app/composables/db/types'
 const db = { select: async () => [{ supabase_user_id: state.owner, id: 'profile' }], execute: vi.fn().mockResolvedValue({}) } as unknown as DbClient
 const set = { id: 'set', title: 'Cloud set', description: null, folderId: null, terms: [{ id: 'term', front: 'A', back: 'B' }], createdAt: '2026-01-01', updatedAt: '2026-01-01' }
 let sequence = 0

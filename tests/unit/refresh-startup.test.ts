@@ -6,7 +6,7 @@ import {
   isDocumentReload,
   parseConnectionStartupState,
   shouldRunConnectionStartup,
-} from '../../src/composables/refresh-startup'
+} from '../../app/composables/refresh-startup'
 
 describe('refresh startup throttling', () => {
   it('runs on the first document load', () => {

@@ -1,7 +1,7 @@
 # Cloud-authoritative library
 
 Signed-in clients read and write sets, study guides, folders, library ordering and
-personal preferences through `src/composables/cloud-library`. Supabase is the
+personal preferences through `app/composables/cloud-library`. Supabase is the
 source of truth. A server acknowledgement is required for a successful edit.
 The old SQLite repositories are retained explicitly as legacy/import tools;
 SQLite is no longer the source of editable library content for configured clients.
@@ -24,15 +24,13 @@ Unconfigured development/demo environments retain the local repository behavior.
   from acknowledged content and restored after reload; a stale recovered draft
   must resolve its revision conflict before it can replace cloud content.
 - Deletes retain server tombstones. Device import cannot resurrect them.
-- Device lock/update/window settings and credentials remain device-specific.
-  Existing study progress, starred cards, linked-folder paths and saved chats
-  still use device storage; local set-ID anchors preserve their foreign keys.
-  These records are not yet cross-device cloud data.
+- Flashcard progress, practice progress and saved chats use account-scoped
+  `private_study_state` records. Browser folder permissions and stars stay local.
 
 ## Migration and rollout
 
 Apply `supabase/migrations/20261018232117_cloud_authoritative_library.sql` before
-shipping updated web or desktop clients. It adds owner-isolated library records,
+deploying the app. It adds owner-isolated library records,
 a security-invoker summary view, revision-checked writes and an insert-only import
 RPC. It copies existing cloud private sets/guides without deleting the old table.
 No production migration is performed merely by building the app.
@@ -44,11 +42,9 @@ copies. Original SQLite content remains available for recovery. A durable SQLite
 receipt is written only after every batch succeeds; clearing the disposable cache
 does not cause an old library to be imported again. Failed batches can be retried.
 
-Deploy web and updated desktop builds together and require users to update old
-clients: old clients still write `private_sets`, while new clients use
-`cloud_library_items`. There is intentionally no ongoing two-way synchronization
-between those APIs. Retain legacy tables/data through the rollout; do not delete
-local originals or the old cloud table as part of deploying this migration.
+Apply `supabase/migrations/20261227221444_private_study_state.sql` for study state.
+The first study or chat access imports local records in batches. Newer timestamps
+take precedence and deleted chats remain deleted.
 
 ## Validation
 
@@ -71,7 +67,6 @@ The full Vitest run had 409 passing tests and two existing Settings-related fail
 `db-flashcard-autosave-roundtrip` omits the automatic-updates migration in its fixture,
 and `streamlined-copy` expects a Settings description absent from the current
 working-tree Settings page. Additional import-receipt coverage passed separately.
-Installed desktop behavior and frontend deployment remain unverified.
 
 The backend migration was subsequently applied to the configured Tracer Supabase
 project on 2026-10-18 after a dev client reported a Dashboard load failure. Its local

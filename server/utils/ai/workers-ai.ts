@@ -1,5 +1,5 @@
 import type { LanguageModelV4,LanguageModelV4CallOptions,LanguageModelV4StreamPart } from '@ai-sdk/provider'
-import { InterruptedAiResponseError } from '../../../src/composables/ai/registry/route'
+import { InterruptedAiResponseError } from '../../../app/composables/ai/registry/route'
 function usage(raw:any={}) {return {inputTokens:{total:raw.prompt_tokens,noCache:undefined,cacheRead:undefined,cacheWrite:undefined},outputTokens:{total:raw.completion_tokens,text:undefined,reasoning:undefined}}}
 function messages(options:LanguageModelV4CallOptions) {
   return options.prompt.map(message=>({role:message.role,content:typeof message.content==='string'?message.content:message.content.map(part=>{

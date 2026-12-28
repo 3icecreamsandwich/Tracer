@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 
-vi.mock('../../src/composables/ai/credentials', () => {
+vi.mock('../../app/composables/ai/credentials', () => {
   return {
     aiSecretsGet: vi.fn(async () => null),
     aiSecretsSet: vi.fn(async () => undefined),
@@ -15,10 +15,10 @@ vi.mock('../../src/composables/ai/credentials', () => {
   }
 })
 
-import { normalizeAiError } from '../../src/composables/ai/ux-errors'
-import { MissingAiCredentialError } from '../../src/composables/ai/errors'
-import { GenerateTextRequestFormatError } from '../../src/composables/ai/generate-request'
-import { TsvParseError } from '../../src/composables/db/validators'
+import { normalizeAiError } from '../../app/composables/ai/ux-errors'
+import { MissingAiCredentialError } from '../../app/composables/ai/errors'
+import { GenerateTextRequestFormatError } from '../../app/composables/ai/generate-request'
+import { TsvParseError } from '../../app/composables/db/validators'
 
 describe('ai ux errors', () => {
   it('maps missing github token to oauth_not_authenticated', () => {

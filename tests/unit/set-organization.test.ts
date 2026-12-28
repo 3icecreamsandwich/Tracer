@@ -6,7 +6,7 @@ import {
   selectedSetsAfterPlainClick,
   toggleSelectedSet,
   visibleSetRange
-} from '../../src/composables/home/set-organization'
+} from '../../app/composables/home/set-organization'
 
 describe('set organization', () => {
   it('uses one linked set identity for flashcards and study guides', () => {

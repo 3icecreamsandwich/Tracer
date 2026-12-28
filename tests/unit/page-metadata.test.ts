@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { getPageTitleFallback } from '../../src/composables/page-metadata'
+import { getPageTitleFallback } from '../../app/composables/page-metadata'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 

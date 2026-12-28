@@ -1,12 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 const mocks = vi.hoisted(() => ({ session: vi.fn(), row: vi.fn(), eq: vi.fn() }))
-vi.mock('../../src/composables/auth/client', () => ({
+vi.mock('../../app/composables/auth/client', () => ({
   getSupabaseClient: () => ({ auth: { getSession: mocks.session }, from: () => ({
     select: () => ({ eq: mocks.eq })
   }) })
 }))
-import { loadGeneratePlan, subscriptionGeneratePlan } from '../../src/composables/generate/subscription'
-import { assertGenerateSourceLimits, GENERATE_PLAN_LIMITS } from '../../src/composables/generate/source-extraction/limits'
+import { loadGeneratePlan, subscriptionGeneratePlan } from '../../app/composables/generate/subscription'
+import { assertGenerateSourceLimits, GENERATE_PLAN_LIMITS } from '../../app/composables/generate/source-extraction/limits'
 
 describe('generation subscription limits', () => {
   beforeEach(() => {

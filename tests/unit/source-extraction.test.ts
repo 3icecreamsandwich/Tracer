@@ -7,7 +7,7 @@ import {
   releasePdfDocument,
   type OcrAdapter,
   type PdfAdapter
-} from '../../src/composables/generate/source-extraction'
+} from '../../app/composables/generate/source-extraction'
 
 class TestFile extends Blob {
   name: string

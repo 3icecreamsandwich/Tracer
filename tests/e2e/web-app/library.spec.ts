@@ -115,20 +115,21 @@ test('Back returns from direct set links and preserves in-app history', async ({
   }]])
   await signInFixture(context, page, owner, rows)
   const setPath = 'set/' + id
-  const back = page.locator('.desktop-back').getByRole('button', { name: 'Back', exact: true })
+  const back = () => page.keyboard.press('Control+ArrowLeft')
   const setTitle = page.getByRole('heading', { name: 'Back navigation fixture', exact: true })
 
   for (const subpage of ['edit', 'results?mode=learn&correct=1&attempted=1']) {
     await page.goto(setPath + '/' + subpage)
     await expect.poll(() => page.evaluate(() => window.history.state?.back)).toBeNull()
-    await back.click()
+    await expect(page.getByRole('banner')).toBeVisible()
+    await back()
     await expect(page).toHaveURL(new RegExp('/' + setPath + '$'))
     await expect(setTitle).toBeVisible()
   }
 
   await page.getByRole('link', { name: 'Edit', exact: true }).click()
   await expect(page).toHaveURL(new RegExp('/' + setPath + '/edit$'))
-  await back.click()
+  await back()
   await expect(page).toHaveURL(new RegExp('/' + setPath + '$'))
   await expect.poll(() => page.evaluate(() => window.history.state?.forward)).toContain('/edit')
 })
@@ -274,7 +275,6 @@ test('authentication defaults to sign in and skips browser profile editing', asy
 })
 
 test('creation pages stay open without a configured AI model', async ({ context, page }) => {
-  // Match Tauri's freezePrototype setting, including before lazy imports load.
   await context.addInitScript(() => Object.freeze(Object.prototype))
   await signInFixture(context, page)
   for (const path of ['basic', 'generate', 'synthesize']) {
@@ -378,8 +378,8 @@ test('dragging a set near the library edges scrolls until the pointer moves away
   await page.mouse.up()
 })
 
-test('real browser library persists edits and progress across reloads and tabs', async ({ context, page }) => {
-  await signInFixture(context, page)
+test('real browser library persists edits and progress across reloads and tabs', async ({ context, page, browser, baseURL }) => {
+  const { rows } = await signInFixture(context, page)
   const url = await createSet(page)
   await page.reload()
   await expect(page.getByRole('heading', { name: 'Persistent web set', exact: true })).toBeVisible()
@@ -394,6 +394,15 @@ test('real browser library persists edits and progress across reloads and tabs',
   await expect(second.getByRole('region', { name: 'Flashcards' }).getByText('1/2', { exact: true })).toBeVisible()
   await second.reload()
   await expect(second.getByRole('region', { name: 'Flashcards' }).getByText('1/2', { exact: true })).toBeVisible()
+  const device = await browser.newContext({ baseURL })
+  try {
+    const fresh = await device.newPage()
+    await signInFixture(device, fresh, owner, rows)
+    await fresh.goto(url)
+    await expect(fresh.getByRole('region', { name: 'Flashcards' }).getByText('1/2', { exact: true })).toBeVisible()
+  } finally {
+    await device.close()
+  }
 })
 
 test('practice and results remain usable at desktop and phone widths', async ({ context, page }) => {
@@ -985,3 +994,64 @@ for (const fullscreen of [false, true]) {
     await expect(page.locator('.animate-card-swipe-left:visible')).toHaveCount(0)
   })
 }
+
+test('linked folder syncs new files after reload', async ({ context, page, browserName }) => {
+  test.skip(browserName !== 'chromium')
+  await signInFixture(context, page)
+  await page.addInitScript(() => {
+    const marker = 'tracer-test:biology-directory'
+    const folder = {
+      name: 'Biology',
+      async queryPermission() { return 'granted' },
+      async *values() {
+        const root = await navigator.storage.getDirectory()
+        const directory = await root.getDirectoryHandle('Biology', { create: true })
+        yield* (directory as unknown as { values(): AsyncIterable<FileSystemHandle> }).values()
+      },
+    }
+    // This substitutes for the OS picker and its handle serialization. Chromium
+    // can crash when an origin-private directory handle is deserialized after reload.
+    Object.assign(window, { showDirectoryPicker: async () => folder })
+    const put = IDBObjectStore.prototype.put
+    IDBObjectStore.prototype.put = function (value, key) {
+      return put.call(this, this.transaction.db.name === 'tracer-linked-folder-handles' && value === folder ? marker : value, key)
+    }
+    const result = Object.getOwnPropertyDescriptor(IDBRequest.prototype, 'result')!
+    Object.defineProperty(IDBRequest.prototype, 'result', {
+      ...result,
+      get() {
+        const value = result.get!.call(this)
+        return value === marker ? folder : value
+      },
+    })
+  })
+  await page.goto('create/generate')
+  async function addNote(name: string) {
+    await page.evaluate(async name => {
+      const root = await navigator.storage.getDirectory()
+      const folder = await root.getDirectoryHandle('Biology', { create: true })
+      const file = await folder.getFileHandle(name + '.txt', { create: true })
+      const writer = await file.createWritable()
+      await writer.write(name + ' is a cell structure.')
+      await writer.close()
+    }, name)
+  }
+  await context.route('**/api/ai/requests', route => {
+    const term = route.request().postData()?.includes('Ribosome') ? 'Ribosome' : 'Nucleus'
+    const text = '```study_guide_md\n# Biology\n' + term + '\n```\n```flashcards_tsv\n' + term + '\tCell structure\n```'
+    return route.fulfill({ contentType: 'text/event-stream',
+      body: 'data: ' + JSON.stringify({ type: 'result', text }) + '\n\ndata: {"type":"done","usage":{}}\n\n' })
+  })
+  await addNote('Nucleus')
+  await page.getByRole('button', { name: 'Link Folder' }).click()
+  await expect(page.getByText('Nucleus', { exact: true }).first()).toBeVisible()
+  await page.reload()
+  await addNote('Ribosome')
+  const updated = page.waitForResponse(response =>
+    response.url().includes('save_cloud_library_item') && Boolean(response.request().postData()?.includes('Ribosome')))
+  await page.getByRole('button', { name: 'Sync now' }).click()
+  await updated
+  await expect(page.getByRole('button', { name: 'Sync now' })).toBeEnabled()
+  await expect(page.getByText('Ribosome', { exact: true }).first()).toBeVisible()
+  await expect(page.getByText('Nucleus', { exact: true }).first()).toBeVisible()
+})

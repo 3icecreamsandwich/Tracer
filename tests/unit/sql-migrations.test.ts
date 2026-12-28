@@ -27,81 +27,81 @@ describe('SQLite migrations (task 3)', () => {
     try {
       const migrationPath = path.resolve(
         process.cwd(),
-        'src-tauri',
+        'app/composables/db',
         'migrations',
         '001_core.sql'
       )
       const migrationSql = await readFile(migrationPath, 'utf8')
       const languageMigrationSql = await readFile(
-        path.resolve(process.cwd(), 'src-tauri', 'migrations', '002_language.sql'),
+        path.resolve(process.cwd(), 'app/composables/db', 'migrations', '002_language.sql'),
         'utf8'
       )
       const chatsMigrationSql = await readFile(
-        path.resolve(process.cwd(), 'src-tauri', 'migrations', '003_chats.sql'),
+        path.resolve(process.cwd(), 'app/composables/db', 'migrations', '003_chats.sql'),
         'utf8'
       )
       const foldersMigrationSql = await readFile(
-        path.resolve(process.cwd(), 'src-tauri', 'migrations', '004_folders.sql'),
+        path.resolve(process.cwd(), 'app/composables/db', 'migrations', '004_folders.sql'),
         'utf8'
       )
       const linkedFoldersMigrationSql = await readFile(
-        path.resolve(process.cwd(), 'src-tauri', 'migrations', '005_linked_folders.sql'),
+        path.resolve(process.cwd(), 'app/composables/db', 'migrations', '005_linked_folders.sql'),
         'utf8'
       )
       const setIconsMigrationSql = await readFile(
-        path.resolve(process.cwd(), 'src-tauri', 'migrations', '006_set_icons.sql'),
+        path.resolve(process.cwd(), 'app/composables/db', 'migrations', '006_set_icons.sql'),
         'utf8'
       )
       const folderOrderMigrationSql = await readFile(
-        path.resolve(process.cwd(), 'src-tauri', 'migrations', '007_folder_order.sql'),
+        path.resolve(process.cwd(), 'app/composables/db', 'migrations', '007_folder_order.sql'),
         'utf8'
       )
       const setIconToneMigrationSql = await readFile(
-        path.resolve(process.cwd(), 'src-tauri', 'migrations', '008_set_icon_tone.sql'),
+        path.resolve(process.cwd(), 'app/composables/db', 'migrations', '008_set_icon_tone.sql'),
         'utf8'
       )
       const textScaleMigrationSql = await readFile(
-        path.resolve(process.cwd(), 'src-tauri', 'migrations', '009_text_scale.sql'),
+        path.resolve(process.cwd(), 'app/composables/db', 'migrations', '009_text_scale.sql'),
         'utf8'
       )
       const homeLibraryOrderMigrationSql = await readFile(
-        path.resolve(process.cwd(), 'src-tauri', 'migrations', '010_home_library_order.sql'),
+        path.resolve(process.cwd(), 'app/composables/db', 'migrations', '010_home_library_order.sql'),
         'utf8'
       )
       const expandedTextScaleMigrationSql = await readFile(
-        path.resolve(process.cwd(), 'src-tauri', 'migrations', '011_expand_text_scale.sql'),
+        path.resolve(process.cwd(), 'app/composables/db', 'migrations', '011_expand_text_scale.sql'),
         'utf8'
       )
       const flashcardAutosaveMigrationSql = await readFile(
-        path.resolve(process.cwd(), 'src-tauri', 'migrations', '012_flashcard_autosave.sql'),
+        path.resolve(process.cwd(), 'app/composables/db', 'migrations', '012_flashcard_autosave.sql'),
         'utf8'
       )
       const flashcardScoreAutosaveMigrationSql = await readFile(
-        path.resolve(process.cwd(), 'src-tauri', 'migrations', '013_flashcard_score_autosave.sql'),
+        path.resolve(process.cwd(), 'app/composables/db', 'migrations', '013_flashcard_score_autosave.sql'),
         'utf8'
       )
       const practiceAutosaveMigrationSql = await readFile(
-        path.resolve(process.cwd(), 'src-tauri', 'migrations', '014_practice_autosave.sql'),
+        path.resolve(process.cwd(), 'app/composables/db', 'migrations', '014_practice_autosave.sql'),
         'utf8'
       )
       const floatingChatMigrationSql = await readFile(
-        path.resolve(process.cwd(), 'src-tauri', 'migrations', '015_floating_chat.sql'),
+        path.resolve(process.cwd(), 'app/composables/db', 'migrations', '015_floating_chat.sql'),
         'utf8'
       )
       const supabaseProfileMigrationSql = await readFile(
-        path.resolve(process.cwd(), 'src-tauri', 'migrations', '016_profile_supabase_user.sql'),
+        path.resolve(process.cwd(), 'app/composables/db', 'migrations', '016_profile_supabase_user.sql'),
         'utf8'
       )
       const aiModelFallbacksMigrationSql = await readFile(
-        path.resolve(process.cwd(), 'src-tauri', 'migrations', '017_ai_model_fallbacks.sql'),
+        path.resolve(process.cwd(), 'app/composables/db', 'migrations', '017_ai_model_fallbacks.sql'),
         'utf8'
       )
       const assignedCopiesMigrationSql = await readFile(
-        path.resolve(process.cwd(), 'src-tauri', 'migrations', '018_hide_assigned_set_copies.sql'),
+        path.resolve(process.cwd(), 'app/composables/db', 'migrations', '018_hide_assigned_set_copies.sql'),
         'utf8'
       )
       const flashcardMasteryMigrationSql = await readFile(
-        path.resolve(process.cwd(), 'src-tauri', 'migrations', '019_flashcard_mastery.sql'),
+        path.resolve(process.cwd(), 'app/composables/db', 'migrations', '019_flashcard_mastery.sql'),
         'utf8'
       )
 

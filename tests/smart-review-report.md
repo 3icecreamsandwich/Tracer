@@ -28,7 +28,7 @@ Reproduced in both `/set/demo?mode=flashcards` and `/set/demo-flashcards`:
 
 Before the fix, the viewer displayed **0/0** and **No cards**, despite the selected filter showing **Ready now (2)**. After the fix, the two ready cards can be reviewed.
 
-`setReviewFilter` previously restored the saved empty `order` without checking for newly ready cards. The affected restoration starts at `pages/set/[id].vue:3975` and `pages/set/[id]-flashcards.vue:870`; it now starts a fresh configured run when the saved order is empty. Regression coverage is the passing `refreshes a previously empty ready filter after cards become due` test in `tests/e2e/web/smart-review-scheduling.spec.ts`, parameterized for both views.
+`setReviewFilter` previously restored the saved empty `order` without checking for newly ready cards. The affected restoration starts at `app/pages/set/[id].vue:3975` and `app/pages/set/[id]-flashcards.vue:870`; it now starts a fresh configured run when the saved order is empty. Regression coverage is the passing `refreshes a previously empty ready filter after cards become due` test in `tests/e2e/web/smart-review-scheduling.spec.ts`, parameterized for both views.
 
 ## Additional observations
 
@@ -53,5 +53,3 @@ bun x playwright test --config=/tmp/tracer-smart-review.playwright.config.ts tes
 ```
 
 Browser evidence is under `/tmp/tracer-smart-review-results/`. On a machine with Chrome installed, use the normal repository Playwright configuration.
-
-UI checks used the running Nuxt web preview, not the packaged Tauri app. Native desktop WebDriver is unsupported by this repository's macOS harness. SQLite migration/settings persistence was tested separately in unit tests; native signed-in startup and real elapsed-day desktop persistence remain unverified.

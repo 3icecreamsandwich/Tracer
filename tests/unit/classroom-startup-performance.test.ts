@@ -1,8 +1,8 @@
 import { beforeEach, expect, it, vi } from 'vitest'
 
 const state = vi.hoisted(() => ({ session: null as any, requests: [] as string[], restore: vi.fn() }))
-vi.mock('../../src/composables/auth/session', () => ({ restoreAuthSession: state.restore }))
-vi.mock('../../src/composables/auth/client', () => ({
+vi.mock('../../app/composables/auth/session', () => ({ restoreAuthSession: state.restore }))
+vi.mock('../../app/composables/auth/client', () => ({
   isSupabaseConfigured: () => true,
   getSupabaseClient: () => ({
     auth: { getSession: async () => ({ data: { session: state.session } }) },
@@ -16,7 +16,7 @@ vi.mock('../../src/composables/auth/client', () => ({
     },
   }),
 }))
-import { getClassroomOverview, listClassroomAssignments, listClassrooms } from '../../src/composables/classrooms'
+import { getClassroomOverview, listClassroomAssignments, listClassrooms } from '../../app/composables/classrooms'
 let sequence = 0
 beforeEach(() => {
   state.session = null

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { mapDevicePollResponse } from '../../src/composables/ai/github-oauth'
+import { mapDevicePollResponse } from '../../app/composables/ai/github-oauth'
 
 describe('github oauth', () => {
   it('maps authorization_pending to pending without changing interval', () => {

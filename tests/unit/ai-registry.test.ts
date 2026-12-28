@@ -7,7 +7,7 @@ const mocks = vi.hoisted(() => ({
   aiHttpFetch: vi.fn()
 }))
 
-vi.mock('../../src/composables/ai/credentials', () => {
+vi.mock('../../app/composables/ai/credentials', () => {
   return {
     aiSecretsGet: mocks.aiSecretsGet,
     aiSecretsSet: mocks.aiSecretsSet,
@@ -22,14 +22,14 @@ vi.mock('../../src/composables/ai/credentials', () => {
   }
 })
 
-vi.mock('../../src/composables/ai/http', () => ({
+vi.mock('../../app/composables/ai/http', () => ({
   aiHttpFetch: mocks.aiHttpFetch
 }))
 
-import { markInvalidIfUnauthorized } from '../../src/composables/ai/registry/requirements'
-import { resolveAiModel } from '../../src/composables/ai/registry'
-import { AiRegistryError, MissingAiCredentialError } from '../../src/composables/ai/errors'
-import { streamGroundedChatText } from '../../src/composables/ai/chat'
+import { markInvalidIfUnauthorized } from '../../app/composables/ai/registry/requirements'
+import { resolveAiModel } from '../../app/composables/ai/registry'
+import { AiRegistryError, MissingAiCredentialError } from '../../app/composables/ai/errors'
+import { streamGroundedChatText } from '../../app/composables/ai/chat'
 
 describe('ai registry', () => {
   beforeEach(() => {

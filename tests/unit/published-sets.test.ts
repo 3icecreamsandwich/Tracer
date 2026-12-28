@@ -10,11 +10,11 @@ const mocks = vi.hoisted(() => ({
   single: vi.fn(),
   guide: vi.fn(),
 }))
-vi.mock('../../src/composables/db', () => ({
+vi.mock('../../app/composables/db', () => ({
   useTracerDb: async () => ({}),
   createStudyGuidesRepo: () => ({ getBySetId: mocks.guide }),
 }))
-vi.mock('../../src/composables/auth/client', () => ({
+vi.mock('../../app/composables/auth/client', () => ({
   getSupabaseClient: () => ({
     auth: { getUser: mocks.getUser, getSession: mocks.getSession },
     from: mocks.from,
@@ -22,8 +22,7 @@ vi.mock('../../src/composables/auth/client', () => ({
   }),
   getPublicSupabaseClient: () => ({ from: mocks.from, rpc: mocks.rpc }),
 }))
-vi.mock('../../src/composables/auth/session', () => ({ restoreAuthSession: mocks.restore }))
-vi.mock('../../src/composables/tauri', () => ({ hasTauriRuntime: () => true }))
+vi.mock('../../app/composables/auth/session', () => ({ restoreAuthSession: mocks.restore }))
 import {
   publishSet,
   listPublishedSets,
@@ -31,7 +30,7 @@ import {
   clearPublishedSetCache,
   getPublishedSet,
   updatePublishedSet,
-} from '../../src/composables/published-sets'
+} from '../../app/composables/published-sets'
 const set = {
   id: 'source',
   folderId: 'private-folder',
@@ -140,10 +139,10 @@ it('a valid publishing session skips restore and redundant user verification', a
   expect(mocks.restore).not.toHaveBeenCalled()
   expect(mocks.getUser).not.toHaveBeenCalled()
 })
-it('restoration never waits for AI-provider synchronization', async () => {
+it('requires a browser session before publishing', async () => {
   mocks.getSession.mockResolvedValueOnce({ data: { session: null }, error: null })
-  await publishSet(set, [], true)
-  expect(mocks.restore).toHaveBeenCalledWith({ waitForProviderKeySync: false })
+  await expect(publishSet(set, [], true)).rejects.toThrow()
+  expect(mocks.restore).not.toHaveBeenCalled()
 })
 it('updates only existing publication content and invalidates cached catalog pages', async () => {
   mocks.rpc.mockResolvedValue({ data: [], error: null })

@@ -12,7 +12,7 @@ const classroomSql = readFileSync(
   'utf8',
 )
 const firstRunSource = readFileSync(
-  fileURLToPath(new URL('../../pages/first-run.vue', import.meta.url)),
+  fileURLToPath(new URL('../../app/pages/first-run.vue', import.meta.url)),
   'utf8',
 )
 

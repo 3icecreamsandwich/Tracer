@@ -1,8 +1,8 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { scanBrowserLinkedFolder } from '../../src/composables/generate/linked-folders/browser-scan'
+import { scanBrowserLinkedFolder } from '../../app/composables/generate/linked-folders/browser-scan'
 
-const generatePage = readFileSync(new URL('../../pages/create/generate.vue', import.meta.url), 'utf8')
+const generatePage = readFileSync(new URL('../../app/pages/create/generate.vue', import.meta.url), 'utf8')
 
 function fileHandle(name: string, contents: string, lastModified = 100) {
   return {
@@ -24,7 +24,7 @@ function directoryHandle(name: string, entries: Array<ReturnType<typeof fileHand
 
 describe('browser linked folders', () => {
   it('renders Link folder on the web and routes it through the browser picker', () => {
-    expect(generatePage).not.toMatch(/v-if="hasTauriInternals"/)
+    expect(generatePage).toContain('@click="onLinkFolder"')
     expect(generatePage).toContain('createSetFromBrowserLinkedFolder')
   })
 

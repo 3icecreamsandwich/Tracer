@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from 'vitest'
 import { ref, computed } from 'vue'
-vi.mock('../../src/composables/platform/web', () => ({ browserStorageKey: (key: string) => key }))
+vi.mock('../../app/composables/platform/web', () => ({ browserStorageKey: (key: string) => key }))
 afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); vi.resetModules() })
 it('survives denied storage and releases tracking resources after the final consumer leaves', async () => {
   vi.useFakeTimers()
@@ -9,7 +9,7 @@ it('survives denied storage and releases tracking resources after the final cons
   const remove = vi.spyOn(target, 'removeEventListener')
   Object.assign(target, { localStorage: { getItem: () => { throw Error('denied') }, setItem: () => { throw Error('quota') } } })
   vi.stubGlobal('window', target); vi.stubGlobal('document', Object.assign(new EventTarget(), { visibilityState: 'visible' }))
-  const { startStudyStreakTracking, useStudyStreak } = await import('../../src/composables/study-streak')
+  const { startStudyStreakTracking, useStudyStreak } = await import('../../app/composables/study-streak')
   const stop = startStudyStreakTracking(() => true)
   const stopOther = startStudyStreakTracking(() => false)
   await vi.advanceTimersByTimeAsync(15000)
@@ -27,7 +27,7 @@ it('keeps counting today after the daily streak goal is met', async () => {
   const target = new EventTarget()
   Object.assign(target, { localStorage: { getItem: () => JSON.stringify({ days: { [key]: 1200 } }), setItem: () => {} } })
   vi.stubGlobal('window', target); vi.stubGlobal('document', Object.assign(new EventTarget(), { visibilityState: 'visible' }))
-  const { startStudyStreakTracking, useStudyStreak } = await import('../../src/composables/study-streak')
+  const { startStudyStreakTracking, useStudyStreak } = await import('../../app/composables/study-streak')
   const stop = startStudyStreakTracking(() => true)
   await vi.advanceTimersByTimeAsync(15000)
   expect(useStudyStreak().today.value).toBe(1215)
@@ -41,7 +41,7 @@ it('uses the same active seconds for a session and the daily total', async () =>
   const target = new EventTarget()
   Object.assign(target, { localStorage: { getItem: () => null, setItem: () => {} } })
   vi.stubGlobal('window', target); vi.stubGlobal('document', Object.assign(new EventTarget(), { visibilityState: 'visible' }))
-  const { startStudyStreakTracking, useStudyStreak, activeStudySecondsSince } = await import('../../src/composables/study-streak')
+  const { startStudyStreakTracking, useStudyStreak, activeStudySecondsSince } = await import('../../app/composables/study-streak')
   const startedAt = new Date().toISOString()
   const stop = startStudyStreakTracking(() => true)
   await vi.advanceTimersByTimeAsync(15_000)
@@ -68,7 +68,7 @@ it.each(['idle tick', 'tab becomes visible'])('rolls the streak over at local mi
   vi.stubGlobal('window', target)
   vi.stubGlobal('document', doc)
 
-  const { startStudyStreakTracking, useStudyStreak } = await import('../../src/composables/study-streak')
+  const { startStudyStreakTracking, useStudyStreak } = await import('../../app/composables/study-streak')
   const stop = startStudyStreakTracking(() => false)
   try {
     const streak = useStudyStreak()

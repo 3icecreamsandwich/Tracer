@@ -59,7 +59,7 @@ describe('linked folders repo roundtrip (sqlite:tracer.db)', () => {
       const dbPath = path.join(tmpDir, 'test.db')
       const migrations = await Promise.all(
         ['001_core.sql', '004_folders.sql', '005_linked_folders.sql', '021_linked_folder_file_metadata.sql'].map((name) =>
-          readFile(path.resolve(process.cwd(), 'src-tauri', 'migrations', name), 'utf8')
+          readFile(path.resolve(process.cwd(), 'app/composables/db', 'migrations', name), 'utf8')
         )
       )
       expect((await runSqlite(dbPath, migrations.join('\n'))).code).toBe(0)
@@ -71,7 +71,7 @@ describe('linked folders repo roundtrip (sqlite:tracer.db)', () => {
       )
 
       const { createLinkedFoldersRepo } = await import(
-        '../../src/composables/db/repos/linked-folders.repo'
+        '../../app/composables/db/repos/linked-folders.repo'
       )
       const repo = createLinkedFoldersRepo(db)
       await repo.create({ setId: 'set-1', path: '/notes' })

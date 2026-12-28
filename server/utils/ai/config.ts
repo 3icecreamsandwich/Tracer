@@ -1,4 +1,4 @@
-import { BuiltinAiError } from '../../../src/composables/ai/builtin/types'
+import { BuiltinAiError } from '../../../app/composables/ai/builtin/types'
 export type Candidate = { id: string; provider: string; model: string; key: string; group: string; rpm: number; rpd: number; tpm: number; tpd: number; concurrency: number; context: number; resetTimezone: string; verifiedUntil: string }
 const providers: Record<string, { prefix: string; model: string }> = {
   groq: { prefix: 'GROQ_KEY_', model: 'openai/gpt-oss-20b' },

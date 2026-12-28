@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { avatarImage, colors, parseAvatar } from '../../src/utils/avatar'
+import { avatarImage, colors, parseAvatar } from '../../app/utils/avatar'
 import { PGlite } from '@electric-sql/pglite'
 import { readFileSync } from 'node:fs'
 
@@ -38,7 +38,7 @@ it('only returns valid public publisher avatars to anonymous readers', async () 
       insert into published_sets values (gen_random_uuid(), 1), (gen_random_uuid(), 2);
       grant select on published_sets to anon;
     `)
-    await db.exec(readFileSync('supabase/migrations/20261225010000_published_set_avatars.sql', 'utf8'))
+    await db.exec(readFileSync('supabase/migrations/20261225210112_published_set_avatars.sql', 'utf8'))
     await db.exec('set role anon')
     const result = await db.query('select avatar_path from published_set_avatars(array(select id from published_sets))')
     expect(result.rows).toEqual([{ avatar_path: 'dicebear:12:5' }])

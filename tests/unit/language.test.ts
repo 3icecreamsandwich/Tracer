@@ -1,9 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-vi.mock('../../src/composables/app-settings-cache', () => ({ loadAppSettingsOnce: async () => ({ language: 'en' }) }))
+vi.mock('../../app/composables/app-settings-cache', () => ({ loadAppSettingsOnce: async () => ({ language: 'en' }) }))
 
-import { applyAppLanguage, languageInit, useAppLanguage } from '../../src/composables/language'
-import { messages } from '../../src/i18n/messages'
-import { languageOptions, normalizeAppLanguage } from '../../src/i18n/locales'
+import { applyAppLanguage, languageInit, useAppLanguage } from '../../app/composables/language'
+import { messages } from '../../app/i18n/messages'
+import { languageOptions, normalizeAppLanguage } from '../../app/i18n/locales'
 
 describe('app language', () => {
   afterEach(() => {

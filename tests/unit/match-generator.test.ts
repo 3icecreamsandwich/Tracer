@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { generateMatchTiles } from '../../src/composables/match/generator'
-import type { Term } from '../../src/composables/db/types'
+import { generateMatchTiles } from '../../app/composables/match/generator'
+import type { Term } from '../../app/composables/db/types'
 
 function makeTerms(count: number): Term[] {
   const out: Term[] = []

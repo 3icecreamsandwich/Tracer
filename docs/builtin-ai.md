@@ -1,6 +1,6 @@
 # Built-in AI operations
 
-Built-in AI uses the same authenticated gateway from web and desktop. The
+Built-in AI uses an authenticated gateway. The
 server flag defaults off, and credentials alone never enable a provider.
 Existing BYOK preferences and keys remain separate from the shared pool.
 
@@ -70,16 +70,14 @@ an attestation.
    reconcile or overwrite older migration history.
 2. Deploy the gateway with the flag off. Set server secrets and verified capacity,
    then enable only staging account UUIDs in `BUILTIN_AI_COHORT`.
-3. Exercise all operations from production-built web and a native desktop build
+3. Exercise all operations from production-built web
    against the actual staging gateway. Verify fallback and monthly accounting
-   across both clients; compare live provider quota usage with reservations.
+   and compare live provider quota usage with reservations.
 4. Apply the reviewed migration to production, deploy disabled, enable a small
    cohort, and inspect sanitized action events before setting cohort `*`.
 
-Desktop defaults to `https://app.tracerquiz.com`; staging builds set the public
-`VITE_TRACER_AI_GATEWAY_URL` to the staging gateway origin. Requests use native
-HTTP with the signed-in user's bearer token; browsers use same-origin fetch.
-The public variable contains only a gateway URL, never a key.
+Browser requests use same-origin fetch. Local development can forward AI requests
+to the gateway configured by `VITE_TRACER_AI_GATEWAY_URL`.
 
 Rollback by setting `BUILTIN_AI_ENABLED=0`; BYOK and local study behavior remain
 available. Keep the additive database schema so old clients and recovery records
@@ -124,28 +122,13 @@ TRACER_TEST_BUILTIN=1 TRACER_TEST_BASE_URL=http://127.0.0.1:3101 bun --bun x pla
 Repeat with `TRACER_TEST_ENGINE=webkit`. Existing BYOK UI tests remain in
 `tests/e2e/web-app/ai-reliability.spec.ts`.
 
-For native UI checks, keep the harness running and start these in separate
-terminals:
-
-```sh
-VITE_SUPABASE_URL='' VITE_SUPABASE_PUBLISHABLE_KEY='' VITE_TRACER_AI_GATEWAY_URL=http://127.0.0.1:3101 TRACER_BUILD_DIR=.build/nuxt/native-builtin-test bun --bun node_modules/nuxt/bin/nuxt.mjs dev --extends ./tests/e2e/desktop/builtin-fixture --host 127.0.0.1 --port 3102
-bun --bun run tauri dev --no-watch --config tests/e2e/desktop/builtin-fixture/tauri.conf.json
-```
-
-This app has its own identifier and native SQLite data, simulated authentication,
-and no personal API keys. Gateway requests use the actual Tauri HTTP plugin.
-The localhost permission exists only in its test configuration. Use the toolbar
-links to check Settings, Chat, Fact Check in Edit, PDF generation, and explicit
-Practice grading. The normal Save action must use local grading. The native
-balance must agree with `/api/ai/usage` for the fixture account.
-
 ## Diagnosing unavailable keys
 
 Numbered local keys alone do not activate built-in AI. The server also needs the
 feature flag, account cohort, dated verified capacity, service-role accounting
 credential, and applied migration described above. Settings reports incomplete
 activation/accounting separately from provider or transport failures. A public
-website response at a desktop gateway URL is a deployment configuration error,
+website response at a gateway URL is a deployment configuration error,
 not a partially delivered AI answer.
 
 For an explicitly authorized live smoke test with a tiny synthetic prompt, run

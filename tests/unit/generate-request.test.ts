@@ -3,12 +3,12 @@ import { describe, expect, it } from 'vitest'
 import {
   GenerateTextRequestFormatError,
   normalizeGenerateRequestError
-} from '../../src/composables/ai/generate-request'
+} from '../../app/composables/ai/generate-request'
 import {
   assertGenerateSourceLimits,
   buildGenerateTextPrompt,
   type ExtractedGenerateSource
-} from '../../src/composables/generate/source-extraction'
+} from '../../app/composables/generate/source-extraction'
 
 describe('generate request helpers', () => {
   it('unwraps the provider error from an AI SDK retry error', () => {

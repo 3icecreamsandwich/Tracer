@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ref } from 'vue'
-import { useDraftCards } from '../../src/composables/cards/draft-cards'
+import { useDraftCards } from '../../app/composables/cards/draft-cards'
 
 afterEach(() => vi.unstubAllGlobals())
 

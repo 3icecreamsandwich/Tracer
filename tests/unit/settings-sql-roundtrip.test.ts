@@ -1,15 +1,15 @@
 import { describe, expect, it } from 'vitest'
 import initSqlJs from 'sql.js'
 import { readFileSync, readdirSync } from 'node:fs'
-import { createSettingsRepo } from '../../src/composables/db/repos/settings.repo'
-import type { DbClient } from '../../src/composables/db/types'
+import { createSettingsRepo } from '../../app/composables/db/repos/settings.repo'
+import type { DbClient } from '../../app/composables/db/types'
 
 describe('settings SQLite writes', () => {
   it('saves Google setup preferences and update preferences with the native schema', async () => {
     const SQL = await initSqlJs()
     const sqlite = new SQL.Database()
     try {
-      const directory = new URL('../../src-tauri/migrations/', import.meta.url)
+      const directory = new URL('../../app/composables/db/migrations/', import.meta.url)
       for (const name of readdirSync(directory).filter(name => name.endsWith('.sql')).sort()) {
         sqlite.run(readFileSync(new URL(name, directory), 'utf8'))
       }

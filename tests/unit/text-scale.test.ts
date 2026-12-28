@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { applyTextScale, normalizeTextScale, textScaleLabels } from '../../src/composables/text-scale'
+import { applyTextScale, normalizeTextScale, textScaleLabels } from '../../app/composables/text-scale'
 
 describe('text scale', () => {
   afterEach(() => {

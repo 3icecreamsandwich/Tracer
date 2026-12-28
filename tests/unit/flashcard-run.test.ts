@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { ref } from 'vue'
-import { createFlashcardRun, flashcardPassProgress, type FlashcardAnswer } from '../../src/composables/cards/flashcard-run'
-import { FLASHCARD_NAVIGATION_DURATION_MS } from '../../src/composables/cards/flashcard-motion'
+import { createFlashcardRun, flashcardPassProgress, type FlashcardAnswer } from '../../app/composables/cards/flashcard-run'
+import { FLASHCARD_NAVIGATION_DURATION_MS } from '../../app/composables/cards/flashcard-motion'
 
 function createRun(onAnswer = (_answer: FlashcardAnswer) => {}) {
   const state = {

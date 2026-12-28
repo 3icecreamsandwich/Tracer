@@ -11,13 +11,6 @@ function run(cmd, args) {
 const unitCode = await run('bun', ['run', 'test:unit'])
 if (unitCode !== 0) process.exit(unitCode)
 
-const canRunDesktop = process.platform !== 'darwin'
-
-if (canRunDesktop) {
-  const desktopCode = await run('bun', ['run', 'test:e2e:desktop'])
-  process.exit(desktopCode)
-}
-
 const allowWeb = process.env.TRACER_WEB_E2E === '1'
 if (!allowWeb) {
   process.exit(0)

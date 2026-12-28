@@ -11,9 +11,6 @@ node_modules/
 .output-*/
 dist/
 
-# Rust / Tauri build artifacts
-src-tauri/target/
-src-tauri/gen/
 
 # Logs
 *.log
@@ -40,7 +37,6 @@ notes.md
 ./.agentinstruct/
 
 /tracer-screenshots
-/src-tauri/tauri.release.generated.json
 /test-results
 /.omo
 .wrangler/

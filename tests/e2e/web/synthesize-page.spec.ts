@@ -5,7 +5,7 @@ test('synthesize: web preview shows gating banner and disables create', async ({
 
   await expect(page.getByRole('heading', { name: 'Create · Synthesize' })).toBeVisible()
   await expect(
-    page.getByText('Synthesize requires the desktop app (Tauri) for vault + database access.')
+    page.getByText('Synthesize is unavailable in preview.')
   ).toBeVisible()
 
   const create = page.getByRole('button', { name: 'Create' })

@@ -14,7 +14,7 @@ function storage() {
 }
 it('coalesces simultaneous disk reads and keeps a newer save', async () => {
   const { gets, opens } = storage()
-  const { readCache, writeCache } = await import('../../src/composables/cloud-library/cache')
+  const { readCache, writeCache } = await import('../../app/composables/cloud-library/cache')
   const first = readCache('owner', 'set'); const second = readCache('owner', 'set')
   opens[0].onsuccess(); await Promise.resolve()
   expect(gets).toHaveLength(1)
@@ -24,7 +24,7 @@ it('coalesces simultaneous disk reads and keeps a newer save', async () => {
 })
 it('does not repopulate memory with a disk read completed after sign-out', async () => {
   const { gets, opens } = storage()
-  const { readCache, clearCloudMemoryCache } = await import('../../src/composables/cloud-library/cache')
+  const { readCache, clearCloudMemoryCache } = await import('../../app/composables/cloud-library/cache')
   const pending = readCache('owner', 'set')
   opens[0].onsuccess(); await Promise.resolve()
   clearCloudMemoryCache()
@@ -33,7 +33,7 @@ it('does not repopulate memory with a disk read completed after sign-out', async
 })
 it('bounds a blocked connection and retries storage on the next access', async () => {
   const { opens, db } = storage()
-  const { readCache } = await import('../../src/composables/cloud-library/cache')
+  const { readCache } = await import('../../app/composables/cloud-library/cache')
   const pending = readCache('owner', 'set')
   await vi.advanceTimersByTimeAsync(1500)
   expect(await pending).toBeUndefined()
@@ -46,7 +46,7 @@ it('bounds a blocked connection and retries storage on the next access', async (
 
 it('returns an acknowledged cache write without waiting for a stalled disk', async () => {
   storage()
-  const { readCache, writeCache } = await import('../../src/composables/cloud-library/cache')
+  const { readCache, writeCache } = await import('../../app/composables/cloud-library/cache')
   await writeCache('owner', 'set', { revision: 3 })
   expect(await readCache('owner', 'set')).toEqual({ revision: 3 })
   const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
@@ -56,7 +56,7 @@ it('returns an acknowledged cache write without waiting for a stalled disk', asy
 
 it('does not discard a cached collection when an unrelated item is saved', async () => {
   const { gets, opens } = storage()
-  const { readCache, writeCache } = await import('../../src/composables/cloud-library/cache')
+  const { readCache, writeCache } = await import('../../app/composables/cloud-library/cache')
   const pending = readCache('owner', 'list:folder')
   opens[0].onsuccess(); await Promise.resolve()
   await writeCache('owner', 'set:one', { revision: 2 })

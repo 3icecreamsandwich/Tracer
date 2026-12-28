@@ -8,7 +8,7 @@ import {
   buildSetTermsTsv,
   takeNextChatRevealUnit,
   takeRecentChatMessages
-} from '../../src/composables/ai/chat'
+} from '../../app/composables/ai/chat'
 
 describe('chat prompt', () => {
   it('builds bounded page-aware context without treating page text as instructions', () => {

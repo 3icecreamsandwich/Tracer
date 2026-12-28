@@ -2,21 +2,21 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const generateTextMock = vi.hoisted(() => vi.fn())
 const builtinGenerateMock = vi.hoisted(() => vi.fn())
-vi.mock('../../src/composables/ai/builtin/client', () => ({ builtinGenerate: builtinGenerateMock }))
+vi.mock('../../app/composables/ai/builtin/client', () => ({ builtinGenerate: builtinGenerateMock }))
 
 vi.mock('ai', () => ({
   generateText: generateTextMock
 }))
 
-import { batchGenerateSources } from '../../src/composables/generate/linked-folders/batches'
+import { batchGenerateSources } from '../../app/composables/generate/linked-folders/batches'
 
-import type { ExtractedGenerateSource } from '../../src/composables/generate/source-extraction'
+import type { ExtractedGenerateSource } from '../../app/composables/generate/source-extraction'
 import {
   appendStudyGuide,
   batchLinkedFolderSources,
   generateLinkedFolderContent,
   mergeGeneratedTerms
-} from '../../src/composables/generate/linked-folders'
+} from '../../app/composables/generate/linked-folders'
 
 function source(
   id: string,

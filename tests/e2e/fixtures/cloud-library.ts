@@ -4,6 +4,30 @@ import type { BrowserContext } from '@playwright/test'
 export async function installCloudLibraryFixture(context: BrowserContext, owner: string, rows = new Map<string, any>()) {
   const requests: string[] = []
   let rejectWrites = false
+  await context.route('**/rest/v1/**private_study_state*', async route => {
+    const request = route.request()
+    const url = new URL(request.url())
+    if (url.pathname.endsWith('/save_private_study_state')) {
+      for (const { kind, payload } of request.postDataJSON().items) {
+        const id = payload.id ?? payload.set_id
+        const key = owner + ':' + kind + ':' + id
+        const current = rows.get(key)
+        if (!current || (!current.deleted && current.payload.updated_at < payload.updated_at)) {
+          rows.set(key, { owner_id: owner, kind, id, payload, last_opened_at: payload.last_opened_at })
+        }
+      }
+      return route.fulfill({ json: null })
+    }
+    const filter = (key: string) => url.searchParams.get(key)?.slice(3)
+    const matches = [...rows.values()].filter(row => row.owner_id === owner && !row.deleted &&
+      row.kind === filter('kind') && (!filter('id') || row.id === filter('id')) &&
+      (!filter('set_id') || row.payload.set_id === filter('set_id')))
+    if (request.method() === 'PATCH') {
+      for (const row of matches) Object.assign(row, request.postDataJSON())
+      return route.fulfill({ status: 204 })
+    }
+    return route.fulfill({ json: matches })
+  })
   await context.route('**/rest/v1/**cloud_library**', async route => {
     const request = route.request()
     const url = new URL(request.url())

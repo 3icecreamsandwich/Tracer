@@ -5,7 +5,7 @@ import {
   filterTopbarSearchItems,
   topbarSearchItemTo,
   type TopbarSearchItem
-} from '../../src/composables/search/topbar-search'
+} from '../../app/composables/search/topbar-search'
 
 describe('topbar search', () => {
   const translations: Record<string, string> = {

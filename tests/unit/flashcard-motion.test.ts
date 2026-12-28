@@ -4,7 +4,7 @@ import {
   createFlashcardSwipe,
   FLASHCARD_FLIP_DURATION_MS,
   FLASHCARD_NAVIGATION_DURATION_MS
-} from '../../src/composables/cards/flashcard-motion'
+} from '../../app/composables/cards/flashcard-motion'
 
 describe('flashcard motion', () => {
   afterEach(() => vi.useRealTimers())

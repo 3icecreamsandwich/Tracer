@@ -4,7 +4,7 @@ vi.mock('tesseract.js', () => ({ default: { createWorker: mocks.createWorker } }
 vi.mock('tesseract.js/dist/worker.min.js?url', () => ({ default: 'test-worker.js' }))
 vi.mock('tesseract.js-core/tesseract-core-lstm.wasm.js?url', () => ({ default: 'test-core.js' }))
 vi.mock('@tesseract.js-data/eng/4.0.0_best_int/eng.traineddata.gz?url', () => ({ default: 'test-language-data.gz' }))
-import { createDefaultOcrAdapter } from '../../src/composables/generate/source-extraction/ocr-adapter'
+import { createDefaultOcrAdapter } from '../../app/composables/generate/source-extraction/ocr-adapter'
 
 describe('generation OCR pool', () => {
   it('overlaps two workers, serializes each worker, recovers after errors and terminates both', async () => {

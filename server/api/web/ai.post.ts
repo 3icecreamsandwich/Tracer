@@ -1,6 +1,6 @@
 import { webRuntimeConfig } from '../../utils/web-config'
 import { readWebJson } from '../../utils/web-body'
-import { resolveWebAiTarget } from '../../../src/composables/platform/ai-target'
+import { resolveWebAiTarget } from '../../../app/composables/platform/ai-target'
 import { authenticatedWebContext, limitWebAi } from '../../utils/web-auth'
 
 export default defineEventHandler(async (event) => {

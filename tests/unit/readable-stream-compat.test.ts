@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { ensureReadableStreamValues } from '../../src/composables/platform/readable-stream'
+import { ensureReadableStreamValues } from '../../app/composables/platform/readable-stream'
 
 const NativeReadableStream = globalThis.ReadableStream
 function webKitStreams() {

@@ -3,9 +3,9 @@
 import { streamText,wrapLanguageModel } from 'ai'
 import { createGoogleGenerativeAI } from '@ai-sdk/google'
 import { createOllama } from 'ollama-ai-provider-v2'
-import { createRoutedModel } from '../../src/composables/ai/registry/route'
-import { checkedAiText } from '../../src/composables/ai/stream'
-import { checkedOllamaResponse } from '../../src/composables/ai/registry/ollama-stream'
+import { createRoutedModel } from '../../app/composables/ai/registry/route'
+import { checkedAiText } from '../../app/composables/ai/stream'
+import { checkedOllamaResponse } from '../../app/composables/ai/registry/ollama-stream'
 import { providerModel } from '../../server/utils/ai/providers'
 const env={...process.env}
 const ollama=()=>wrapLanguageModel({model:createOllama({baseURL:'https://ollama.com/api',headers:{Authorization:`Bearer ${env.OLLAMA_CLOUD_KEY_0}`},fetch:async(input,init)=>checkedOllamaResponse(await fetch(input,init))})('gpt-oss:20b'),middleware:[]})

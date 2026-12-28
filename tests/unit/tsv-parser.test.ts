@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { parseTermsDelimited, parseTermsTsv, TsvParseError } from '../../src/composables/db/validators/tsv'
+import { parseTermsDelimited, parseTermsTsv, TsvParseError } from '../../app/composables/db/validators/tsv'
 
 describe('parseTermsTsv', () => {
   it('parses valid TSV into term inputs', () => {

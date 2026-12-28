@@ -1,6 +1,6 @@
 import { beforeEach, expect, it, vi } from 'vitest'
 const state = vi.hoisted(() => ({ owner: '', getSession: vi.fn(), fetchProfile: vi.fn(), createProfile: vi.fn() }))
-vi.mock('../../src/composables/auth/client', () => ({
+vi.mock('../../app/composables/auth/client', () => ({
   getSupabaseClient: () => ({
     auth: { getSession: state.getSession },
     from: () => {
@@ -9,7 +9,7 @@ vi.mock('../../src/composables/auth/client', () => ({
     },
   }),
 }))
-import { loadAccountProfileIdentity } from '../../src/composables/auth/account'
+import { loadAccountProfileIdentity } from '../../app/composables/auth/account'
 let sequence = 0
 beforeEach(() => {
   vi.clearAllMocks()

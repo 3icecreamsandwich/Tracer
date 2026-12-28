@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
 
-import { resolveAiModel } from '../../src/composables/ai/registry'
-import { parseGenerateContractOutput } from '../../src/composables/ai/generate-contract'
-import { parseTermsTsv } from '../../src/composables/db/validators'
-import { githubModelsLoadAuthState } from '../../src/composables/ai/github-state'
+import { resolveAiModel } from '../../app/composables/ai/registry'
+import { parseGenerateContractOutput } from '../../app/composables/ai/generate-contract'
+import { parseTermsTsv } from '../../app/composables/db/validators'
+import { githubModelsLoadAuthState } from '../../app/composables/ai/github-state'
 
 describe('TRACER_TEST_MODE stubs', () => {
   it('returns deterministic synthesize TSV output via generate', async () => {
@@ -64,7 +64,7 @@ describe('TRACER_TEST_MODE stubs', () => {
     process.env.TRACER_TEST_MODE = '1'
     delete process.env.TRACER_LIVE_AI
 
-    const { aiHttpFetch } = await import('../../src/composables/ai/http')
+    const { aiHttpFetch } = await import('../../app/composables/ai/http')
     expect(() => aiHttpFetch('https://example.com', { method: 'GET' })).toThrow(
       /Network is disabled in TRACER_TEST_MODE/i
     )

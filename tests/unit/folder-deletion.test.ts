@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { createLocalFoldersRepo } from '../../src/composables/db/repos/folders.repo'
+import { createLocalFoldersRepo } from '../../app/composables/db/repos/folders.repo'
 
 describe('folder deletion', () => {
   it('still deletes a folder when an older local database has no ordering table', async () => {

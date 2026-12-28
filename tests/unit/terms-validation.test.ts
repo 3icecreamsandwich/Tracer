@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   normalizeTerms,
   TermsValidationError
-} from '../../src/composables/db/validators/terms'
+} from '../../app/composables/db/validators/terms'
 
 describe('normalizeTerms', () => {
   it('normalizes front/back, ensures non-empty, and generates id when missing', () => {

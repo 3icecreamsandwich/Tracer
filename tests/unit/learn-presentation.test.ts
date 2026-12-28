@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { createPracticePresentation, practiceQuestionPrompt } from '../../src/composables/learn/presentation'
+import { createPracticePresentation, practiceQuestionPrompt } from '../../app/composables/learn/presentation'
 
 describe('practice presentation', () => {
   it('displays only the term for saved multiple-choice prompts', () => {

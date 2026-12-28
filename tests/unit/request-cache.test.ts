@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import { createAsyncRequestCache } from '../../src/composables/request-cache'
+import { createAsyncRequestCache } from '../../app/composables/request-cache'
 
 describe('async request cache', () => {
   it('shares an in-flight request and reuses its short-lived result', async () => {

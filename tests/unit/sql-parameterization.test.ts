@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { createLocalSetsRepo } from '../../src/composables/db/repos/sets.repo'
+import { createLocalSetsRepo } from '../../app/composables/db/repos/sets.repo'
 
 describe('SQL parameterization', () => {
   it('binds SQL-looking set content as data instead of inserting it into a query', async () => {

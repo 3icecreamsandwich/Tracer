@@ -16,7 +16,7 @@ function runNuxt(command, nuxtEnv) {
 }
 
 // The root tsconfig references Nuxt's default generated projects even when
-// Cloudflare and desktop checks use isolated build directories.
+// the Cloudflare build uses an isolated directory.
 runNuxt('prepare', { ...env, TRACER_BUILD_DIR: '.build/nuxt/app' })
 runNuxt('build', env)
 const config = JSON.parse(readFileSync('wrangler.jsonc', 'utf8'))
