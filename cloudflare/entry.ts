@@ -3,6 +3,7 @@ import { createClient } from '@supabase/supabase-js'
 import nitro from '../.output-cloudflare/server/index.mjs'
 import { BodyTooLarge, readBoundedBody } from './bounded-body'
 import { applySecurityHeaders } from './security-headers'
+export { ScrollistQuota } from './scrollist-quota'
 
 export default {
   async scheduled(_event: ScheduledController, env: Cloudflare.Env, context: ExecutionContext) {

@@ -50,6 +50,124 @@ async function seed(context: BrowserContext, page: Page, teacher: boolean | 'sup
   return errors
 }
 
+test('Scrollist isolates notes by clip and inserts a skippable quiz', async ({ context, page }) => {
+  const errors = await seed(context, page)
+  await context.route('**/api/scrollist', route => route.fulfill({
+    json: ['abcdefghij1', 'abcdefghij2', 'abcdefghij3', 'abcdefghij4'].map(id => ({ id, title: id, channel: 'Science' })),
+  }))
+  await context.route('https://www.youtube.com/iframe_api', route => route.fulfill({
+    contentType: 'application/javascript',
+    body: `window.YT = { Player: class {
+      constructor(frame, options) {
+        this.frame = frame
+        frame.addEventListener('blocked', options.events.onAutoplayBlocked)
+        queueMicrotask(options.events.onReady)
+      }
+      unMute() { this.frame.dataset.muted = 'false' }
+      mute() { this.frame.dataset.muted = 'true' }
+      getPlayerState() { return this.frame.dataset.playing === 'true' ? 1 : 2 }
+      playVideo() { this.frame.dataset.playing = 'true' }
+      pauseVideo() { this.frame.dataset.playing = 'false' }
+      destroy() {}
+    } }; window.onYouTubeIframeAPIReady()`,
+  }))
+  await context.route('https://www.youtube-nocookie.com/**', route => route.fulfill({ body: 'Player' }))
+  await page.getByRole('link', { name: 'Scrollist' }).click()
+  await page.getByRole('button', { name: /Photosynthesis/ }).click()
+  await page.getByRole('button', { name: 'Start study feed' }).click()
+  const scroll = (delta: number) => page.getByLabel('Study feed', { exact: true })
+    .evaluate((el, direction) => el.scrollBy(0, direction * el.clientHeight), delta)
+  const frame = page.locator('main iframe[data-playing="true"]')
+  await expect(frame).toHaveAttribute('data-muted', 'false')
+  await expect(frame).toHaveAttribute('src', /controls=0/)
+  await page.keyboard.press('Space')
+  await expect(frame).toHaveCount(0)
+  await page.keyboard.press('Space')
+  await expect(frame).toHaveAttribute('title', 'abcdefghij1')
+  await frame.dispatchEvent('blocked')
+  await expect(frame).toHaveAttribute('data-muted', 'true')
+  await page.getByRole('button', { name: 'Unmute' }).click()
+  await expect(frame).toHaveAttribute('data-muted', 'false')
+  const preloaded = page.locator('iframe[title="abcdefghij2"]')
+  await expect(preloaded).toHaveAttribute('data-playing', 'false')
+  await expect(page.locator('iframe[title="abcdefghij3"]')).toHaveAttribute('data-playing', 'false')
+  await preloaded.evaluate(el => el.setAttribute('data-preloaded', 'true'))
+  await page.getByRole('button', { name: 'Take notes' }).click()
+  const dialog = page.getByRole('dialog')
+  await expect(dialog).toHaveCSS('border-radius', '12px')
+  const note = page.getByRole('textbox', { name: 'Video notes' })
+  await note.fill('Light')
+  await note.press('Space')
+  await note.pressSequentially('reactions')
+  await note.press('ArrowDown')
+  await expect(note).toHaveValue('Light reactions')
+  await expect(frame).toHaveAttribute('title', 'abcdefghij1')
+  await page.getByRole('button', { name: 'Save note' }).click()
+  await expect(dialog).toBeHidden()
+  await page.keyboard.press('ArrowDown')
+  await expect(frame).toHaveAttribute('title', 'abcdefghij2')
+  await expect(frame).toHaveAttribute('data-preloaded', 'true')
+  await page.getByRole('button', { name: 'Take notes' }).click()
+  await expect(page.getByRole('textbox', { name: 'Video notes' })).toHaveValue('')
+  await page.getByRole('button', { name: 'Close video notes' }).click()
+  await expect(dialog).toBeHidden()
+  await page.getByRole('button', { name: 'Saved notes' }).click()
+  await expect(page.getByText('Light reactions')).toBeVisible()
+  await page.getByRole('button', { name: 'Close saved notes' }).click()
+  await expect(dialog).toBeHidden()
+  await page.keyboard.press('ArrowUp')
+  await expect(frame).toHaveAttribute('title', 'abcdefghij1')
+  await page.getByRole('button', { name: 'Take notes' }).click()
+  await expect(page.getByRole('textbox', { name: 'Video notes' })).toHaveValue('Light reactions')
+  await page.keyboard.press('Escape')
+  await expect(dialog).toBeHidden()
+  for (const id of ['abcdefghij2', 'abcdefghij3']) {
+    await scroll(1)
+    await expect(frame).toHaveAttribute('title', id)
+  }
+  const feed = page.getByLabel('Study feed', { exact: true })
+  const gutter = (await feed.boundingBox())!
+  await page.mouse.move(gutter.x + 8, gutter.y + gutter.height / 2)
+  await page.mouse.wheel(0, gutter.height * 1.7)
+  const showAnswer = page.getByRole('button', { name: 'Show answer' })
+  await expect(showAnswer).toBeVisible()
+  await expect.poll(() => feed.evaluate(el => {
+    const quiz = el.querySelector('article')?.closest('section')
+    return quiz ? Math.abs(quiz.getBoundingClientRect().top - el.getBoundingClientRect().top) : Infinity
+  })).toBeLessThan(2)
+  const skip = page.getByRole('button', { name: 'Skip', exact: true })
+  expect((await showAnswer.boundingBox())?.y).toBe((await skip.boundingBox())?.y)
+  await showAnswer.click()
+  await expect(page.getByText(/Water. Light energy/)).toBeVisible()
+  await feed.evaluate(el => {
+    const start = el.scrollTop
+    el.addEventListener('scroll', () => {
+      const distance = el.scrollTop - start
+      if (distance > 1 && distance < el.clientHeight - 2) el.dataset.animated = 'true'
+    })
+  })
+  await page.getByRole('button', { name: 'Continue', exact: true }).click()
+  await expect(feed).toHaveAttribute('data-animated', 'true')
+  await expect(page.locator('main iframe[data-playing="true"]')).toHaveAttribute('title', 'abcdefghij4')
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.getByRole('button', { name: 'Edit topics' }).click()
+  await page.getByRole('button', { name: 'Remove Photosynthesis' }).click()
+  await page.getByRole('textbox', { name: 'Study topic' }).fill('Organic chemistry')
+  await page.getByRole('button', { name: 'Start study feed' }).click()
+  await expect(page.locator('main iframe[data-playing="true"]')).toHaveAttribute('title', 'abcdefghij1')
+  await expect(page.getByRole('button', { name: 'Open in YouTube' })).toBeInViewport()
+  await context.route('https://www.youtube.com/watch**', route => route.fulfill({ body: 'Original' }))
+  const opened = context.waitForEvent('page')
+  await page.getByRole('button', { name: 'Open in YouTube' }).click()
+  const original = await opened
+  await expect(original).toHaveURL('https://www.youtube.com/watch?v=abcdefghij1')
+  await original.close()
+  await page.getByLabel('Study feed', { exact: true }).evaluate(el => el.scrollBy(0, el.clientHeight))
+  await expect(page.locator('main iframe[data-playing="true"]')).toHaveAttribute('title', 'abcdefghij2')
+  await expect(page.getByRole('button', { name: 'Take notes' })).toBeInViewport()
+  expect(errors).toEqual([])
+})
+
 test('creation drafts, switches, dialogs and library filters work through real controls', async ({ context, page }) => {
   const errors = await seed(context, page)
   await page.locator('main').getByRole('link', { name: 'Biology 2', exact: true }).click()

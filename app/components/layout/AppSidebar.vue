@@ -73,6 +73,7 @@ import Send from "@lucide/vue/dist/esm/icons/send.mjs"
 import LayoutDashboard from "@lucide/vue/dist/esm/icons/layout-dashboard.mjs"
 import Lightbulb from "@lucide/vue/dist/esm/icons/lightbulb.mjs"
 import Globe from "@lucide/vue/dist/esm/icons/globe.mjs"
+import Clapperboard from "@lucide/vue/dist/esm/icons/clapperboard.mjs"
 import { useAppLanguage } from "~/composables/language"
 import { createSetsRepo, useTracerDb } from "~/composables/db"
 import { listClassrooms, getAccountRole } from "~/composables/classrooms"
@@ -151,6 +152,7 @@ const links = [
     icon: PencilSparkles,
     tone: "orange",
   },
+  { label: "Scrollist", to: "/scrollist", icon: Clapperboard, tone: "red" },
   {
     label: "nav.requestSet",
     to: "https://docs.google.com/forms/d/1CH-rdYNHYnsAdiDxbdfZIoAkVE6pYZ0tzP8t0fcyn00/",
