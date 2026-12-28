@@ -349,9 +349,13 @@ async function assignSelected() {
   .selection {
     position: fixed;
     z-index: 25;
-    inset: auto 0 calc(62px + 1vh + env(safe-area-inset-bottom));
+    inset: auto 0 0;
+    --nav-space: calc(62px + 1vh + env(safe-area-inset-bottom));
+    border-radius: 12px 12px 0 0;
+    /* Keep scrolling content above the floating navigation controls. */
+    border-bottom: var(--nav-space) solid var(--ui-bg-muted);
     max-height: none;
-    height: var(--sheet-height);
+    height: calc(var(--sheet-height) + var(--nav-space));
     padding-top: 0;
     box-shadow: 0 -3px 18px #0001;
     border-top: 1px solid var(--ui-border);
