@@ -2,10 +2,10 @@ import { test, expect } from '@playwright/test'
 
 test('global Smart Review changes supersede local overrides in both flashcard views', async ({ page }) => {
   await page.goto('/settings')
-  const toggle = page.getByRole('region', { name: 'Flashcards · Smart Review', exact: true }).getByRole('button')
-  await expect(toggle).toHaveText('Off')
+  const toggle = page.getByRole('switch', { name: 'Smart Review', exact: true })
+  await expect(toggle).not.toBeChecked()
   await toggle.click()
-  await expect(toggle).toHaveText('On')
+  await expect(toggle).toBeChecked()
 
   await page.goto('/set/demo?mode=flashcards')
   await page.getByRole('button', { name: 'Flashcard settings', exact: true }).click()
@@ -17,9 +17,9 @@ test('global Smart Review changes supersede local overrides in both flashcard vi
 
   await page.goto('/settings')
   await toggle.click()
-  await expect(toggle).toHaveText('Off')
+  await expect(toggle).not.toBeChecked()
   await toggle.click()
-  await expect(toggle).toHaveText('On')
+  await expect(toggle).toBeChecked()
 
   for (const path of ['/set/demo?mode=flashcards', '/set/demo-flashcards']) {
     await page.goto(path)

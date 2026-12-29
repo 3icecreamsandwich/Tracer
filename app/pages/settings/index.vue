@@ -27,7 +27,8 @@
                 </AppButton>
             </div>
 
-            <div class="tracer-panel mt-4 grid gap-5 p-4 sm:p-5">
+            <div class="settings-card tracer-panel">
+                <h2>{{ t("settings.account") }}</h2>
                 <ProfileSettings
                     v-model:profile="profile"
                     v-model:account-role="accountRole"
@@ -40,14 +41,9 @@
                 >
                     <div class="flex flex-wrap items-center justify-between gap-4">
                         <div>
-                            <p v-if="accountRole" class="mt-1 text-sm font-medium">
+                            <p v-if="accountRole" class="text-sm font-semibold">
                                 {{ t("settings.accountType") }}:
                                 {{ accountRoleLabel }}
-                            </p>
-                            <p
-                                class="mt-1 text-sm text-slate-600 dark:text-slate-300"
-                            >
-                                {{ accountEmail || profile?.email }}
                             </p>
                             <LoadingSpinner
                                 v-if="accountConnectionPending"
@@ -74,16 +70,10 @@
                             </p>
                         </div>
                         <div class="flex gap-2">
-                            <AppButton color="secondary"
-                                type="button"
-                                :disabled="
-                                    busy || accountConnectionPending || isWebPreview
-                                "
-                                @click="onReconnectAccount"
-                            >
-                                {{ t("settings.reconnect") }}
+                            <AppButton v-if="accountSignedOut && !isWebPreview" to="/first-run">
+                                {{ t("auth.signInEmail") }}
                             </AppButton>
-                            <AppButton
+                            <AppButton v-else
                                 type="button"
                                 :disabled="
                                     busy ||
@@ -99,6 +89,10 @@
                     </div>
                 </section>
 
+            </div>
+
+            <div class="settings-card tracer-panel">
+                <h2>{{ t("settings.preferences") }}</h2>
                 <section aria-label="Study plans">
                     <div class="flex flex-wrap items-center justify-between gap-4">
                         <div>
@@ -411,6 +405,10 @@
                 </section>
 
 
+            </div>
+
+            <div class="settings-card tracer-panel">
+                <h2 class="text-red-700 dark:text-red-400">{{ t("settings.dangerZone") }}</h2>
                 <section
                     aria-label="Reset and account controls"
                 >
@@ -425,12 +423,7 @@
                         class="flex flex-col items-start justify-between gap-3 sm:flex-row sm:items-center"
                     >
                         <div>
-                            <p
-                                class="text-sm font-medium text-slate-900 dark:text-slate-100"
-                            >
-                                {{ t("settings.resetTracer") }}
-                            </p>
-
+                            <p class="text-sm text-muted">{{ t("settings.resetDescription") }}</p>
                         </div>
                         <AppButton ui
                             type="button"
@@ -443,15 +436,10 @@
                     </div>
 
                     <div
-                        class="mt-3 flex flex-col items-start justify-between gap-3 border-t border-red-100 pt-3 sm:flex-row sm:items-center dark:border-red-950"
+                        class="mt-3 flex flex-col items-start justify-between gap-3 border-t border-default pt-3 sm:flex-row sm:items-center"
                     >
                         <div>
-                            <p
-                                class="text-sm font-medium text-slate-900 dark:text-slate-100"
-                            >
-                                {{ t("settings.deleteAccount") }}
-                            </p>
-
+                            <p class="text-sm text-muted">{{ t("settings.deleteAccountDescription") }}</p>
                         </div>
                         <AppButton ui
                             type="button"
@@ -673,7 +661,8 @@ import {
   initializeConnectionStatuses,
   refreshNetworkConnectionStatuses,
   resetConnectionStatusCache,
-  setAccountConnectionOnline,
+  installConnectionStatusListeners,
+  uninstallConnectionStatusListeners,
   setAccountConnectionSignedOut,
   setOpenAiCompatConnectionConfig,
   setProviderApiKeyPresence,
@@ -696,7 +685,6 @@ const { floatingChatEnabled } = useFloatingChatPreference()
 const {
   accountConnectionStatus,
   accountConnectionPending: cachedAccountConnectionPending,
-  accountIdentity,
   providerApiKeyPresence,
   providerApiKeyPresencePending,
   providerKeySyncPending,
@@ -717,7 +705,6 @@ const accountRoleLabel = computed(() => {
   if (accountRole.value === 'super') return t('settings.accountRoleSuper')
   return ''
 })
-const accountEmail = computed(() => accountIdentity.value?.email ?? '')
 const accountOnline = computed(() => accountConnectionStatus.value === 'online')
 const accountSignedOut = computed(() => accountConnectionStatus.value === 'signed_out')
 
@@ -1075,6 +1062,17 @@ async function onLanguageSelect(next: AppLanguage) {
 }
 
 onMounted(() => {
+  installConnectionStatusListeners()
+  // A temporary session refresh failure can occur without a browser online event.
+  watch(accountConnectionStatus, (status, _, onCleanup) => {
+    if (status !== 'offline' || isWebPreview.value) return
+    const retry = window.setInterval(() => {
+      if (navigator.onLine && !document.hidden && !busy.value) {
+        void refreshNetworkConnectionStatuses({ force: true })
+      }
+    }, 30_000)
+    onCleanup(() => window.clearInterval(retry))
+  }, { immediate: true })
   themeObserver = new MutationObserver(() => { if (!preferenceSaving.darkMode) darkMode.value = document.documentElement.classList.contains('dark') })
   themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] })
   ;(async () => {
@@ -1113,10 +1111,11 @@ onMounted(() => {
       void (async () => {
         try {
           await initializeConnectionStatuses()
+          // The network may have changed while Settings was closed.
+          void refreshNetworkConnectionStatuses({ force: !accountSignedOut.value && accountOnline.value !== navigator.onLine })
           const syncedSettings = await createSettingsRepo(db).get()
           defaultModelId.value = syncedSettings.defaultModelId
           fallbackModelIds.value = syncedSettings.fallbackModelIds
-          void refreshNetworkConnectionStatuses()
         } catch (e: unknown) {
           error.value = toSafeErrorMessage(e, 'Failed to load provider key status')
         }
@@ -1131,6 +1130,7 @@ onMounted(() => {
 })
 
 onBeforeUnmount(() => {
+  uninstallConnectionStatusListeners()
   themeObserver?.disconnect()
 })
 
@@ -1296,10 +1296,6 @@ async function onConfirmDeleteAccount() {
   }
 }
 
-async function onReconnectAccount() {
-  location.assign(appUrl('first-run'));
-}
-
 async function onAccountSignOut() {
   error.value = null
   busy.value = true
@@ -1316,3 +1312,19 @@ async function onAccountSignOut() {
   }
 }
 </script>
+
+<style scoped>
+.settings-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  margin-top: 16px;
+  padding: clamp(16px, 3vw, 20px);
+}
+.settings-card > h2 { font-size: 18px; font-weight: 700; }
+.settings-card > :deep(section ~ section) {
+  border-top: 1px solid var(--ui-border);
+  padding-top: 16px;
+}
+.settings-card > section :deep(h2) { font-weight: 600; }
+</style>

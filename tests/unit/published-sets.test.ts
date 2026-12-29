@@ -160,3 +160,11 @@ it('updates only existing publication content and invalidates cached catalog pag
   await listPublishedSets('', [])
   expect(mocks.rpc).toHaveBeenCalledTimes(2)
 })
+
+it('keeps small home suggestions separate from full catalog pages', async () => {
+  mocks.rpc.mockResolvedValue({ data: Array.from({ length: 5 }, (_, id) => ({ id })), error: null })
+  const suggestions = await listPublishedSets('', [], undefined, 4)
+  expect(suggestions.items).toHaveLength(4)
+  expect(mocks.rpc.mock.calls[0][1].page_size).toBe(5)
+  expect((await listPublishedSets('', [])).items).toHaveLength(5)
+})

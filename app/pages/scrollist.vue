@@ -19,6 +19,11 @@ const cards = ref<Card[]>([])
 const controller = new AbortController()
 onBeforeUnmount(() => controller.abort())
 
+function editTopics() {
+  cards.value = []
+  error.value = ""
+}
+
 function selected(topic: string) {
   return topics.value.findIndex(
     (value) => value.toLowerCase() === topic.toLowerCase(),
@@ -161,10 +166,7 @@ async function start() {
     :cards="cards"
     :owner="owner"
     :notice="error"
-    @edit="
-      cards = []
-      error = ''
-    "
+    @edit="editTopics"
   />
 </template>
 

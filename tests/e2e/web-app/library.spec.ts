@@ -144,7 +144,12 @@ test('inline study updates Insights and manual tips refresh returns new suggesti
   await expect(page.locator('article').filter({ hasText: 'Questions answered' })).toContainText('1')
   await expect(page.locator('article').filter({ hasText: 'Accuracy' }).first()).toContainText('100%')
   await expect(page.locator('article').filter({ hasText: 'Sessions' })).toContainText('1')
-  await expect(page.getByRole('heading', { name: 'Recent study' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Recent studying', exact: true })).toBeVisible()
+  const panels = page.locator('.dashboard-lists > section')
+  await expect(panels).toHaveCount(2)
+  expect(await panels.evaluateAll(nodes => nodes.map(node => getComputedStyle(node).minHeight))).toEqual(['344px', '344px'])
+  expect(await panels.first().evaluate(node => node.clientHeight)).toBe(await panels.last().evaluate(node => node.clientHeight))
+  await expect(page.locator('[aria-labelledby="tips-title"] li').first()).toHaveCSS('align-items', 'center')
 
   await context.route('**/api/ai/requests', route => route.fulfill({
     contentType: 'text/event-stream',
@@ -184,6 +189,8 @@ test('Insights overview uses one seven-day window without hiding older history',
       json: route.request().method() === 'GET' ? [
         makeSession('weekly-new', 'inside-set', dayStart(1), 1, 2),
         makeSession('weekly-edge', 'outside-set', dayStart(6), 3, 3),
+        makeSession('older-a', 'outside-set', dayStart(8), 1, 2),
+        makeSession('older-b', 'outside-set', dayStart(9), 1, 2),
         makeSession('weekly-old', 'inside-set', dayStart(6) - 1, 8, 8, 'match'),
       ] : [],
     }))
@@ -198,6 +205,12 @@ test('Insights overview uses one seven-day window without hiding older history',
   await expect(overview.getByText('in the past week')).toHaveCount(0)
   await overview.getByRole('button', { name: 'Metrics time range' }).hover()
   await expect(overview.getByRole('tooltip')).toHaveText('Metrics are determined from data during the past week.')
+  const recent = page.getByRole('region', { name: 'Recent studying' })
+  await expect(recent.getByRole('listitem')).toHaveCount(5)
+  expect(await recent.evaluate(panel => {
+    const bottom = panel.querySelector('li:last-child')!.getBoundingClientRect().bottom
+    return bottom - panel.getBoundingClientRect().top
+  })).toBe(344)
   await expect(metric('Accuracy')).toHaveText('80%')
   await expect(metric('Accuracy')).toHaveClass(/metric-positive/)
   await expect(metric('Questions answered')).toHaveText('5')
@@ -662,6 +675,29 @@ test('a fresh device opens and edits cloud sets without the original local datab
   } finally { await otherContext.close() }
 })
 
+test('settings groups controls and restores a saved session after going offline', async ({ context, page }) => {
+  await signInFixture(context, page)
+  await page.goto('settings')
+  const cards = page.locator('.settings-card')
+  await expect(cards.locator(':scope > h2')).toHaveText(['Account', 'Preferences', 'Danger zone'])
+  await expect(cards.first().getByText('Connected', { exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Reconnect', exact: true })).toHaveCount(0)
+  await expect(cards.nth(1).getByRole('switch', { name: 'Dark mode' })).toBeVisible()
+  await expect(cards.nth(1).getByRole('region', { name: 'AI', exact: true })).toHaveCSS('border-top-width', '1px')
+  await cards.last().getByRole('button', { name: 'Delete local data' }).click()
+  const confirm = page.getByRole('dialog', { name: 'Delete local data' })
+  await expect(confirm).toContainText('Your cloud data stays intact.')
+  await confirm.getByRole('button', { name: 'Cancel' }).click()
+  await context.setOffline(true)
+  await expect(cards.first().getByText(/Offline/)).toBeVisible()
+  await expect(cards.last().getByRole('button', { name: 'Delete account' })).toBeDisabled()
+  await context.setOffline(false)
+  await expect(cards.first().getByText('Connected', { exact: true })).toBeVisible()
+  await expect(cards.last().getByRole('button', { name: 'Delete account' })).toBeEnabled()
+  await page.setViewportSize({ width: 320, height: 700 })
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320)
+})
+
 test('settings stay usable during slow profile reads and preference saves', async ({ context, page }) => {
   await signInFixture(context, page)
   let releaseProfile!: () => void
@@ -690,7 +726,7 @@ test('settings stay usable during slow profile reads and preference saves', asyn
   try {
     await page.goto('settings')
     await expect.poll(() => profileRequests).toBe(1)
-    const smart = page.getByRole('switch', { name: 'Flashcards · Smart Review', exact: true })
+    const smart = page.getByRole('switch', { name: 'Smart Review', exact: true })
     const chat = page.getByRole('switch', { name: 'Page chat button', exact: true })
     await expect(smart).toBeEnabled()
     await smart.click()
@@ -724,7 +760,7 @@ test('settings stay usable during slow profile reads and preference saves', asyn
 test('failed preference saves restore the previous toggle state', async ({ context, page }) => {
   const cloud = await signInFixture(context, page)
   await page.goto('settings')
-  const smart = page.getByRole('switch', { name: 'Flashcards · Smart Review', exact: true })
+  const smart = page.getByRole('switch', { name: 'Smart Review', exact: true })
   await expect(smart).not.toBeChecked()
   cloud.failWrites(true)
   await smart.click()

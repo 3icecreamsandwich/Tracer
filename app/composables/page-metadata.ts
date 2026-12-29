@@ -35,7 +35,7 @@ export function getPageTitleFallback(path: string) {
   const exact = STATIC_PAGE_TITLES[path]
   if (exact) return exact
   if (/^\/teacher\/classes\/[^/]+\/manage$/.test(path)) return 'Manage Class'
-  if (/^\/teacher\/classes\/[^/]+\/assign$/.test(path)) return 'Assign Material'
+  if (/^\/teacher\/classes\/[^/]+\/assign$/.test(path)) return 'Assign Materials'
   if (/^\/teacher\/classes\/[^/]+$/.test(path)) return 'Class'
   if (/^\/student\/classes\/[^/]+$/.test(path)) return 'Class'
   if (/^\/study-guide\/[^/]+$/.test(path)) return 'Study Guide'

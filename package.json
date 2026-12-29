@@ -36,23 +36,23 @@
     "@supabase/supabase-js": "2.116.0",
     "@tesseract.js-data/eng": "^1.0.0",
     "ai": "^7.0.99",
-    "katex": "^0.18.2",
+    "katex": "^0.19.1",
     "markdown-it": "15.0.3",
     "nuxt": "^4.5.2",
     "ollama-ai-provider-v2": "^4.0.1",
     "pdfjs-dist": "^6.3.289",
-    "sql.js": "1.14.2",
+    "sql.js": "1.17.0",
     "tesseract.js": "^7.0.0",
-    "vue": "3.5.42",
+    "vue": "3.5.47",
     "zod": "4.6.6"
   },
   "devDependencies": {
     "@electric-sql/pglite": "0.5.12",
     "@playwright/test": "^1.63.0",
     "@types/markdown-it": "^14.2.0",
-    "@types/sql.js": "1.4.11",
-    "autoprefixer": "^10.5.5",
-    "postcss": "^8.5.28",
+    "@types/sql.js": "1.16.1",
+    "autoprefixer": "^10.7.1",
+    "postcss": "^8.5.35",
     "tailwindcss": "^4",
     "typescript": "~5.9.3",
     "vitest": "4.1.11",
@@ -63,7 +63,8 @@
     "tar": "7.5.22",
     "shell-quote": "1.11.0",
     "simple-git": "4.0.1",
-    "@simple-git/argv-parser": "2.0.1"
+    "@simple-git/argv-parser": "2.0.1",
+    "vue": "3.5.47"
   },
   "patchedDependencies": {
     "zod@4.6.6": "patches/zod@4.6.6.patch"

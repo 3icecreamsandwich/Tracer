@@ -9,7 +9,7 @@
           <div v-else class="min-w-0 flex-1">
               <div class="flex flex-wrap items-center gap-2">
                   <p
-                      class="truncate text-sm font-semibold text-slate-900 dark:text-slate-50"
+                      class="truncate text-base font-semibold text-slate-900 dark:text-slate-50"
                   >
                       {{ profile?.name ?? t("common.user") }}
                   </p>
@@ -29,7 +29,7 @@
               <p
                   class="truncate text-sm text-slate-600 dark:text-slate-300"
               >
-                  {{ profile?.email ?? "" }}
+                  {{ accountIdentity?.email || profile?.email || "" }}
               </p>
               <p
                   v-if="savedUsername"
