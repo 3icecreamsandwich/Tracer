@@ -675,6 +675,29 @@ test('a fresh device opens and edits cloud sets without the original local datab
   } finally { await otherContext.close() }
 })
 
+test('settings groups controls and restores a saved session after going offline', async ({ context, page }) => {
+  await signInFixture(context, page)
+  await page.goto('settings')
+  const cards = page.locator('.settings-card')
+  await expect(cards.locator(':scope > h2')).toHaveText(['Account', 'Preferences', 'Danger zone'])
+  await expect(cards.first().getByText('Connected', { exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Reconnect', exact: true })).toHaveCount(0)
+  await expect(cards.nth(1).getByRole('switch', { name: 'Dark mode' })).toBeVisible()
+  await expect(cards.nth(1).getByRole('region', { name: 'AI', exact: true })).toHaveCSS('border-top-width', '1px')
+  await cards.last().getByRole('button', { name: 'Delete local data' }).click()
+  const confirm = page.getByRole('dialog', { name: 'Delete local data' })
+  await expect(confirm).toContainText('Your cloud data stays intact.')
+  await confirm.getByRole('button', { name: 'Cancel' }).click()
+  await context.setOffline(true)
+  await expect(cards.first().getByText(/Offline/)).toBeVisible()
+  await expect(cards.last().getByRole('button', { name: 'Delete account' })).toBeDisabled()
+  await context.setOffline(false)
+  await expect(cards.first().getByText('Connected', { exact: true })).toBeVisible()
+  await expect(cards.last().getByRole('button', { name: 'Delete account' })).toBeEnabled()
+  await page.setViewportSize({ width: 320, height: 700 })
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320)
+})
+
 test('settings stay usable during slow profile reads and preference saves', async ({ context, page }) => {
   await signInFixture(context, page)
   let releaseProfile!: () => void
@@ -703,7 +726,7 @@ test('settings stay usable during slow profile reads and preference saves', asyn
   try {
     await page.goto('settings')
     await expect.poll(() => profileRequests).toBe(1)
-    const smart = page.getByRole('switch', { name: 'Flashcards · Smart Review', exact: true })
+    const smart = page.getByRole('switch', { name: 'Smart Review', exact: true })
     const chat = page.getByRole('switch', { name: 'Page chat button', exact: true })
     await expect(smart).toBeEnabled()
     await smart.click()
@@ -737,7 +760,7 @@ test('settings stay usable during slow profile reads and preference saves', asyn
 test('failed preference saves restore the previous toggle state', async ({ context, page }) => {
   const cloud = await signInFixture(context, page)
   await page.goto('settings')
-  const smart = page.getByRole('switch', { name: 'Flashcards · Smart Review', exact: true })
+  const smart = page.getByRole('switch', { name: 'Smart Review', exact: true })
   await expect(smart).not.toBeChecked()
   cloud.failWrites(true)
   await smart.click()
