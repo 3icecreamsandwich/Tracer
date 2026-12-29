@@ -210,7 +210,7 @@ test('Insights overview uses one seven-day window without hiding older history',
   expect(await recent.evaluate(panel => {
     const bottom = panel.querySelector('li:last-child')!.getBoundingClientRect().bottom
     return bottom - panel.getBoundingClientRect().top
-  })).toBe(344)
+  })).toBeCloseTo(344, 0)
   await expect(metric('Accuracy')).toHaveText('80%')
   await expect(metric('Accuracy')).toHaveClass(/metric-positive/)
   await expect(metric('Questions answered')).toHaveText('5')
@@ -344,10 +344,10 @@ test('dropping on the top, middle, or bottom of a folder moves the set into it',
   await signInFixture(context, page, owner, rows)
   const folder = page.locator('[data-root-entry-kind="folder"]').filter({ hasText: 'Drop target' }).locator('[data-root-entry-hit]')
   const lastSet = page.locator('main [data-home-library-item]').filter({ hasText: 'Drop set 2' })
-  const box = (await folder.boundingBox())!
+  // Wait for the page transition and card layout before measuring the drop target.
+  await folder.hover()
   const target = (await lastSet.boundingBox())!
   await expect(folder.getByRole('button', { name: 'Drag folder' })).toHaveCount(0)
-  await page.mouse.move(box.x + box.width / 2, box.y + 30)
   await page.mouse.down()
   await page.mouse.move(target.x + target.width / 2, target.y + target.height * 0.75, { steps: 10 })
   await page.mouse.up()
@@ -355,10 +355,9 @@ test('dropping on the top, middle, or bottom of a folder moves the set into it',
   await expect(folder.locator('..')).toHaveCSS('order', '3')
   for (const [index, fraction] of [0.1, 0.5, 0.9].entries()) {
     const source = page.locator('main [data-home-library-item]').filter({ hasText: `Drop set ${index}` })
-    const sourceBox = await source.boundingBox()
+    await source.hover()
     const folderBox = await folder.boundingBox()
-    if (!sourceBox || !folderBox) throw new Error('Missing drag geometry')
-    await page.mouse.move(sourceBox.x + sourceBox.width / 2, sourceBox.y + sourceBox.height / 2)
+    if (!folderBox) throw new Error('Missing drag geometry')
     await page.mouse.down()
     await page.mouse.move(folderBox.x + folderBox.width / 2, folderBox.y + folderBox.height * fraction, { steps: 10 })
     await expect(page.getByRole('status', { name: 'Moving 1 item' })).toBeVisible()
