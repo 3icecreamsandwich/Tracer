@@ -10,7 +10,7 @@ export default defineNuxtConfig({
       meta: [{ name: 'viewport', content: 'width=device-width, initial-scale=1, viewport-fit=cover' }],
       // Keep this in the initial document head. Browsers often do not refresh a
       // favicon that is added only after the client-side app hydrates.
-      link: [{ rel: 'icon', type: 'image/png', sizes: '32x32', href: '/tracer-favicon.png' }],
+      link: [{ rel: 'icon', type: 'image/svg+xml', sizes: 'any', href: '/tracer-favicon.svg' }],
     }
   },
   runtimeConfig: {
@@ -22,7 +22,7 @@ export default defineNuxtConfig({
     webAiCompatibleOrigin: process.env.NUXT_WEB_AI_COMPATIBLE_ORIGIN || '',
   },
   nitro: {
-    compressPublicAssets: true,
+
     ...(process.env.TRACER_CLOUDFLARE === '1' ? { preset: 'cloudflare-module', output: { dir: '.output-cloudflare' }, cloudflare: { deployConfig: false } } : {}),
   },
   compatibilityDate: '2026-07-10',

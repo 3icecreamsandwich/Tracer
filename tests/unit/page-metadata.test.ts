@@ -4,13 +4,13 @@ import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 
 describe('page metadata', () => {
-  it('ships a PNG favicon in the initial Nuxt document head', () => {
+  it('ships an SVG favicon in the initial Nuxt document head', () => {
     const config = readFileSync(fileURLToPath(new URL('../../nuxt.config.ts', import.meta.url)), 'utf8')
-    const favicon = readFileSync(fileURLToPath(new URL('../../public/tracer-favicon.png', import.meta.url)))
+    const favicon = readFileSync(fileURLToPath(new URL('../../public/tracer-favicon.svg', import.meta.url)))
     expect(config).toContain("rel: 'icon'")
-    expect(config).toContain("type: 'image/png'")
-    expect(config).toContain("href: '/tracer-favicon.png'")
-    expect(favicon.subarray(1, 4).toString()).toBe('PNG')
+    expect(config).toContain("type: 'image/svg+xml'")
+    expect(config).toContain("href: '/tracer-favicon.svg'")
+    expect(favicon.toString('utf8').trimStart()).toMatch(/^<svg\b/)
   })
 
   it.each([

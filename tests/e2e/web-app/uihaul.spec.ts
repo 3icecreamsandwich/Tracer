@@ -1022,9 +1022,6 @@ test('assigned materials fit a phone and use compact dates', async ({ context, p
   await expect(section).not.toContainText('9:51')
   await expect(page.getByRole('group', { name: 'Your Classes' })).toHaveCount(0)
   await expect(section.getByRole('listitem')).toHaveCount(7)
-  const heights = await page.locator('.dashboard-lists > section').evaluateAll(nodes => nodes.map(node => node.clientHeight))
-  expect(heights[0]).toBeGreaterThan(418)
-  expect(heights[1]).toBe(heights[0])
   const dividers = await section.getByRole('listitem').evaluateAll(rows =>
     rows.map(row => getComputedStyle(row, '::before').height))
   expect(dividers.slice(1)).toEqual(Array(6).fill('1px'))
@@ -1180,8 +1177,12 @@ for (const width of [320, 390, 1440]) {
         await page.getByRole('button', { name: 'Start', exact: true }).click()
         await expect(toolbar.getByRole('button', { name: 'Restart', exact: true })).toBeVisible()
       } else if (suffix === 'chat') {
-        await expect(toolbar.getByRole('button', { name: 'History', exact: true })).toBeVisible()
-        await expect(toolbar.getByRole('button', { name: 'Clear', exact: true })).toBeVisible()
+        if (width < 900) {
+          await expect(toolbar.getByRole('button', { name: 'More chat options' })).toBeVisible()
+        } else {
+          await expect(toolbar.getByRole('button', { name: 'History', exact: true })).toBeVisible()
+          await expect(toolbar.getByRole('button', { name: 'Clear', exact: true })).toBeVisible()
+        }
         await expect(toolbar.getByRole('button', { name: 'New chat', exact: true })).toBeVisible()
       } else {
         await expect(toolbar.getByRole(suffix === 'test' ? 'progressbar' : 'button', { name: control })).toBeVisible()

@@ -6,6 +6,7 @@ for (const method of ['email', '@handle', 'handle', 'signup', 'recovery'] as con
     await context.addInitScript(() => { (window as any).turnstile = { render: (_element: unknown, options: any) => { queueMicrotask(() => options.callback('fixture-captcha')); return 'fixture' }, remove: () => {}, reset: () => {} } })
     const id = '00000000-0000-4000-8000-000000000001'
     const user = { id, email: 'fixture@example.invalid', aud: 'authenticated', role: 'authenticated', app_metadata: { provider: 'email' }, user_metadata: { full_name: 'Fixture User' }, created_at: '2026-01-01T00:00:00Z' }
+    const identifier = method === '@handle' ? '@fixture_user' : method === 'handle' ? 'fixture_user' : user.email
     const expires = Math.floor(Date.now() / 1000) + 3600
     const access_token = `${Buffer.from('{}').toString('base64url')}.${Buffer.from(JSON.stringify({ sub: id, exp: expires, role: 'authenticated' })).toString('base64url')}.fixture`
     const session = { access_token, refresh_token: 'fixture-refresh', expires_in: 3600, expires_at: expires, token_type: 'bearer', user }
@@ -41,7 +42,6 @@ for (const method of ['email', '@handle', 'handle', 'signup', 'recovery'] as con
         await page.getByRole('checkbox').nth(1).click()
         await page.getByLabel('Name', { exact: true }).fill('Fixture User')
       }
-      const identifier = method === '@handle' ? '@fixture_user' : method === 'handle' ? 'fixture_user' : user.email
       await page.getByLabel(method === 'signup' ? 'Email' : 'Email or handle', { exact: true }).fill(identifier)
       await page.getByLabel('Password', { exact: true }).fill('fixture-password')
       await page.getByRole('button', { name: method === 'signup' ? 'Let’s go!' : 'Sign in', exact: true }).click()

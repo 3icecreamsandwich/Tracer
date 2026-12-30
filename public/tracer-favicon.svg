@@ -1,0 +1,136 @@
+<svg
+  width="1044"
+  height="891"
+  viewBox="0 0 1044 891"
+  fill="none"
+  xmlns="http://www.w3.org/2000/svg"
+  xmlns:xlink="http://www.w3.org/1999/xlink"
+>
+<g transform="translate(-15.66 -13.365) scale(1.03)">
+<rect
+      width="314.014"
+      height="588.851"
+      rx="46"
+      transform="matrix(0.707107 0.707107 -0.699897 0.714244 821.135 248)"
+      fill="#FED36E"
+    />
+<rect
+      width="314.014"
+      height="588.851"
+      rx="46"
+      transform="matrix(0.707107 0.707107 -0.699897 0.714244 821.135 248)"
+      fill="url(#pattern0_821_89)"
+    />
+<g opacity="0.9">
+<rect
+        width="318.943"
+        height="607.403"
+        rx="46"
+        transform="matrix(0.936994 -0.349345 0.343793 0.939046 0 238.421)"
+        fill="#FF4545"
+      />
+<rect
+        width="318.943"
+        height="607.403"
+        rx="46"
+        transform="matrix(0.936994 -0.349345 0.343793 0.939046 0 238.421)"
+        fill="url(#pattern1_821_89)"
+        fill-opacity="0.8"
+      />
+</g>
+<rect
+      width="454.837"
+      height="790.601"
+      rx="46"
+      transform="matrix(0.982996 0.183624 -0.187117 0.982338 361.935 0)"
+      fill="#FF7636"
+    />
+<g filter="url(#filter0_d_821_89)">
+<path
+        d="M365.581 571.004C384.986 494.412 407.828 426.284 434.107 366.621C460.782 306.415 486.343 252.678 510.791 205.412C454.963 195.236 406.033 187.677 364.002 182.737L404.766 93.0432C505.668 98.4947 623.182 118.223 757.308 152.228L721.717 257.89C648.323 237.216 585.006 221.114 531.765 209.586L594.939 255.537C551.516 337.621 514.723 428.182 484.559 527.221C474.056 560.301 463.445 596.548 452.725 635.965L365.581 571.004Z"
+        fill="#FFCC00"
+      />
+</g>
+</g>
+<defs>
+<filter
+      id="filter0_d_821_89"
+      x="361.002"
+      y="93.043"
+      width="399.307"
+      height="553.922"
+      filterUnits="userSpaceOnUse"
+      color-interpolation-filters="sRGB"
+    >
+<feFlood flood-opacity="0" result="BackgroundImageFix" />
+<feColorMatrix
+        in="SourceAlpha"
+        type="matrix"
+        values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 127 0"
+        result="hardAlpha"
+      />
+<feOffset dy="8" />
+<feGaussianBlur stdDeviation="1.5" />
+<feComposite in2="hardAlpha" operator="out" />
+<feColorMatrix
+        type="matrix"
+        values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0.25 0"
+      />
+<feBlend
+        mode="normal"
+        in2="BackgroundImageFix"
+        result="effect1_dropShadow_821_89"
+      />
+<feBlend
+        mode="normal"
+        in="SourceGraphic"
+        in2="effect1_dropShadow_821_89"
+        result="shape"
+      />
+</filter>
+<pattern
+      id="pattern0_821_89"
+      patternUnits="userSpaceOnUse"
+      patternTransform="matrix(104.55 0 0 246.16 279.164 435.001)"
+      preserveAspectRatio="none"
+      viewBox="0 0 123 289.6"
+      width="1"
+      height="1"
+    >
+<use xlink:href="#pattern0_821_89_inner" transform="translate(0 -289.6)" />
+<use xlink:href="#pattern0_821_89_inner" transform="translate(61.5 -144.8)" />
+<g id="pattern0_821_89_inner">
+<rect width="41" height="181" rx="16" fill="#FFCC00" />
+</g>
+<use xlink:href="#pattern0_821_89_inner" transform="translate(61.5 144.8)" />
+</pattern><pattern
+      id="pattern1_821_89"
+      patternUnits="userSpaceOnUse"
+      patternTransform="matrix(254.959 0 0 115.89 106.497 250.727)"
+      preserveAspectRatio="none"
+      viewBox="6.62735 6.62737 339.945 154.521"
+      width="1"
+      height="1"
+    >
+<use xlink:href="#pattern1_821_89_inner" transform="translate(0 -154.521)" />
+<use
+        xlink:href="#pattern1_821_89_inner"
+        transform="translate(169.973 -77.2603)"
+      />
+<g id="pattern1_821_89_inner">
+<rect
+          x="154.521"
+          y="28.7153"
+          width="177.916"
+          height="40.6095"
+          rx="16"
+          transform="rotate(135 154.521 28.7153)"
+          fill="#FF292A"
+        />
+</g>
+<use
+        xlink:href="#pattern1_821_89_inner"
+        transform="translate(169.973 77.2603)"
+      />
+</pattern></defs>
+</svg>

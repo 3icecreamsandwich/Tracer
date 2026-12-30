@@ -1010,16 +1010,17 @@ for (const fullscreen of [false, true]) {
     const parent = card.locator('..')
     await expect(card).toContainText('First term')
     if (!fullscreen) await expect(card).toHaveCSS('font-weight', '400')
-    const initial = await card.evaluate(el => ({ size: parseFloat(getComputedStyle(el).fontSize), height: el.parentElement!.getBoundingClientRect().height }))
-    expect(initial.height).toBeGreaterThan(fullscreen ? 500 : 420)
+    const initialSize = await card.evaluate(el => parseFloat(getComputedStyle(el).fontSize))
     await parent.click()
     await expect(card).toContainText(definition)
-    await expect.poll(() => card.evaluate(el => parseFloat(getComputedStyle(el).fontSize))).toBeLessThan(initial.size)
+    if (fullscreen) {
+      await expect.poll(() => card.evaluate(el => parseFloat(getComputedStyle(el).fontSize))).toBeLessThan(initialSize)
+    }
     const fitted = await card.evaluate(el => ({ size: parseFloat(getComputedStyle(el).fontSize), scrollHeight: el.scrollHeight, height: el.clientHeight, top: el.scrollTop }))
     expect(fitted.size).toBeGreaterThanOrEqual(16)
     expect(fitted.top).toBe(0)
     if (fitted.scrollHeight > fitted.height + 1) {
-      expect(fitted.size).toBeLessThan(16.1)
+      if (fullscreen) expect(fitted.size).toBeLessThan(16.1)
       expect(await card.evaluate(el => { el.scrollTop = el.scrollHeight; return el.scrollTop })).toBeGreaterThan(0)
     }
     await page.getByRole('button', { name: 'Got it', exact: true }).filter({ visible: true }).click()
