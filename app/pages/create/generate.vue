@@ -16,14 +16,14 @@
 
         <div class="shrink-0 flex flex-wrap items-center justify-end gap-2">
           <AppButton
-            v-if="canLinkFolder"
+            v-if="canLinkFolder" color="secondary"
             type="button"
             :disabled="operationBusy || ingestBusy"
             @click="onLinkFolder"
           >
-            {{ t('create.linkFolder') }}
+            <MobileActionLabel icon="folder">{{ t('create.linkFolder') }}</MobileActionLabel>
           </AppButton>
-          <AppButton ui variant="solid"
+          <AppButton ui variant="solid" color="primary" class="generate-submit"
             type="button"
 
             :disabled="generateDisabled"

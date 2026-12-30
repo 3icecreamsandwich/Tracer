@@ -2,20 +2,20 @@
   <section
       :aria-label="t('settings.profile')"
   >
-      <div class="flex items-center gap-4">
+      <div class="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-3 sm:flex sm:gap-4">
           <AvatarPicker :name="profile?.name || t('common.user')" />
 
-          <LoadingSpinner v-if="localSettingsPending" size="sm" />
-          <div v-else class="min-w-0 flex-1">
+          <LoadingSpinner v-if="localSettingsPending" size="sm" class="col-span-2 row-start-2" />
+          <div v-else class="col-span-2 row-start-2 min-w-0 flex-1">
               <div class="flex flex-wrap items-center gap-2">
                   <p
-                      class="truncate text-base font-semibold text-slate-900 dark:text-slate-50"
+                      class="wrap-anywhere sm:truncate text-base font-semibold text-slate-900 dark:text-slate-50"
                   >
                       {{ profile?.name ?? t("common.user") }}
                   </p>
                   <span
                       v-if="superAccount"
-                      class="relative top-0.5 inline-flex items-center gap-1.5 rounded-full border border-amber-300 bg-amber-100 px-2.5 py-1 text-xs font-bold text-amber-900 dark:border-amber-500/50 dark:bg-amber-400/20 dark:text-amber-200"
+                      class="relative sm:top-0.5 inline-flex items-center gap-1.5 rounded-full border border-amber-300 bg-amber-100 px-2.5 py-1 text-xs font-bold text-amber-900 dark:border-amber-500/50 dark:bg-amber-400/20 dark:text-amber-200"
                       title="Tracer developer"
                   >
                       <AppIcon
@@ -27,13 +27,13 @@
                   </span>
               </div>
               <p
-                  class="truncate text-sm text-slate-600 dark:text-slate-300"
+                  class="wrap-anywhere sm:truncate text-sm text-slate-600 dark:text-slate-300"
               >
                   {{ accountIdentity?.email || profile?.email || "" }}
               </p>
               <p
                   v-if="savedUsername"
-                  class="truncate text-sm text-slate-500 dark:text-slate-400"
+                  class="wrap-anywhere sm:truncate text-sm text-slate-500 dark:text-slate-400"
               >
                   @{{ savedUsername }}
               </p>
@@ -41,7 +41,7 @@
           <AppButton ui
               v-if="!isWebPreview && accountOnline && profileIdentityReady"
               type="button"
-              class="ms-auto inline-flex h-9 w-9 shrink-0 items-center justify-center border border-slate-200 text-slate-700 shadow-sm hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-900"
+              class="col-start-2 row-start-1 ms-auto inline-flex h-9 w-9 shrink-0 items-center justify-center border border-slate-200 text-slate-700 shadow-sm hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-900"
               aria-label="Edit profile"
               title="Edit profile"
               :aria-expanded="profileEditing"

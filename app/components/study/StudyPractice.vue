@@ -133,7 +133,7 @@
       <template v-else>
         <StudyProgressSegments
           v-if="fullscreen"
-          :label="t('set.practice')"
+          :label="t('set.learn')"
           :current="
             learnQuestions.findIndex(
               (question) => question.id === learnCurrentQuestion?.id,
@@ -463,9 +463,6 @@ const {
   animation: slideLeft 0.25s ease-in-out;
 }
 
-.study-panel--practice:not(:has(.tracer-menu)) {
-  overflow: hidden;
-}
 @media (max-width: 639px) {
   .tracer-practice-choice {
     padding-inline: 0.75rem;

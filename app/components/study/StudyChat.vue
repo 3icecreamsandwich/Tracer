@@ -13,44 +13,40 @@
         </div>
       </div>
       <Teleport :to="headerTarget || 'body'" :disabled="!headerTarget">
-        <div class="study-mode-tools flex flex-wrap items-center gap-2">
+        <div class="study-mode-tools flex flex-wrap items-center gap-2" :class="{ 'fullscreen-chat-tools': fullscreen }">
           <AppButton
             color="secondary"
-            class="h-11"
-            :class="{ 'chat-toolbar-button': fullscreen }"
+            class="h-11 chat-toolbar-button"
             :aria-label="t('chat.history')"
             :title="t('chat.history')"
-            :disabled="chatBusy || chatSaveBusy || !set || isWebPreview"
+            :disabled="historyDisabled"
             @click="openChatHistory"
             size="md"
           >
             <RotateCcwClock
-              v-if="fullscreen"
               :size="19"
               class="chat-toolbar-icon"
               aria-hidden="true"
             />
-            <span :class="{ 'chat-toolbar-label': fullscreen }">{{
+            <span class="chat-toolbar-label">{{
               t("chat.history")
             }}</span>
           </AppButton>
           <AppButton
             color="secondary"
-            class="h-11"
-            :class="{ 'chat-toolbar-button': fullscreen }"
+            class="h-11 chat-toolbar-button"
             :aria-label="t('common.clear')"
             :title="t('common.clear')"
-            :disabled="chatBusy || chatSaveBusy || chatMessages.length === 0"
+            :disabled="clearDisabled"
             @click="clearCurrentChat"
             size="md"
           >
             <Eraser
-              v-if="fullscreen"
               :size="19"
               class="chat-toolbar-icon"
               aria-hidden="true"
             />
-            <span :class="{ 'chat-toolbar-label': fullscreen }">{{
+            <span class="chat-toolbar-label">{{
               t("common.clear")
             }}</span>
           </AppButton>
@@ -64,6 +60,19 @@
           >
             <AppIcon name="plus" :size="20" />
           </AppButton>
+          <UDropdownMenu
+            v-if="fullscreen"
+            :content="{ align: 'end', sideOffset: 6 }"
+            :ui="{ content: 'min-w-40', item: 'min-h-11 px-3' }"
+            :items="[
+              { label: t('chat.history'), disabled: historyDisabled, onSelect: () => openChatHistory() },
+              { label: t('common.clear'), disabled: clearDisabled, onSelect: () => clearCurrentChat() },
+            ]"
+          >
+            <AppButton color="secondary" class="chat-more size-11" type="button" aria-label="More chat options">
+              <Ellipsis :size="20" aria-hidden="true" />
+            </AppButton>
+          </UDropdownMenu>
           <AppButton
             v-if="!fullscreen && set"
             color="secondary"
@@ -250,6 +259,7 @@
 </template>
 
 <script setup lang="ts">
+import Ellipsis from "@lucide/vue/dist/esm/icons/ellipsis.mjs"
 import Eraser from "@lucide/vue/dist/esm/icons/eraser.mjs"
 import RotateCcwClock from "@lucide/vue/dist/esm/icons/rotate-ccw-clock.mjs"
 import { useAppLanguage } from "~/composables/language"
@@ -290,11 +300,12 @@ const {
   set,
   startNewChat,
 } = props.view
+const historyDisabled = computed(() => chatBusy.value || chatSaveBusy.value || !set.value || isWebPreview.value)
+const clearDisabled = computed(() => chatBusy.value || chatSaveBusy.value || chatMessages.value.length === 0)
 </script>
 
 <style scoped>
 .study-panel--chat {
-  height: clamp(440px, 65vh, 720px);
   min-height: 0;
   max-height: none;
   overflow: visible;
@@ -307,18 +318,15 @@ const {
   min-height: 0;
   max-height: none;
 }
-@media (max-width: 639px) {
-  .study-panel--chat {
-    height: calc(100dvh - 14.5rem);
-    min-height: 324px;
-  }
-}
+.chat-more,
 .chat-toolbar-icon {
   display: none;
 }
-@media (max-width: 680px) {
+@media (max-width: 767px) {
+  .fullscreen-chat-tools .chat-toolbar-button { display: none; }
+  .fullscreen-chat-tools .chat-more { display: inline-flex; }
   .chat-toolbar-button {
-    width: 36px;
+    width: 44px;
     justify-content: center;
     padding-inline: 0;
   }

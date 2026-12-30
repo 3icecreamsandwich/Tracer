@@ -126,16 +126,18 @@
             </form>
         </section>
 
-        <AppButton native
-            ref="triggerEl"
-            type="button"
-            class="tracer-chat-control fixed bottom-6 right-6 z-[70] inline-flex h-12 w-12 items-center justify-center border border-slate-300 bg-white shadow-lg shadow-slate-900/15 transition-colors hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 focus-visible:ring-offset-2 dark:border-slate-700 dark:bg-slate-950 dark:hover:bg-slate-900 dark:focus-visible:ring-offset-slate-950"
-            :aria-expanded="panelOpen"
-            aria-label="Chat with Tracer"
-            @click="togglePanel"
-        >
-            <MessageSquare :size="20" aria-hidden="true" />
-        </AppButton>
+        <Teleport :key="docked ? 'dock' : 'floating'" defer to="#mobile-study-assistant" :disabled="!docked">
+            <AppButton native
+                ref="triggerEl"
+                type="button"
+                class="tracer-chat-control fixed bottom-6 right-6 z-[70] inline-flex h-12 w-12 items-center justify-center border border-slate-300 bg-white shadow-lg shadow-slate-900/15 transition-colors hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 focus-visible:ring-offset-2 dark:border-slate-700 dark:bg-slate-950 dark:hover:bg-slate-900 dark:focus-visible:ring-offset-slate-950"
+                :aria-expanded="panelOpen"
+                aria-label="Chat with Tracer"
+                @click="togglePanel"
+            >
+                <component :is="docked ? Sparkles : MessageSquare" :size="20" aria-hidden="true" />
+            </AppButton>
+        </Teleport>
     </div>
 </template>
 
@@ -143,6 +145,7 @@
 import { useAppLanguage } from "~/composables/language";
 import X from "@lucide/vue/dist/esm/icons/x.mjs";
 import ArrowUp from "@lucide/vue/dist/esm/icons/arrow-up.mjs";
+import Sparkles from "@lucide/vue/dist/esm/icons/sparkles.mjs";
 import MessageSquare from "@lucide/vue/dist/esm/icons/message-square.mjs";
 import { isWebPreviewRuntime } from "~/composables/platform/web";
 import type { ChatMessage } from "~/composables/ai/chat";
@@ -151,6 +154,7 @@ import { createSettingsRepo, useTracerDb } from "~/composables/db";
 import { useFloatingChatPreference } from "~/composables/floating-chat";
 import { normalizeAiError } from "~/composables/ai/ux-errors";
 
+defineProps<{ docked?: boolean }>();
 const builtinChatSessionId = crypto.randomUUID();
 
 type FloatingMessage = ChatMessage & { id: string; fullContent?: string };

@@ -70,6 +70,10 @@
                             </p>
                         </div>
                         <div class="flex gap-2">
+                            <AppButton v-if="accountOnline && !isWebPreview" color="secondary" type="button"
+                                :aria-expanded="changingPassword" @click="changingPassword = !changingPassword">
+                                <MobileActionLabel icon="password">Change password</MobileActionLabel>
+                            </AppButton>
                             <AppButton v-if="accountSignedOut && !isWebPreview" to="/first-run">
                                 {{ t("auth.signInEmail") }}
                             </AppButton>
@@ -83,10 +87,13 @@
                                 "
                                 @click="onAccountSignOut"
                             >
-                                {{ t("common.signOut") }}
+                                <MobileActionLabel icon="signout">{{ t("common.signOut") }}</MobileActionLabel>
                             </AppButton>
                         </div>
                     </div>
+                </section>
+                <section v-if="changingPassword && accountOnline && !isWebPreview">
+                    <PasswordChangeForm @cancel="changingPassword = false" />
                 </section>
 
             </div>
@@ -705,6 +712,7 @@ const accountRoleLabel = computed(() => {
   if (accountRole.value === 'super') return t('settings.accountRoleSuper')
   return ''
 })
+const changingPassword = ref(false)
 const accountOnline = computed(() => accountConnectionStatus.value === 'online')
 const accountSignedOut = computed(() => accountConnectionStatus.value === 'signed_out')
 

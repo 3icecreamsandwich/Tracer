@@ -18,6 +18,11 @@ import check from '@lucide/vue/dist/esm/icons/check.mjs'
 import generate from '@lucide/vue/dist/esm/icons/sparkles.mjs'
 import next from '@lucide/vue/dist/esm/icons/arrow-right.mjs'
 
-const icons = { settings, plus, details, assign, invite, refresh, edit, share, dashboard, clear, check, generate, next }
+import password from '@lucide/vue/dist/esm/icons/key-round.mjs'
+import signout from '@lucide/vue/dist/esm/icons/log-out.mjs'
+import report from '@lucide/vue/dist/esm/icons/flag.mjs'
+import folder from '@lucide/vue/dist/esm/icons/folder-symlink.mjs'
+
+const icons = { password, signout, report, folder, settings, plus, details, assign, invite, refresh, edit, share, dashboard, clear, check, generate, next }
 defineProps<{ icon: keyof typeof icons }>()
 </script>

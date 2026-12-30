@@ -555,9 +555,13 @@ button,
   flex-shrink: 0;
 }
 @media (max-width: 767px) {
-  .app-button[data-slot="base"]:has(.mobile-action-icon) {
-    min-width: var(--tracer-control-height);
-    padding: 8px;
+  .app-button[data-slot="base"]:has(.mobile-action-icon, > svg.md\:hidden),
+  .app-button[data-slot="base"][aria-label]:has(> svg:only-child) {
+    width: 44px;
+    height: 44px;
+    min-width: 44px;
+    padding: 0;
+    gap: 0;
   }
 }
 [data-slot="base"][aria-label]:has(> svg:only-child) {
@@ -690,8 +694,13 @@ button.tracer-select[data-slot="base"] {
   min-height: 50dvh;
 }
 
+@media (max-width: 767px) {
+  .tracer-fullscreen-study .tracer-result-surface { min-height: calc(100dvh - 112px); }
+}
+.generate-submit:disabled { opacity: .68; }
+
 /* Disabled actions stay soft but retain readable labels. Answer feedback keeps its colors. */
-button[data-slot="base"]:disabled:not(.tracer-practice-choice):not(
+button[data-slot="base"]:disabled:not(.generate-submit):not(.tracer-practice-choice):not(
     [data-match-tile]
   ):not([aria-pressed]) {
   opacity: 1;
@@ -701,7 +710,7 @@ button[data-slot="base"]:disabled:not(.tracer-practice-choice):not(
   box-shadow: none;
 }
 html.dark
-  button[data-slot="base"]:disabled:not(.tracer-practice-choice):not(
+  button[data-slot="base"]:disabled:not(.generate-submit):not(.tracer-practice-choice):not(
     [data-match-tile]
   ):not([aria-pressed]) {
   background-color: var(--tracer-button-secondary);

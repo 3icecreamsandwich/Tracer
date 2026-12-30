@@ -4,7 +4,7 @@
     class="inline-flashcards flex flex-col"
     :class="{
       'flashcards-fullscreen': fullscreen,
-      'study-panel': isFinished && !fullscreen,
+      'study-panel': !fullscreen,
     }"
   >
     <div :class="fullscreen ? 'contents' : 'study-mode-header'">
@@ -161,7 +161,7 @@
       </AppButton>
     </div>
 
-    <div v-else :class="{ 'flex flex-1 flex-col': fullscreen }">
+    <div v-else class="flex min-h-0 flex-1 flex-col">
       <StudyProgressSegments
         v-if="fullscreen"
         :label="t('set.flashcards')"
@@ -175,8 +175,7 @@
         "
       />
       <div
-        class="card-viewport overflow-hidden rounded-(--tracer-radius-control)"
-        :class="{ 'flex flex-1 flex-col': fullscreen }"
+        class="card-viewport flex min-h-0 flex-1 flex-col overflow-hidden rounded-(--tracer-radius-control)"
         @wheel="handleFlashcardWheel"
       >
         <div
@@ -566,7 +565,7 @@ button:where(.card-face, .missed, .correct):disabled {
   line-height: 1.22;
 }
 .flashcard-surface {
-  height: 500px;
+  flex: 1;
 }
 .flashcards-fullscreen {
   flex: 1;
@@ -603,9 +602,6 @@ button:where(.card-face, .missed, .correct):disabled {
   }
   .card-face {
     padding-inline: 6px;
-  }
-  .flashcard-surface {
-    height: clamp(260px, min(51dvh, 100dvh - 396px), 440px);
   }
 }
 @media (max-width: 767px) and (prefers-reduced-motion: no-preference) {

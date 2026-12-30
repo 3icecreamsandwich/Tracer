@@ -224,10 +224,10 @@
   .tracer-dashboard > header { gap: 14px; }
   .tracer-dashboard .teacher-header { flex-wrap: nowrap; }
   .tracer-dashboard-panel { padding: clamp(12px, 4vw, 18px); }
-  .tracer-dashboard-panel .tracer-dashboard-header { align-items: center; }
+  .dashboard-lists { grid-auto-rows: auto; }
   .dashboard-lists, .dashboard-charts { grid-template-columns: minmax(0, 1fr); }
   .dashboard-lists ul { margin-top: 12px; }
-  .dashboard-lists h2 { flex: 1 1 6rem; }
+  .dashboard-lists .tracer-dashboard-header h2 { flex: 1 1 6rem; }
   .tracer-dashboard-metrics { row-gap: 16px; }
   .tracer-dashboard-metrics > article {
     display: flex;

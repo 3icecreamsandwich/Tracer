@@ -16,10 +16,8 @@
           class="study-mode-tools flex items-center gap-2.5 text-base font-normal text-muted"
         >
           <template v-if="matchIsRunning">
-            <span v-if="!fullscreen">{{ matchTopline }}</span>
             <span
-              v-else
-              class="flex flex-wrap justify-end gap-x-2 whitespace-nowrap"
+              class="flex flex-wrap justify-end gap-x-2 whitespace-nowrap tabular-nums max-md:text-sm"
               :aria-label="matchTopline"
             >
               <span>{{ matchTimeText }}</span>
@@ -174,10 +172,7 @@ const {
   overflow: hidden;
 }
 @media (max-width: 639px) {
-  .study-panel--match {
-    height: min(70dvh, 32rem);
-    min-height: 20rem;
-  }
+  .study-mode-tools { gap: 6px; }
 }
 .match-fullscreen {
   flex: 1;

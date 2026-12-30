@@ -72,7 +72,7 @@
               <div class="min-w-0 flex-1">
                 <NuxtLink v-if="sets.some(set => set.id === session.setId)" :to="`/set/${session.setId}`" class="block truncate font-semibold hover:underline">{{ setTitle(session.setId) }}</NuxtLink>
                 <p v-else class="truncate font-semibold">{{ setTitle(session.setId) }}</p>
-                <p class="mt-1 text-sm capitalize text-muted">{{ session.mode === 'practice' ? 'Learn' : session.mode }} · {{ formatDate(session.endedAt) }}</p>
+                <p class="mt-1 text-sm capitalize text-muted">{{ session.mode === 'practice' ? 'Practice' : session.mode }} · {{ formatDate(session.endedAt) }}</p>
               </div>
               <div class="shrink-0 text-right text-sm">
                 <p class="font-semibold" :class="accuracyClass(session.attempted ? session.correct / session.attempted * 100 : null)">{{ session.attempted ? `${Math.round(session.correct / session.attempted * 100)}% accuracy` : 'Unrated session' }}</p>
@@ -165,7 +165,7 @@ const maxMinutes = computed(() => {
   const step = peak <= 10 ? 2 : 10
   return Math.ceil(peak / step) * step
 })
-const timeDescription = computed(() => days.value.map(d => `${d.label}: ${d.minutes} minutes`).join(', '))
+const timeDescription = computed(() => days.value.map(d => `${d.label}: ${d.minutes} ${d.minutes === 1 ? 'minute' : 'minutes'}`).join(', '))
 const accuracyDescription = computed(() => days.value.map(d => `${d.label}: ${d.attempted ? `${d.accuracy}%` : 'no answers'}`).join(', '))
 const tipsKey = computed(() => `tracer:insights:tips:v2:${tipsOwner.value}:${folderId.value}:${setId.value}:${selected.value.length}:${selected.value[0]?.endedAt ?? ''}`)
 watch(tipsKey, () => { if (!loading.value) void refreshTips(false) })

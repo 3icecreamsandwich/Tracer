@@ -6,11 +6,7 @@
     :options="modes"
     :selected="mode"
     @select="selectMode"
-  >
-    <template #leading="{ value }">
-      <AppIcon v-if="value === 'flashcards'" name="cards" />
-    </template>
-  </HorizontalSwitcher>
+  />
   <div ref="root" class="fullscreen-modes">
     <AppButton
       ui
@@ -20,7 +16,6 @@
       :aria-controls="open ? menuId : undefined"
       @click="open = !open"
     >
-      <AppIcon v-if="mode === 'flashcards'" name="cards" />
       {{ currentLabel }} <AppIcon name="chevron-down" :size="18" />
     </AppButton>
     <HorizontalSwitcher
@@ -32,11 +27,7 @@
       :options="modes"
       :selected="mode"
       @select="selectMode"
-    >
-      <template #leading="{ value }">
-        <AppIcon v-if="value === 'flashcards'" name="cards" />
-      </template>
-    </HorizontalSwitcher>
+    />
   </div>
 </template>
 
@@ -94,9 +85,13 @@ onBeforeUnmount(() =>
 }
 .fullscreen-modes {
   position: relative;
-  padding: 4px;
+  padding: 0;
   border-radius: var(--tracer-radius-surface);
   background: var(--ui-bg-muted);
+}
+.fullscreen-modes > .app-button {
+  padding-inline: 9px;
+  gap: 4px;
 }
 .mode-menu {
   position: absolute;

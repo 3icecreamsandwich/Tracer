@@ -1,8 +1,8 @@
 import { test, expect } from '@playwright/test'
 import { installCloudLibraryFixture } from '../fixtures/cloud-library'
 
-for (const method of ['email', '@handle', 'handle', 'signup'] as const) {
-  test(`${method} sign-in completes account setup without a reload loop`, async ({ context, page }) => {
+for (const method of ['email', '@handle', 'handle', 'signup', 'recovery'] as const) {
+  test(method === 'recovery' ? 'recovery sign-in resets the password and signs out' : `${method} sign-in completes account setup without a reload loop`, async ({ context, page }) => {
     await context.addInitScript(() => { (window as any).turnstile = { render: (_element: unknown, options: any) => { queueMicrotask(() => options.callback('fixture-captcha')); return 'fixture' }, remove: () => {}, reset: () => {} } })
     const id = '00000000-0000-4000-8000-000000000001'
     const user = { id, email: 'fixture@example.invalid', aud: 'authenticated', role: 'authenticated', app_metadata: { provider: 'email' }, user_metadata: { full_name: 'Fixture User' }, created_at: '2026-01-01T00:00:00Z' }
@@ -25,20 +25,56 @@ for (const method of ['email', '@handle', 'handle', 'signup'] as const) {
     await context.route('**/api/ai/**', route => route.fulfill({ json: { limit: 65, used: 0, reserved: 0, remaining: 65, resetsAt: '2026-12-01T00:00:00Z', available: true, throttled: false, retryAfter: 0 } }))
     await installCloudLibraryFixture(context, id, new Map())
     await page.goto('/first-run')
-    if (method === 'signup') {
-      await page.getByRole('button', { name: 'Need an account? Sign up' }).click()
-      await page.getByRole('checkbox').nth(0).click()
-      await page.getByRole('checkbox').nth(1).click()
-      await page.getByLabel('Name', { exact: true }).fill('Fixture User')
+    if (method === 'recovery') {
+      await page.getByRole('button', { name: 'Forgot password?' }).click()
+      await page.locator('#reset-email').fill(user.email)
+      const request = page.waitForRequest('**/auth/v1/recover*')
+      await page.getByRole('button', { name: 'Send reset link' }).click()
+      expect((await request).postDataJSON().gotrue_meta_security.captcha_token).toBe('fixture-captcha')
+      await expect(page.getByText(/Open it in this browser/)).toBeVisible()
+      await page.goto('/auth/callback?code=fixture')
+      await expect(page.getByRole('heading', { name: 'Reset password' })).toBeVisible()
+    } else {
+      if (method === 'signup') {
+        await page.getByRole('button', { name: 'Need an account? Sign up' }).click()
+        await page.getByRole('checkbox').nth(0).click()
+        await page.getByRole('checkbox').nth(1).click()
+        await page.getByLabel('Name', { exact: true }).fill('Fixture User')
+      }
+      const identifier = method === '@handle' ? '@fixture_user' : method === 'handle' ? 'fixture_user' : user.email
+      await page.getByLabel(method === 'signup' ? 'Email' : 'Email or handle', { exact: true }).fill(identifier)
+      await page.getByLabel('Password', { exact: true }).fill('fixture-password')
+      await page.getByRole('button', { name: method === 'signup' ? 'Let’s go!' : 'Sign in', exact: true }).click()
     }
-    const identifier = method === '@handle' ? '@fixture_user' : method === 'handle' ? 'fixture_user' : user.email
-    await page.getByLabel(method === 'signup' ? 'Email' : 'Email or handle', { exact: true }).fill(identifier)
-    await page.getByLabel('Password', { exact: true }).fill('fixture-password')
-    await page.getByRole('button', { name: method === 'signup' ? 'Let’s go!' : 'Sign in', exact: true }).click()
+    async function changePassword() {
+      const current = page.getByLabel('Current password', { exact: true })
+      if (method === 'recovery') await expect(current).toHaveCount(0)
+      else await current.fill('fixture-password')
+      await page.getByLabel('New password', { exact: true }).fill('fixture-password-new')
+      await page.getByLabel('Confirm new password').fill('fixture-password-other')
+      await page.getByRole('button', { name: 'Save password' }).click()
+      await expect(page.getByText('Passwords do not match.')).toBeVisible()
+      await page.getByLabel('Confirm new password').fill('fixture-password-new')
+      const request = page.waitForRequest(r => r.method() === 'PUT' && r.url().includes('/auth/v1/user'))
+      await page.getByRole('button', { name: 'Save password' }).click()
+      const payload = (await request).postDataJSON()
+      expect(payload.password).toBe('fixture-password-new')
+      expect(payload.current_password).toBe(method === 'recovery' ? undefined : 'fixture-password')
+    }
+    if (method === 'recovery') {
+      await changePassword()
+      await expect(page.getByRole('button', { name: 'Sign in', exact: true })).toBeVisible()
+      return
+    }
     await expect(page.getByRole('heading', { name: 'Home', exact: true })).toBeVisible({ timeout: 20000 })
     expect(submittedHandles).toEqual(method === '@handle' || method === 'handle' ? [identifier] : [])
     await page.goto('/settings')
     await expect(page.getByText('@fixture_user', { exact: true })).toBeVisible()
+    if (method === 'email') {
+      await page.getByRole('button', { name: 'Change password' }).click()
+      await changePassword()
+      await expect(page.getByText('Password updated.')).toBeVisible()
+    }
   })
 }
 

@@ -1,7 +1,7 @@
 import { test, expect, type BrowserContext, type Page } from '@playwright/test'
 import { installCloudLibraryFixture } from '../fixtures/cloud-library'
 
-async function seed(context: BrowserContext, page: Page, teacher: boolean | 'super' = false, withGuide = false) {
+async function seed(context: BrowserContext, page: Page, teacher: boolean | 'super' = false, withGuide = false, deckSize = 0) {
   const owner = '00000000-0000-4000-8000-000000000001'
   const user = { id: owner, email: 'fixture@example.invalid', aud: 'authenticated', role: 'authenticated', app_metadata: { provider: 'google' }, user_metadata: { full_name: 'UI Test' }, created_at: '2026-01-01' }
   await context.addInitScript(user => {
@@ -24,6 +24,10 @@ async function seed(context: BrowserContext, page: Page, teacher: boolean | 'sup
   for (let i = 0; i < 8; i++) {
     const id = `00000000-0000-4000-8000-00000000008${i}`
     rows.set(`${owner}:set:${id}`, { owner_id: owner, kind: 'set', id, revision: 1, deleted: false, payload: { id, title: `Biology ${i}`, description: 'Explore cells, genetics and the living world.', ...(i === 2 ? { iconKey: 'biology', iconTone: 'purple' } : {}), terms: [{ id: 't1', front: 'Cell', back: 'The basic unit of life' }, ...(i === 7 ? [{ id: 't2', front: 'Nucleus', back: 'Contains DNA' }] : [])], folderId: null, createdAt: `2026-01-0${i + 1}`, updatedAt: `2026-01-0${i + 1}` } })
+  }
+  if (deckSize) {
+    const deck = rows.get(`${owner}:set:00000000-0000-4000-8000-000000000082`)
+    deck.payload.terms = Array.from({ length: deckSize }, (_, i) => ({ id: `t${i}`, front: `Term ${i}`, back: `Answer ${i}` }))
   }
   if (withGuide) {
     const setId = '00000000-0000-4000-8000-000000000080'
@@ -607,7 +611,7 @@ test('public catalog places popular topic rows before the remaining sets', async
 })
 
 test('the set mode rail opens Practice and its compact settings menu', async ({ context, page }) => {
-  await seed(context, page)
+  const errors = await seed(context, page)
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.goto('/set/00000000-0000-4000-8000-000000000082')
   await expect(page.locator('.card-face')).toBeVisible()
@@ -617,9 +621,13 @@ test('the set mode rail opens Practice and its compact settings menu', async ({ 
   await expect(flashcardsMode.locator('.mode-icon')).toHaveCSS('background-color', 'rgb(255, 245, 196)')
   const flashcardsSelection = await flashcardsMode.evaluate(link => getComputedStyle(link).backgroundColor)
   await page.setViewportSize({ width: 375, height: 740 })
-  await expect(flashcardsMode).toHaveCSS('background-color', flashcardsSelection)
-  await expect(flashcardsMode.locator('.mode-icon')).toHaveCSS('background-color', 'rgb(255, 245, 196)')
+  await expect(page.locator('.study-dock .tracer-chat-control')).toBeVisible()
+  await expect(flashcardsMode).not.toHaveCSS('background-color', flashcardsSelection)
+  await expect(flashcardsMode.locator('svg')).toHaveCSS('width', '24px')
+  await expect(modes.getByRole('link', { name: 'Practice' })).toHaveCSS('background-color', 'rgb(255, 232, 215)')
   await page.setViewportSize({ width: 1440, height: 900 })
+  await expect(page.locator('[data-page-chat-root] .tracer-chat-control')).toBeVisible()
+  expect(errors).toEqual([])
   await modes.getByRole('link', { name: 'Practice' }).click()
   const practiceMode = modes.getByRole('link', { name: 'Practice' })
   await expect(practiceMode).toHaveAttribute('aria-current', 'page')
@@ -961,7 +969,7 @@ test('signup checkboxes and mobile study cards render correctly', async ({ conte
   expect(await check.evaluate(el => getComputedStyle(el, '::after').content)).not.toBe('none')
   await seed(context, page)
   await page.goto('/set/00000000-0000-4000-8000-000000000080')
-  await expect(page.locator('.mobile-bottom-nav')).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
+  await expect(page.locator('.mobile-bottom-nav.study-dock .study-modes')).toBeVisible()
   await expect(page.locator('.set-layout header p').first()).toHaveCSS('-webkit-line-clamp', '1')
   const card = page.locator('.card-face:visible')
   await expect(card).toBeVisible()
@@ -1225,12 +1233,17 @@ test('study controls adapt to their surface and menus share spacing', async ({ c
   await expect(page.getByRole('link', { name: 'Edit', exact: true })).toHaveCSS('background-color', 'rgb(243, 245, 247)')
   await page.setViewportSize({ width: 360, height: 740 })
   const switcher = page.locator('.study-modes')
-  for (const width of [320, 360]) {
+  for (const width of [320, 412, 360]) {
     await page.setViewportSize({ width, height: 740 })
     await expect(switcher.locator('a svg')).toHaveCount(5)
     await expect(switcher.locator('.mode-label:visible')).toHaveCount(0)
     await expect(switcher.getByRole('link', { name: 'Study guide' })).toBeVisible()
-    expect(await switcher.evaluate(el => el.scrollWidth <= el.clientWidth && el.clientHeight <= 52)).toBe(true)
+    await expect(switcher).toHaveCSS('scrollbar-width', 'none')
+    await expect(switcher.locator('a').first()).toHaveCSS('width', '68px')
+    expect(await switcher.evaluate(el => el.scrollWidth > el.clientWidth && el.clientHeight <= 52)).toBe(true)
+    await switcher.evaluate(el => { el.scrollLeft = el.scrollWidth })
+    await expect(switcher.getByRole('link', { name: 'Study guide' })).toBeInViewport({ ratio: 1 })
+    await switcher.evaluate(el => { el.scrollLeft = 0 })
   }
   await expect(switcher).toBeVisible()
   for (const dark of [false, true]) {
@@ -1241,7 +1254,14 @@ test('study controls adapt to their surface and menus share spacing', async ({ c
   }
   await page.locator('html').evaluate(el => el.classList.remove('dark'))
   const nav = page.locator('.mobile-bottom-nav')
-  expect(await switcher.evaluate(el => el.getBoundingClientRect().bottom)).toBeLessThan((await nav.boundingBox())!.y)
+  await expect(nav.locator('.study-modes')).toBeVisible()
+  await expect(nav.getByRole('button', { name: 'Chat with Tracer' })).toBeVisible()
+  expect(await nav.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true)
+  await nav.getByRole('button', { name: 'Open navigation' }).click()
+  await expect(page.locator('#mobile-navigation')).toBeVisible()
+  await nav.getByRole('button', { name: 'Chat with Tracer' }).click()
+  await expect(page.locator('#mobile-navigation')).toBeHidden()
+  await page.getByRole('button', { name: 'Close chat' }).click()
   for (const name of ['Flashcard settings', 'Filter terms', 'Practice settings']) {
     if (name === 'Practice settings') await page.getByRole('link', { name: 'Practice', exact: true }).click()
     const trigger = page.getByRole('button', { name, exact: true })
@@ -1422,6 +1442,12 @@ test('mobile creation and study controls fit a phone', async ({ context, page })
     const box = (await settings.boundingBox())!
     expect(box.width).toBe(box.height)
     await expect(settings).toHaveCSS('padding', '0px')
+    for (const width of [412, 360, 320]) {
+      await page.setViewportSize({ width, height: 800 })
+      const picker = (await page.locator('.study-fullscreen-header .fullscreen-modes').boundingBox())!
+      expect(Math.abs(picker.x + picker.width / 2 - width / 2)).toBeLessThan(1)
+      expect((await settings.boundingBox())!.x).toBeGreaterThan(picker.x + picker.width)
+    }
   }
 })
 
@@ -1440,4 +1466,85 @@ test('mobile flashcards follow a bounded drag and settle on cancellation', async
   expect(offset).toBeGreaterThanOrEqual(-34)
   await face.dispatchEvent('touchcancel')
   await expect(surface).toHaveCSS('translate', 'none')
+})
+
+
+test('fullscreen progress follows offscreen steps on mobile and desktop', async ({ context, page }) => {
+  await seed(context, page, false, false, 40)
+  for (const width of [375, 1440]) {
+    await page.setViewportSize({ width, height: 850 })
+    await page.goto('/set/00000000-0000-4000-8000-000000000082-flashcards')
+    const bar = page.locator('.study-progress')
+    await expect(bar).toBeVisible()
+    await expect(bar).toHaveCSS('scrollbar-width', 'none')
+    expect(await bar.evaluate(el => el.scrollWidth > el.clientWidth)).toBe(true)
+    await bar.evaluate(el => { el.scrollLeft = el.scrollWidth })
+    await page.keyboard.press('ArrowRight')
+    await expect.poll(() => bar.evaluate(el => {
+      const step = el.querySelector('[aria-current="step"]')!
+      return Math.abs(step.getBoundingClientRect().left - el.getBoundingClientRect().left)
+    })).toBeLessThan(1)
+    await page.goto('/set/00000000-0000-4000-8000-000000000082-learn')
+    await expect(bar).toHaveAccessibleName('Practice')
+    await expect(bar).toHaveCSS('scrollbar-width', 'none')
+  }
+})
+
+test('phone study panels share a height and results use the available space', async ({ context, page }) => {
+  await seed(context, page, true)
+  await page.setViewportSize({ width: 412, height: 924 })
+  const set = '/set/00000000-0000-4000-8000-000000000082'
+  const heights: number[] = []
+  for (const mode of ['flashcards', 'learn', 'match', 'chat']) {
+    await page.goto(set + '?mode=' + mode)
+    const panel = page.locator('.set-layout .study-panel')
+    await expect(panel).toBeVisible()
+    const switcher = page.locator('.study-dock .study-modes')
+    await expect(switcher).toBeVisible()
+    const box = (await switcher.boundingBox())!
+    expect(box.y).toBeGreaterThan(840)
+    expect(box.y + box.height).toBeLessThan(924)
+    heights.push((await panel.boundingBox())!.height)
+    if (mode === 'flashcards') {
+      expect((await page.locator('.flashcard-surface').boundingBox())!.height).toBeGreaterThan(350)
+      for (const action of ['Edit', 'Share']) {
+        const button = page.getByRole(action === 'Edit' ? 'link' : 'button', { name: action, exact: true })
+        await expect(button).toHaveCSS('width', '44px')
+        await expect(button).toHaveCSS('height', '44px')
+      }
+    }
+  }
+  expect(Math.max(...heights) - Math.min(...heights)).toBeLessThan(2)
+  await page.goto(set + '-flashcards')
+  await page.locator('.correct').first().click()
+  await expect(page.locator('.result-chart')).toBeVisible()
+  expect((await page.locator('.result-chart').boundingBox())!.width).toBeGreaterThan(230)
+  expect((await page.locator('.tracer-result-surface').boundingBox())!.height).toBeGreaterThan(760)
+})
+
+test('fullscreen chat keeps a centered single row and accessible actions', async ({ context, page }) => {
+  await seed(context, page)
+  await page.setViewportSize({ width: 360, height: 800 })
+  await page.goto('/set/00000000-0000-4000-8000-000000000082-chat')
+  const header = page.locator('.study-fullscreen-header')
+  const more = header.getByRole('button', { name: 'More chat options' })
+  await expect(more).toBeVisible()
+  for (const width of [320, 360, 412]) {
+    await page.setViewportSize({ width, height: 800 })
+    const picker = (await header.locator('.fullscreen-modes').boundingBox())!
+    expect(Math.abs(picker.x + picker.width / 2 - width / 2)).toBeLessThan(1)
+    const add = (await header.getByRole('button', { name: 'New chat' }).boundingBox())!
+    expect(add.x).toBeGreaterThan(picker.x + picker.width)
+    expect(add.y).toBe((await more.boundingBox())!.y)
+    expect((await header.boundingBox())!.height).toBeLessThan(75)
+  }
+  await more.click()
+  await expect(page.getByRole('menuitem', { name: 'Clear' })).toBeDisabled()
+  await page.getByRole('menuitem', { name: 'History' }).click()
+  await expect(page.getByRole('dialog', { name: 'History' })).toBeVisible()
+  await page.keyboard.press('Escape')
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await expect(more).toBeHidden()
+  await expect(header.getByRole('button', { name: 'History' })).toBeVisible()
+  await expect(header.getByRole('button', { name: 'Clear' })).toBeVisible()
 })
