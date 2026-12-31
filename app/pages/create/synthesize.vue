@@ -194,6 +194,8 @@ import { normalizeAiError, aiErrorForMissingDefaultModel, type AiErrorUx } from 
 import { filterSetSearch } from '~/composables/search/set-search'
 import { useAppLanguage } from '~/composables/language'
 
+import { useAssignmentCreation } from '~/composables/classroom/create-assignment'
+const { finishCreation } = useAssignmentCreation()
 const router = useRouter()
 const { t } = useAppLanguage()
 const { markLocked, markUnlocked } = useLockSession()
@@ -430,7 +432,7 @@ async function onCreate() {
     })
     void syncPrivateSets().catch(() => false)
 
-    await router.replace(`/set/${id}`)
+    await finishCreation(id)
   } catch (e: unknown) {
     if (e instanceof TsvParseError || e instanceof TermsValidationError) {
       showAiError(e)

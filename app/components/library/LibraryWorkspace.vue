@@ -197,6 +197,7 @@
       </template>
     </Teleport>
     <ClassJoinDialog
+      :teacher="accountRole === 'teacher'"
       :open="joinOpen"
       :busy="joinBusy"
       :error="joinError"

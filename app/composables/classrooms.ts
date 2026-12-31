@@ -17,6 +17,8 @@ const classroomRequests = createAsyncRequestCache({ ttlMs: CLASSROOM_CACHE_TTL_M
 let onlineSessionRequest: Promise<Session> | null = null
 
 export type Classroom = {
+  ownerId?: string
+  isOwner?: boolean
   canTeach?: boolean
   id: string
   name: string
@@ -35,6 +37,8 @@ export type ClassroomMember = {
 }
 
 export type ClassroomAssignment = {
+  availableAt?: string | null
+  closesAt?: string | null
   id: string
   setVersionId: string
   localSetId: string | null
@@ -60,7 +64,10 @@ export type AssignedMatchLeaderboardEntry = {
   submittedAt: string
 }
 
+export type MaterialWindow = { availableAt: string | null, closesAt: string | null }
+
 export type AssignClassroomItemInput = {
+  schedule?: MaterialWindow | null
   classId: string
   kind: 'set' | 'study-guide'
   set: FlashcardSet
@@ -119,6 +126,8 @@ type MembershipWithProfileRow = {
 }
 
 type AssignmentWithSetRow = {
+  available_at: string | null
+  closes_at: string | null
   id: string
   title: string
   status: string
@@ -380,14 +389,16 @@ export async function listClassrooms(): Promise<Classroom[]> {
   return classroomRequests.get(userCacheKey(session.user.id, 'classes'), async () => {
     const { data, error } = await getSupabaseClient()
       .from('classes')
-      .select('id,name,subject,section,school_year,timezone,join_code,created_at,created_by,class_memberships(user_id,role)')
+      .select('id,name,subject,section,school_year,timezone,join_code,created_at,created_by,class_memberships(user_id,role,status)')
       .is('archived_at', null)
       .order('created_at', { ascending: false })
     if (error) throw errorFromPostgrest(error)
     return (data ?? []).map((row) => ({
       ...mapClassroomRow(row as ClassroomRow),
+      ownerId: row.created_by,
+      isOwner: row.created_by === session.user.id,
       canTeach: row.created_by === session.user.id || row.class_memberships?.some(
-        (member) => member.user_id === session.user.id && member.role === 'teacher',
+        (member) => member.user_id === session.user.id && member.role === 'teacher' && member.status === 'active',
       ) === true,
     }))
   })
@@ -460,14 +471,14 @@ export async function joinClassroom(code: string): Promise<Classroom> {
   return mapClassroomRow(row as ClassroomRow)
 }
 
-export async function listClassroomMembers(classId: string): Promise<ClassroomMember[]> {
+export async function listClassroomMembers(classId: string, role: 'student' | 'teacher' = 'student'): Promise<ClassroomMember[]> {
   const session = await requireOnlineSession()
-  return classroomRequests.get(userCacheKey(session.user.id, `members:${classId}`), async () => {
+  return classroomRequests.get(userCacheKey(session.user.id, `${role === 'teacher' ? 'teachers' : 'members'}:${classId}`), async () => {
     const { data, error } = await getSupabaseClient()
       .from('class_memberships')
       .select('user_id,joined_at,profile:profiles!class_memberships_user_id_fkey(display_name)')
       .eq('class_id', classId)
-      .eq('role', 'student')
+      .eq('role', role)
       .eq('status', 'active')
       .order('joined_at', { ascending: true })
     if (error) throw errorFromPostgrest(error)
@@ -477,7 +488,7 @@ export async function listClassroomMembers(classId: string): Promise<ClassroomMe
       const profile = singleRelation(membership.profile)
       return {
         userId: membership.user_id,
-        displayName: profile?.display_name || 'Student',
+        displayName: profile?.display_name || (role === 'teacher' ? 'Teacher' : 'Student'),
         joinedAt: membership.joined_at,
       }
     })
@@ -490,7 +501,7 @@ async function classroomAssignmentsWithCount(classId: string): Promise<{ rows: C
     const { data, error, count } = await getSupabaseClient()
       .from('assignments')
       .select(`
-        id,title,status,set_version_id,settings,created_at,
+        id,title,status,set_version_id,settings,created_at,available_at,closes_at,
         set_version:set_versions!assignments_set_version_id_fkey(
           set_id,
           set:sets!set_versions_set_id_fkey(title,description,local_source_id)
@@ -507,6 +518,8 @@ async function classroomAssignmentsWithCount(classId: string): Promise<{ rows: C
       const set = singleRelation(version?.set ?? null)
       return {
         id: assignment.id,
+        availableAt: assignment.available_at,
+        closesAt: assignment.closes_at,
         setVersionId: assignment.set_version_id,
         localSetId: set?.local_source_id ?? null,
         title: assignment.title,
@@ -821,7 +834,9 @@ export async function assignLocalItemToClass(input: AssignClassroomItemInput): P
     }
 
     rpcStarted = true
-    const { data, error } = await client.rpc('assign_tracer_class_item', {
+    const { schedule } = input
+    const { data, error } = await client.rpc(schedule ? 'assign_scheduled_class_item' : 'assign_tracer_class_item', {
+      ...(schedule && { requested_available_at: schedule.availableAt, requested_closes_at: schedule.closesAt }),
       requested_class_id: input.classId,
       requested_local_set_id: input.set.id,
       requested_client_request_id: input.clientRequestId,
@@ -838,6 +853,7 @@ export async function assignLocalItemToClass(input: AssignClassroomItemInput): P
     invalidateUserClassroomCache(session.user.id, [
       `assignments:${input.classId}`,
       `overview:${input.classId}`,
+      `progress:${input.classId}`,
     ])
     return {
       assignmentId: row.assignment_id,
@@ -896,4 +912,47 @@ export function classroomErrorKey(error: unknown): string {
   if (error.code === 'invalid_input') return 'classroom.errorInvalidInput'
   if (error.code === 'not_configured') return 'auth.notConfigured'
   return 'classroom.errorUnknown'
+}
+
+export async function changeClassTeacher(classId: string, change: { email: string } | { removeId: string }) {
+  const session = await requireOnlineSession()
+  const client = getSupabaseClient()
+  const { error } = 'email' in change
+    ? await client.rpc('add_class_teacher', { target_class: classId, teacher_email: change.email })
+    : await client.from('class_memberships').delete().eq('class_id', classId)
+        .eq('role', 'teacher').eq('user_id', change.removeId).select('user_id').single()
+  if (error) throw error
+  invalidateUserClassroomCache(session.user.id, [`teachers:${classId}`, 'classes'])
+}
+
+export async function scheduleMaterial(classId: string, id: string, window: MaterialWindow) {
+  const session = await requireOnlineSession()
+  const { error } = await getSupabaseClient().from('assignments')
+    .update({ available_at: window.availableAt, closes_at: window.closesAt })
+    .eq('class_id', classId).eq('id', id).select('id').single()
+  if (error) throw errorFromPostgrest(error)
+  invalidateUserClassroomCache(session.user.id, [`assignments:${classId}`])
+}
+
+export async function requestTeacherAccess(code: string) {
+  const session = await requireOnlineSession()
+  const { data, error } = await getSupabaseClient().rpc('request_teacher_access', {
+    requested_code: normalizeClassCode(code),
+  })
+  if (error) {
+    if (error.code === '23505') throw new Error('You already belong to this class as a student.')
+    throw errorFromPostgrest(error)
+  }
+  invalidateUserClassroomCache(session.user.id, ['classes'])
+  return data === 'member'
+}
+
+export async function reviewTeacherRequests(classId: string, decision?: { userId: string, approve: boolean }) {
+  const session = await requireOnlineSession()
+  const { data, error } = await getSupabaseClient().rpc('review_teacher_requests', {
+    target_class: classId, applicant: decision?.userId ?? null, approve: decision?.approve ?? null,
+  })
+  if (error) throw errorFromPostgrest(error)
+  if (decision?.approve) invalidateUserClassroomCache(session.user.id, [`teachers:${classId}`])
+  return (data ?? []) as { user_id: string, email: string }[]
 }

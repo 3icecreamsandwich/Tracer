@@ -34,7 +34,14 @@ async function testConnection() {
   active = controller
   testing.value = true
   message.value = ''
+  const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(30_000)])
   try {
+    if (props.modelId.startsWith('gemini:')) {
+      const { checkGeminiConnection } = await import('~/composables/ai/check-gemini')
+      await checkGeminiConnection(props.modelId, signal)
+      if (!controller.signal.aborted) message.value = 'Connection verified. Generation quota was not tested.'
+      return
+    }
     const [{ resolveAiModel }, { streamGroundedChatText }] = await Promise.all([
       import('~/composables/ai/registry'), import('~/composables/ai/chat'),
     ])
@@ -43,14 +50,17 @@ async function testConnection() {
     const result = await streamGroundedChatText({
       model, system: 'You are testing the connection. Reply briefly.',
       messages: [{ role: 'user', content: 'Reply with OK.' }],
-      abortSignal: controller.signal,
+      abortSignal: signal,
     })
     for await (const _chunk of result.textStream) { /* consume the complete response */ }
     if (!controller.signal.aborted) message.value = `Response verified at ${new Date().toLocaleTimeString()}.`
   } catch (error) {
     if (controller.signal.aborted) return
     const { normalizeAiError } = await import('~/composables/ai/ux-errors')
-    message.value = normalizeAiError(error).message
+    if (active !== controller) return
+    message.value = signal.aborted
+      ? 'The provider did not respond within 30 seconds. Try again or choose another model.'
+      : normalizeAiError(error).message
   } finally {
     if (active === controller) { active = null; testing.value = false }
   }

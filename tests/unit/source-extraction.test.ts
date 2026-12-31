@@ -91,6 +91,26 @@ describe('generate source extraction', () => {
     expect(result.extracted[0]?.text).toContain('cytokinesis')
   })
 
+  it('reports missing pages before Generate can spend an action on incomplete notes', async () => {
+    const pdf: PdfAdapter = {
+      getPageCount: async () => 2,
+      extract: async () => ({
+        pageCount: 2,
+        pages: [
+          { pageNumber: 1, text: 'Readable introduction' },
+          { pageNumber: 2, text: '', ocrInput: 'handwriting' }
+        ]
+      })
+    }
+    const result = await extractGenerateSources(
+      [{ id: 'notes', kind: 'pdf', file: makeFile('notes.pdf', 'application/pdf') }],
+      { pdf, ocr: { recognize: async () => '' } },
+      { requireAllPages: true }
+    )
+    expect(createGenerateParseDecision(result).action).toBe('block')
+    expect(result.failed[0]?.reason).toContain('pages 2')
+  })
+
   it('extracts image text with OCR', async () => {
     const ocr: OcrAdapter = {
       recognize: vi.fn(async (input) => {

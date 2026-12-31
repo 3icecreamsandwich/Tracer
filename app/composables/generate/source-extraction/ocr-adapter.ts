@@ -1,3 +1,4 @@
+import { appUrl } from '../../platform/web'
 import { ensureReadableStreamValues } from '../../platform/readable-stream'
 import type { OcrAdapter } from './types'
 import { normalizeExtractedText } from './text'
@@ -54,7 +55,7 @@ function recognizeWithTimeout(worker: { recognize: (input: any, options?: any) =
   })
 }
 
-export async function createDefaultOcrAdapter(): Promise<OcrAdapter> {
+export async function createDefaultOcrAdapter(onProgress?: (percent: number) => void): Promise<OcrAdapter> {
   ensureReadableStreamValues()
   const tesseractModule = await import('tesseract.js')
   const tesseract = ((tesseractModule as any).default ?? tesseractModule) as typeof import('tesseract.js')
@@ -62,9 +63,21 @@ export async function createDefaultOcrAdapter(): Promise<OcrAdapter> {
   // Keep the OCR engine in the app bundle. The worker otherwise falls back to
   // jsDelivr, which makes readable uploads fail whenever that CDN is blocked.
   const coreAsset = await import('tesseract.js-core/tesseract-core-lstm.wasm.js?url')
-  const languageAsset = await import('@tesseract.js-data/eng/4.0.0_best_int/eng.traineddata.gz?url')
-  // Two lazily created workers bound memory use and overlap recognition safely.
-  const slots = Array.from({ length: 2 }, () => ({
+  const lowMemory = typeof navigator !== 'undefined' && (navigator.hardwareConcurrency <= 4 || ((navigator as Navigator & { deviceMemory?: number }).deviceMemory ?? 8) <= 4)
+  function loadWorker() {
+    // With an object language, this Tesseract version passes the entire byte
+    // array as the language name during initialization. Use the language code.
+    return tesseract.createWorker('eng', undefined, {
+      langPath: appUrl('ocr/eng-v4'),
+      workerPath: workerAsset.default,
+      workerBlobURL: false,
+      corePath: coreAsset.default,
+      logger: event => {
+        if (event.status === 'recognizing text') onProgress?.(Math.round(event.progress * 100))
+      }
+    })
+  }
+  const slots = Array.from({ length: lowMemory ? 1 : 2 }, () => ({
     worker: null as ReturnType<typeof tesseract.createWorker> | null,
     queue: Promise.resolve(),
     pending: 0
@@ -75,19 +88,25 @@ export async function createDefaultOcrAdapter(): Promise<OcrAdapter> {
       const slot = slots.reduce((best, current) => current.pending < best.pending ? current : best)
       slot.pending += 1
       const job = slot.queue.then(async () => {
-        // Passing the data directly avoids Tesseract's default remote download.
-        const languageResponse = await fetch(languageAsset.default)
-        if (!languageResponse.ok) throw new Error('The bundled English OCR data could not be loaded.')
-        const languageData = new Uint8Array(await languageResponse.arrayBuffer())
-        slot.worker ??= tesseract.createWorker([{ code: 'eng', data: languageData }], undefined, {
-          workerPath: workerAsset.default,
-          corePath: coreAsset.default,
-          logger: () => undefined
-        })
+        if (!slot.worker) {
+          const loading = loadWorker()
+          let timer: ReturnType<typeof setTimeout>
+          const deadline = new Promise<never>((_, reject) => {
+            timer = setTimeout(() => reject(new Error('OCR could not start. Reload and try again.')), 25_000)
+          })
+          slot.worker = Promise.race([loading, deadline]).catch(error => {
+            slot.worker = null
+            void loading.then(worker => worker.terminate()).catch(() => undefined)
+            throw error
+          }).finally(() => clearTimeout(timer))
+        }
         const worker = await slot.worker
         try {
           const preparedInput = await resizeImageForOcr(input)
           const result = await recognizeWithTimeout(worker, preparedInput)
+          if (result.data.confidence < 40) {
+            throw new Error('Low confidence in these notes. Try a brighter crop or use a vision model with your API key.')
+          }
           return normalizeExtractedText(result.data.text ?? '')
         } catch (error) {
           if (error instanceof Error && error.message.startsWith('OCR took longer than')) {

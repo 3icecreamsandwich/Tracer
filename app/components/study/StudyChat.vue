@@ -104,12 +104,12 @@
         :class="m.role === 'user' ? 'justify-end' : 'justify-start'"
       >
         <div
-          class="max-w-[85%] rounded-xl px-4 py-3 leading-relaxed"
+          class="max-w-[85%] rounded-[10px] wrap-anywhere px-4 py-3 leading-relaxed"
           :class="
             m.role === 'assistant' && chatBusy && !m.content
               ? ''
               : m.role === 'user'
-                ? 'bg-elevated text-default'
+                ? 'bg-slate-200 text-slate-950 dark:bg-slate-700 dark:text-white'
                 : 'bg-default text-default'
           "
         >
@@ -123,7 +123,7 @@
       </div>
     </div>
 
-    <div class="study-chat-composer relative mt-2 shrink-0 p-1">
+    <div class="study-chat-composer relative mt-2 shrink-0 py-1">
       <label class="sr-only" for="chat-input">{{ t("set.chat") }}</label>
       <UTextarea
         id="chat-input"
@@ -156,14 +156,7 @@
     :close-label="t('common.close')"
     @close="closeChatHistory"
   >
-    <div class="flex items-start justify-between gap-4">
-      <div>
-        <p class="mt-1 text-sm text-slate-600 dark:text-slate-300">
-          {{ set?.title }}
-        </p>
-      </div>
-    </div>
-    <div class="mt-4 max-h-104 overflow-y-auto">
+    <div class="max-h-104 overflow-y-auto">
       <p v-if="chatHistoryError" class="text-sm text-red-700 dark:text-red-300">
         {{ chatHistoryError }}
       </p>
@@ -181,31 +174,29 @@
         <li
           v-for="savedChat in savedChats"
           :key="savedChat.id"
-          class="group relative"
+          class="flex items-center gap-2 rounded-xl bg-muted pr-2 has-[.chat-history-entry:hover]:bg-elevated"
         >
-          <AppButton
-            color="secondary"
+          <button
             type="button"
-            class="chat-history-entry w-full px-3 py-3 pr-12 text-left"
+            class="chat-history-entry min-w-0 flex-1 rounded-xl bg-transparent focus-visible:outline-offset-[-2px]"
             :disabled="chatHistoryBusy || chatDeleteBusy"
             @click="openSavedChat(savedChat.id)"
           >
             <span
-              class="min-w-0 flex-1 truncate text-sm font-medium text-slate-900 dark:text-slate-50"
+              class="w-full truncate text-sm font-medium text-slate-900 dark:text-slate-50"
             >
               {{ savedChat.title }}
             </span>
             <span
-              class="min-w-0 truncate text-xs text-slate-500 dark:text-slate-400"
+              class="text-xs font-normal text-slate-500 dark:text-slate-400"
             >
-              {{ set?.title }} ·
               {{ formatSavedChatDate(savedChat.lastOpenedAt) }}
             </span>
-          </AppButton>
+          </button>
           <AppButton
             ui
             type="button"
-            class="absolute top-1/2 right-3 inline-flex -translate-y-1/2 items-center justify-center p-2 text-slate-500 opacity-0 hover:bg-red-50 hover:text-red-700 focus:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-400 group-hover:opacity-100 dark:text-slate-400 dark:hover:bg-red-950/50 dark:hover:text-red-300"
+            class="size-10 shrink-0 justify-center text-red-600 hover:bg-red-50 dark:text-red-300 dark:hover:bg-red-950/50"
             :aria-label="
               t('chat.deleteNamed', {
                 title: savedChat.title,
@@ -339,19 +330,11 @@ const clearDisabled = computed(() => chatBusy.value || chatSaveBusy.value || cha
 }
 .chat-history-entry {
   display: flex;
-  justify-content: space-between;
-  gap: 1rem;
-  padding-right: 3rem;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.25rem;
+  height: auto !important;
+  padding: 1rem !important;
   text-align: left;
-}
-@media (max-width: 600px) {
-  .chat-history-entry {
-    align-items: flex-start;
-    flex-direction: column;
-    gap: 0.25rem;
-  }
-  .chat-history-entry > span {
-    max-width: 100%;
-  }
 }
 </style>

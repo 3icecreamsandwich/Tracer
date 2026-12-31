@@ -4,6 +4,7 @@
     class="inline-flashcards flex flex-col"
     :class="{
       'flashcards-fullscreen': fullscreen,
+      'review-fullscreen': fullscreen && smartReviewEnabled,
       'study-panel': !fullscreen,
     }"
   >
@@ -85,7 +86,7 @@
       </Teleport>
     </div>
 
-    <div v-if="smartReviewEnabled" class="mt-3 flex flex-wrap gap-2 text-xs">
+    <div v-if="smartReviewEnabled" class="my-4 flex flex-wrap gap-2 text-xs">
       <HorizontalSwitcher
         :label="t('settings.smartReview')"
         :options="
@@ -97,14 +98,6 @@
         :selected="reviewFilter"
         @select="setReviewFilter"
       />
-      <p
-        v-if="dueCount === 0 && nextReviewText"
-        class="w-full pt-1 text-slate-500 dark:text-slate-400"
-      >
-        {{ t("set.nothingReady") }} ·
-        {{ t("set.nextReview") }}
-        {{ nextReviewText }}
-      </p>
     </div>
 
     <div
@@ -145,6 +138,14 @@
       {{ t("set.noStarred") }}
     </div>
 
+    <div
+      v-else-if="smartReviewEnabled && totalCount === 0 && reviewFilter !== 'all'"
+      class="flex min-h-48 flex-1 flex-col items-center justify-center gap-4 rounded-(--tracer-radius-surface) bg-muted p-5 text-center"
+    >
+      <Layers class="review-stack text-amber-600 dark:text-amber-400" :size="44" :stroke-width="1.6" />
+      <p class="text-lg font-semibold">{{ t('set.noCards') }}</p>
+      <AppButton @click="setReviewFilter('all')">{{ t('set.filterAll') }}</AppButton>
+    </div>
     <div
       v-else-if="totalCount === 0"
       class="mt-4 rounded-(--tracer-radius-surface) border border-orange-200 bg-orange-50 p-4 text-sm text-orange-900 dark:border-orange-900 dark:bg-orange-950/30 dark:text-orange-100"
@@ -301,6 +302,7 @@
 </template>
 
 <script setup lang="ts">
+import Layers from "@lucide/vue/dist/esm/icons/layers.mjs"
 import ChevronLeft from "@lucide/vue/dist/esm/icons/chevron-left.mjs"
 import ChevronRight from "@lucide/vue/dist/esm/icons/chevron-right.mjs"
 import Check from "@lucide/vue/dist/esm/icons/check.mjs"
@@ -338,7 +340,6 @@ const {
   answersByTermId,
   currentTerm,
   cursorIndex,
-  dueCount,
   flashcardAnswerBusy,
   flashcardAnswerFeedback,
   flashcardFrontPreferenceBusy,
@@ -361,7 +362,6 @@ const {
   markCorrect,
   markIncorrect,
   markRating,
-  nextReviewText,
   order,
   preferredFlashcardFrontOptionLabel,
   ratioText,
@@ -566,6 +566,22 @@ button:where(.card-face, .missed, .correct):disabled {
 }
 .flashcard-surface {
   flex: 1;
+}
+@media (min-width: 768px) {
+  .inline-flashcards.study-panel {
+    --inline-study-height: clamp(536px, 76dvh, 820px);
+  }
+}
+.review-fullscreen {
+  padding-bottom: calc(1.75rem + env(safe-area-inset-bottom, 0px));
+}
+.review-fullscreen .card-viewport .flashcard-surface {
+  height: min(var(--study-fullscreen-panel-height), calc(100dvh - 20rem - env(safe-area-inset-bottom, 0px)));
+  min-height: 9rem;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .review-stack { animation: float-stack 3s ease-in-out infinite; }
+  @keyframes float-stack { 50% { transform: translateY(-6px) rotate(5deg); } }
 }
 .flashcards-fullscreen {
   flex: 1;

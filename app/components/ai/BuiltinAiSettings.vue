@@ -9,27 +9,23 @@
       </div>
       <AppButton ui type="button" class="shrink-0" :disabled="loading" ref="configureButton" @click="openConfigure">{{ t('ai.configure') }}</AppButton>
     </div>
-    <div v-if="mode === 'builtin'" class="mt-4 space-y-2">
-      <div class="flex items-center justify-between gap-3 text-xs text-muted"><span>{{ t('ai.monthlyAllowance') }}</span><span>{{ allowance ? `${allowance.remaining} / ${allowance.limit}` : t('ai.unavailable') }}</span></div>
-      <UProgress :get-value-label="() => t('ai.monthlyAllowance')" :get-value-text="() => allowance ? t('ai.remaining', { remaining: allowance.remaining, limit: allowance.limit, date: resetDate }) : t('ai.allowanceUnavailable')" :model-value="allowance?.remaining ?? 0" :max="allowance?.limit || 65" color="primary" size="sm" :class="{ 'opacity-40': !allowance }" />
-    </div>
+    <AiAllowanceBar v-if="mode === 'builtin'" :allowance="allowance" :reset-date="resetDate" />
     <p v-if="saveError" role="alert" class="mt-2 text-sm text-red-700">{{ saveError }}</p>
   </section>
   <BaseModal :open="configureOpen" :title="t('ai.configure')" panel-class="max-w-2xl" close-label="Close AI configuration" :busy="saving" @close="configureOpen=false">
-    <label class="block text-sm font-medium">{{ t('ai.service') }}
+    <h3 class="text-base font-semibold text-highlighted">{{ t('ai.service') }}</h3>
       <TracerSelect :aria-label="t('ai.service')" :value="mode" :disabled="saving || loading" class="mt-2 block w-full rounded-[var(--tracer-radius-control)] border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-950" @change="changeMode(($event.target as HTMLSelectElement).value)">
         <option value="builtin">{{ t('ai.builtin') }}</option><option value="byok">{{ t('ai.myKeys') }}</option>
       </TracerSelect>
-    </label>
+
     <div v-if="mode === 'builtin'" class="mt-5 space-y-3 text-sm text-slate-600 dark:text-slate-300">
-      <p>{{ t('ai.description') }}</p>
+      <AiAllowanceBar :allowance="allowance" :reset-date="resetDate" />
       <p>{{ message || summary }}</p>
-      <p>{{ t('ai.localDescription') }}</p>
       <AppButton ui type="button" class="border border-slate-300 px-3 py-2 text-xs dark:border-slate-700 disabled:opacity-50" :disabled="refreshing" @click="refresh">{{ refreshing ? t('ai.checking') : t('ai.refresh') }}</AppButton>
     </div>
     <section v-else aria-label="AI models" class="mt-5"><slot /></section>
-    <details class="mt-5 rounded-(--tracer-radius-surface) bg-muted p-3">
-      <summary class="cursor-pointer text-sm font-medium">{{ t('ai.otherSettings') }}</summary>
+    <details class="mt-5 rounded-(--tracer-radius-surface) bg-muted text-default">
+      <summary class="flex cursor-pointer list-none [[open]>&>svg]:rotate-90 items-center gap-2 [&::-webkit-details-marker]:hidden px-3 py-3.5 text-sm font-normal"><ChevronRight class="transition-transform" :size="16" />{{ t('ai.otherSettings') }}</summary>
       <slot name="options" />
     </details>
     <p v-if="saveError" role="alert" class="mt-3 text-sm text-red-700">{{ saveError }}</p>
@@ -37,6 +33,7 @@
 </template>
 
 <script setup lang="ts">
+import ChevronRight from "@lucide/vue/dist/esm/icons/chevron-right.mjs"
 import { computed,onMounted,onBeforeUnmount,ref } from 'vue'
 import { createSettingsRepo,useTracerDb,type AppSettings } from '~/composables/db'
 import { useAppLanguage } from '~/composables/language'

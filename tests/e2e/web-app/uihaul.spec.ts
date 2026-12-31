@@ -374,7 +374,7 @@ test('class code dialog primary button stays readable', async ({ context, page }
   await seed(context, page, true)
   await page.getByRole('link', { name: 'Classes', exact: true }).click()
   await page.getByRole('link', { name: 'Biology class', exact: true }).first().click()
-  await page.getByRole('button', { name: 'Add Students', exact: true }).click()
+  await page.getByRole('button', { name: 'Add members', exact: true }).click()
   const button = page.getByRole('dialog').getByRole('button', { name: 'Copy', exact: true })
   await expect(button).toBeVisible()
   await expect(button).toHaveCSS('color', 'rgb(255, 255, 255)')
@@ -408,7 +408,7 @@ test('class filters, search and actions share field height and padding', async (
   await expect(page.getByRole('heading',{name:'Biology class',exact:true,level:1})).toBeVisible()
   const search = page.getByRole('searchbox',{name:'Search students'})
   await expect(search).toBeVisible()
-  const fields = [page.getByRole('combobox').nth(0),search,page.getByRole('combobox').nth(1),page.getByRole('button',{name:'Add Students',exact:true})]
+  const fields = [page.getByRole('combobox').nth(0),search,page.getByRole('combobox').nth(1),page.getByRole('button',{name:'Add members',exact:true})]
   const heights = await Promise.all(fields.map(async field => (await field.boundingBox())!.height))
   expect(Math.max(...heights) - Math.min(...heights)).toBeLessThanOrEqual(1)
   for (const field of fields.slice(0,3)) { await expect(field).toHaveCSS('padding-left','14px'); await expect(field).toHaveCSS('padding-top','8px') }
@@ -418,7 +418,7 @@ test('class filters, search and actions share field height and padding', async (
 
 test('editor spacing, shared radii, original artwork and AI allowance are consistent', async ({context,page}) => {
   const errors = await seed(context,page)
-  await expect(page.getByRole('button',{name:'Chat with Tracer',exact:true}).locator('svg')).toHaveAttribute('viewBox','0 0 24 24')
+  await expect(page.getByRole('button',{name:'Chat with Tracer Assistant',exact:true}).locator('svg')).toHaveAttribute('viewBox','0 0 24 24')
   await page.getByRole('link',{name:'Settings',exact:true}).click()
   const allowance = page.getByRole('progressbar',{name:'Monthly allowance'})
   await expect(allowance).toHaveAttribute('aria-valuenow','65')
@@ -1256,11 +1256,11 @@ test('study controls adapt to their surface and menus share spacing', async ({ c
   await page.locator('html').evaluate(el => el.classList.remove('dark'))
   const nav = page.locator('.mobile-bottom-nav')
   await expect(nav.locator('.study-modes')).toBeVisible()
-  await expect(nav.getByRole('button', { name: 'Chat with Tracer' })).toBeVisible()
+  await expect(nav.getByRole('button', { name: 'Chat with Tracer Assistant' })).toBeVisible()
   expect(await nav.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true)
   await nav.getByRole('button', { name: 'Open navigation' }).click()
   await expect(page.locator('#mobile-navigation')).toBeVisible()
-  await nav.getByRole('button', { name: 'Chat with Tracer' }).click()
+  await nav.getByRole('button', { name: 'Chat with Tracer Assistant' }).click()
   await expect(page.locator('#mobile-navigation')).toBeHidden()
   await page.getByRole('button', { name: 'Close chat' }).click()
   for (const name of ['Flashcard settings', 'Filter terms', 'Practice settings']) {
@@ -1319,16 +1319,32 @@ test('teacher roster opens individual progress and material search filters the l
     json: [{ user_id: 'student-1', joined_at: '2026-01-01', profile: { display_name: 'Ada' } },
       { user_id: 'student-2', joined_at: '2026-01-02', profile: { display_name: 'Ben' } }],
   }))
+  const student = { student_id: 'student-1', display_name: 'Ada' }
+  await context.route('**/rest/v1/rpc/list_tracer_class_progress', route => route.fulfill({ json: [
+    { ...student, assignment_id: 'assignment-1', assignment_title: 'Cells', attempt_id: 'attempt-1', mode: 'test', score_earned: 9, score_possible: 10, accuracy_percent: 90, attempt_count: 2, best_accuracy_percent: 100, submitted_at: '2026-11-05T12:00:00Z' },
+    { ...student, assignment_id: 'assignment-2', assignment_title: 'Genetics', attempt_id: null },
+    { ...student, assignment_id: 'assignment-3', assignment_title: 'Anatomy', attempt_id: 'attempt-3', mode: 'flashcards', attempt_count: 1, submitted_at: '2026-11-04T12:00:00Z' },
+  ] }))
+  await context.route('**/rest/v1/attempts?*', route => route.fulfill({ json: route.request().url().includes('assignment-3') ? [
+    { submitted_at: '2026-11-04', duration_seconds: 42 },
+  ] : [
+    { submitted_at: '2026-11-05', score_earned: 9, score_possible: 10 },
+    { submitted_at: '2026-11-04', score_earned: 10, score_possible: 10 },
+  ] }))
   await page.goto('/teacher/classes/class-1')
   await expect(page.getByRole('columnheader', { name: 'Student (2 total)' })).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Student roster' })).toHaveCount(0)
   await page.getByRole('button', { name: 'Ada', exact: true }).click()
   const dialog = page.getByRole('dialog')
-  await expect(dialog).toContainText('Recent activity (1)')
+  await expect(dialog.getByRole('combobox')).toHaveValue('assignment-1')
+  await expect(dialog.getByRole('figure')).toContainText('90%')
   await expect(dialog).toContainText('Cells')
   await expect(dialog).toContainText('9/10')
   await expect(dialog).toContainText('100%')
   await expect(dialog).toContainText('Attempts: 2')
+  await expect(dialog.locator('option[value="assignment-2"]')).toHaveJSProperty('disabled', true)
+  await dialog.getByRole('combobox').selectOption('assignment-3')
+  await expect(dialog.getByRole('figure')).toContainText('42s')
   await page.keyboard.press('Escape')
   await page.getByRole('button', { name: 'Ben', exact: true }).click()
   await expect(dialog).toContainText('0/0')
@@ -1426,7 +1442,7 @@ test('mobile creation and study controls fit a phone', async ({ context, page })
   const modes = (await page.locator('.creation-mode-switcher').boundingBox())!
   const heading = (await page.getByRole('heading', { level: 1 }).boundingBox())!
   expect(heading.y - modes.y - modes.height).toBeGreaterThanOrEqual(16)
-  await page.getByRole('button', { name: 'Chat with Tracer' }).click()
+  await page.getByRole('button', { name: 'Chat with Tracer Assistant' }).click()
   const chat = page.getByRole('dialog', { name: 'Chat', exact: true })
   await expect(chat).toBeVisible()
   await expect(chat.locator('header svg:not(button svg)')).toHaveCount(0)
@@ -1548,4 +1564,146 @@ test('fullscreen chat keeps a centered single row and accessible actions', async
   await expect(more).toBeHidden()
   await expect(header.getByRole('button', { name: 'History' })).toBeVisible()
   await expect(header.getByRole('button', { name: 'Clear' })).toBeVisible()
+})
+
+test('creating an imported set assigns it to the originating class', async ({ context, page }) => {
+  await seed(context, page, true)
+  await context.route('**/rest/v1/classes?*', route => route.fulfill({
+    json: { id: 'class-1', name: 'Biology class', created_at: '2026-01-01' },
+  }))
+  const sent: any[] = []
+  await context.route('**/rest/v1/rpc/assign_tracer_class_item', route => {
+    sent.push(route.request().postDataJSON())
+    return route.fulfill({ json: { assignment_id: 'assigned' } })
+  })
+  await page.goto('/teacher/classes/class-1/assign')
+  await page.getByRole('button', { name: 'Import from Anki' }).click()
+  await expect(page.getByRole('dialog')).toContainText('Import from Anki')
+  await expect(page).toHaveURL(/class-1\/assign$/)
+  await page.keyboard.press('Escape')
+  await page.getByRole('button', { name: 'Import from Quizlet' }).click()
+  await expect(page.getByRole('dialog')).toContainText('Import from Quizlet')
+  await page.locator('#import-cards').fill('Osmosis\tWater movement\nDiffusion\tParticle movement')
+  await page.getByRole('button', { name: 'Import cards' }).click()
+  await page.locator('#set-title').fill('Transport')
+  await page.getByRole('button', { name: 'Create', exact: true }).click()
+  await expect(page).toHaveURL(/class-1\/assign\?assigned=/)
+  expect(sent).toHaveLength(1)
+  expect(sent[0]).toMatchObject({ requested_class_id: 'class-1', requested_kind: 'set', requested_assignment_title: 'Transport' })
+  expect(sent[0].requested_content.terms).toHaveLength(2)
+})
+
+test('teacher schedule validates dates and supports indefinite access', async ({ context, page }) => {
+  await seed(context, page, true)
+  const updates: Record<string, string | null>[] = []
+  await context.route('**/rest/v1/classes?*', route => route.fulfill({
+    json: { id: 'class-1', name: 'Biology class', created_at: '2026-01-01' },
+  }))
+  await context.route('**/rest/v1/rpc/assign_scheduled_class_item', route => {
+    updates.push(route.request().postDataJSON())
+    return route.fulfill({ json: { assignment_id: 'assigned' } })
+  })
+  await page.setViewportSize({ width: 360, height: 800 })
+  await page.goto('/teacher/classes/class-1/assign')
+  const clock = page.getByRole('button', { name: 'Schedule availability' })
+  await clock.click()
+  const dialog = page.getByRole('dialog')
+  const save = dialog.getByRole('button', { name: 'Save availability' })
+  await dialog.getByLabel('Available from').fill('2027-04-01T10:00')
+  await dialog.getByLabel('Available indefinitely').uncheck()
+  await dialog.getByLabel('Available until').fill('2027-04-01T09:00')
+  await save.click()
+  await expect(dialog.getByRole('alert')).toContainText('after the start')
+  await dialog.getByLabel('Available until').fill('2027-04-01T11:00')
+  await save.click()
+  await expect(dialog).toBeHidden()
+  expect(updates).toHaveLength(0)
+  await clock.click()
+  await expect(dialog.getByLabel('Available until')).toHaveValue('2027-04-01T11:00')
+  await dialog.getByLabel('Available indefinitely').check()
+  await save.click()
+  await expect(dialog).toBeHidden()
+  await page.getByRole('button', { name: /^Biology 1 / }).click()
+  await page.locator('.selection').getByRole('button', { name: 'Assign', exact: true }).click()
+  await expect.poll(() => updates.length).toBe(1)
+  expect(updates[0]?.requested_closes_at).toBeNull()
+  expect(updates[0]?.requested_available_at).toBeTruthy()
+  await context.route('**/rest/v1/assignments?*', route => {
+    if (route.request().method() === 'PATCH') updates.push(route.request().postDataJSON())
+    return route.fulfill({ json: { id: 'assigned' } })
+  })
+  await page.getByRole('button', { name: /^Biology 1 / }).click()
+  await expect(dialog.getByRole('combobox')).toHaveCount(0)
+  await expect(dialog.getByLabel('Available from')).toHaveValue('2027-04-01T10:00')
+  await dialog.getByLabel('Available from').fill('')
+  await save.click()
+  await expect(dialog).toBeHidden()
+  expect(updates[1]).toEqual({ available_at: null, closes_at: null })
+})
+
+test('teacher schedule and staff controls are available to the owner in Manage', async ({ context, page }) => {
+  await seed(context, page, true)
+  let added = false
+  await context.route('**/rest/v1/rpc/add_class_teacher', route => {
+    added = route.request().postDataJSON().teacher_email === 'second@example.invalid'
+    return route.fulfill({ status: 204 })
+  })
+  await context.route('**/rest/v1/class_memberships?*', route => route.fulfill({
+    json: added && route.request().url().includes('role=eq.teacher')
+      ? [{ user_id: 'second', profile: { display_name: 'Morgan' } }] : [],
+  }))
+  await page.goto('/teacher/classes/class-1/manage')
+  const update = page.getByRole('button', { name: 'Update', exact: true })
+  await expect(update).toBeDisabled()
+  await page.getByLabel('Class name', { exact: true }).fill('New class')
+  await expect(update).toBeEnabled()
+  await page.getByLabel('Class name', { exact: true }).fill('Biology class')
+  await expect(update).toBeDisabled()
+  await page.getByLabel('Teacher email').fill('second@example.invalid')
+  await page.getByRole('button', { name: 'Add teacher' }).click()
+  await expect(page.getByRole('button', { name: 'Remove teacher: Morgan' }).locator('svg')).toBeVisible()
+  const panels = await page.locator('section[aria-labelledby^=manage-]').evaluateAll(nodes =>
+    nodes.map(el => ({ top: el.getBoundingClientRect().top, height: el.clientHeight })))
+  expect(panels).toHaveLength(2)
+  expect(panels[0]).toEqual(panels[1])
+})
+
+test('teacher creation notes dismiss independently', async ({context, page}) => {
+  await seed(context, page, true)
+  await context.route('**/rest/v1/classes?*', route => route.fulfill({
+    json: { id: 'class-1', name: 'Biology class', created_at: '2026-01-01' },
+  }))
+  await page.goto('/teacher/classes/class-1/assign')
+  await page.locator('.selection').getByRole('link', { name: 'Generate' }).click()
+  await page.getByLabel('Dismiss assignment note').click()
+  await expect(page.getByText('This set will be assigned', { exact: false })).toHaveCount(0)
+  await page.getByLabel('Dismiss AI provider note').click()
+  await expect(page.getByText('Prompts and files are sent', { exact: false })).toHaveCount(0)
+})
+
+test('teacher class code requests wait for owner approval', async ({ context, page }) => {
+  await seed(context, page, true)
+  let requested = ''
+  let approved = false
+  await context.route('**/rest/v1/rpc/request_teacher_access', route => {
+    requested = route.request().postDataJSON().requested_code
+    return route.fulfill({ json: 'pending' })
+  })
+  await context.route('**/rest/v1/rpc/review_teacher_requests', route => {
+    const body = route.request().postDataJSON()
+    approved = body.approve && body.applicant === 'teacher-2'
+    return route.fulfill({ json: approved ? [] : [{ user_id: 'teacher-2', email: 'teacher@example.invalid' }] })
+  })
+  await page.goto('/teacher')
+  await page.getByRole('button', { name: 'Join class' }).click()
+  await page.getByRole('dialog').locator('input').fill('fae3a-9b8c7')
+  await page.getByRole('button', { name: 'Request access' }).click()
+  await expect(page.getByRole('dialog')).toContainText('Request sent')
+  expect(requested).toBe('FAE3A9B8C7')
+  await page.keyboard.press('Escape')
+  await page.getByRole('link', { name: 'Manage', exact: true }).click()
+  await expect(page.getByText('teacher@example.invalid')).toBeVisible()
+  await page.getByRole('button', { name: 'Approve' }).click()
+  await expect(page.getByText('Teacher added.')).toBeVisible()
+  expect(approved).toBe(true)
 })

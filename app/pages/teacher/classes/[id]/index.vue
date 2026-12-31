@@ -13,7 +13,7 @@
           <div>
             <h1 class="tracer-page-title mt-1">{{ classroom.name }}</h1>
           </div>
-          <AppButton @click="codeOpen = true">{{ t('classroom.addStudents') }}</AppButton>
+          <AppButton @click="codeOpen = true">{{ t('classroom.addMembers') }}</AppButton>
         </header>
 
         <div class="mt-8 grid gap-3 sm:grid-cols-[164px_minmax(0,1fr)_148px]">
@@ -47,7 +47,7 @@
         <section class="mt-6 min-w-0" :aria-label="t('classroom.studentRoster')">
           <div class="overflow-x-auto">
             <table class="w-full min-w-[720px] border-collapse text-left">
-              <thead class="bg-orange-50 text-sm text-[#B94E38] dark:bg-orange-950/25 dark:text-orange-300">
+              <thead class="[clip-path:inset(0_round_12px)] bg-orange-50 text-sm text-[#B94E38] dark:bg-orange-950/25 dark:text-orange-300">
                 <tr>
                   <th class="px-3 py-3 font-semibold">{{ t('classroom.student') }} <span class="font-normal">({{ t('classroom.studentTotal', { count: members.length }) }})</span></th>
                   <th class="px-3 py-3 font-semibold">{{ t('classroom.joined') }}</th>
@@ -94,7 +94,7 @@
       :close-label="t('common.close')"
       @close="studentId = null"
     >
-      <div v-if="student" class="grid gap-4">
+      <div v-if="student" class="grid grid-cols-1 gap-4">
         <dl class="grid grid-cols-3 gap-2 rounded-xl bg-muted p-3 text-xs text-muted">
           <div>
             <dt>{{ t('classroom.completedAssignments') }}</dt>
@@ -110,29 +110,23 @@
           </div>
         </dl>
         <p v-if="!studentRows.length">{{ t('classroom.noAssignedMaterials') }}</p>
-        <section v-for="group in assignmentGroups" :key="group.label">
-          <h3 class="mb-2 text-xs font-semibold uppercase tracking-wide text-muted">{{ group.label }} ({{ group.rows.length }})</h3>
-          <ul class="grid gap-3 text-sm">
-            <li v-for="row in group.rows" :key="row.assignmentId" class="flex items-start justify-between gap-3">
-              <div class="min-w-0">
-                <h4 class="font-semibold wrap-anywhere">{{ row.assignmentTitle }}</h4>
-                <p v-if="row.attemptId" class="text-xs text-muted">
-                  {{ modeLabel(row.mode) }} · {{ formatAttemptDate(row.submittedAt) }}
-                </p>
-                <p v-if="row.attemptId" class="text-xs text-muted">
-                  {{ t('set.attempts') }} {{ row.attemptCount }}
-                  <span v-if="row.bestAccuracyPercent != null"> · {{ t('classroom.bestScore') }} {{ formatPercent(row.bestAccuracyPercent) }}</span>
-                </p>
-              </div>
-              <div v-if="row.attemptId" class="shrink-0 text-right tabular-nums">
-                <p v-if="row.accuracyPercent != null" class="text-lg font-semibold" :class="accuracyClass(row.accuracyPercent)">
-                  <span class="sr-only">{{ t('set.accuracy') }}</span>{{ formatPercent(row.accuracyPercent) }}
-                </p>
-                <p v-else class="text-xs text-muted">{{ t('classroom.unrated') }}</p>
-                <p v-if="row.scoreEarned != null && row.scorePossible" class="text-xs text-muted">{{ row.scoreEarned }}/{{ row.scorePossible }}</p>
-              </div>
-            </li>
-          </ul>
+        <section v-else class="grid min-w-0 grid-cols-1 gap-3 text-sm">
+          <label class="font-semibold">{{ t('classroom.assignedMaterials') }}
+            <select v-model="materialId" class="mt-2 block w-full min-w-0 rounded-xl bg-muted p-3">
+              <option v-if="!selectedRow" value="" disabled>{{ t('classroom.notStarted') }}</option>
+              <option v-for="row in studentRows" :key="row.assignmentId" :value="row.assignmentId" :disabled="!row.attemptId">
+                {{ row.assignmentTitle }}{{ row.attemptId ? '' : ' · ' + t('classroom.notStarted') }}
+              </option>
+            </select>
+          </label>
+          <template v-if="selectedRow">
+            <p class="text-muted">{{ modeLabel(selectedRow.mode) }} · {{ formatAttemptDate(selectedRow.submittedAt) }}</p>
+            <p>{{ t('set.attempts') }} {{ selectedRow.attemptCount }} · {{ t('classroom.mostRecent') }} {{ selectedRow.accuracyPercent == null ? t('classroom.unrated') : formatPercent(selectedRow.accuracyPercent) }}
+              <span v-if="selectedRow.scorePossible"> ({{ selectedRow.scoreEarned }}/{{ selectedRow.scorePossible }})</span>
+              <span v-if="selectedRow.bestAccuracyPercent != null"> · {{ t('classroom.bestScore') }} {{ formatPercent(selectedRow.bestAccuracyPercent) }}</span>
+            </p>
+            <AttemptChart :key="selectedRow.studentId + selectedRow.assignmentId" :row="selectedRow" />
+          </template>
         </section>
       </div>
     </AppDialog>
@@ -192,14 +186,12 @@ const filteredMembers = computed(() => {
 const studentId = ref<string | null>(null)
 const student = computed(() => members.value.find(member => member.userId === studentId.value))
 const studentRows = computed(() => progressRows.value.filter(row => row.studentId === studentId.value))
-const assignmentGroups = computed(() => [
-  {
-    label: t('classroom.recentActivity'),
-    rows: studentRows.value.filter(row => row.attemptId)
-      .sort((a, b) => Date.parse(b.submittedAt ?? '') - Date.parse(a.submittedAt ?? '')),
-  },
-  { label: t('classroom.notStarted'), rows: studentRows.value.filter(row => !row.attemptId) },
-].filter(group => group.rows.length))
+const materialId = ref('')
+const selectedRow = computed(() => studentRows.value.find(row => row.assignmentId === materialId.value && row.attemptId))
+watch(studentRows, rows => {
+  materialId.value = rows.filter(row => row.attemptId)
+    .sort((a, b) => (b.submittedAt ?? '').localeCompare(a.submittedAt ?? ''))[0]?.assignmentId ?? ''
+}, { immediate: true })
 const summary = computed(() => progressFor(studentId.value ?? ''))
 
 onMounted(loadDetail)
@@ -234,10 +226,10 @@ async function runDetailLoad(requestedClassId: string, requestId: number) {
       await router.replace('/')
       return
     }
-    const nextClassroom = nextClasses.find((item) => item.id === requestedClassId)
+    const nextClassroom = nextClasses.find((item) => item.id === requestedClassId && item.canTeach)
     if (!nextClassroom) throw new ClassroomError('not_found', 'Class was not found')
     classroom.value = nextClassroom
-    classes.value = nextClasses
+    classes.value = nextClasses.filter(item => item.canTeach)
     members.value = nextMembers
     progressRows.value = nextProgress
   } catch (error) {

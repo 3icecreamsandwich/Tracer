@@ -4,6 +4,7 @@
 <script setup lang="ts">
 defineProps<{
   open: boolean
+  seamless?: boolean
   title: string
   titleClass?: string
   description?: string

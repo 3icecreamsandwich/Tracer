@@ -614,6 +614,15 @@ textarea[data-slot="base"] {
   border-radius: var(--tracer-radius-surface);
   border: 0;
 }
+/* Soften the modal frame and section dividers without dimming controls. */
+:is([role="dialog"], [role="alertdialog"])[data-slot="content"] {
+  --tracer-modal-line: color-mix(in srgb, var(--ui-border) 55%, transparent);
+  --tw-ring-color: var(--tracer-modal-line);
+  border-color: var(--tracer-modal-line);
+}
+:is([role="dialog"], [role="alertdialog"])[data-slot="content"] > :is([data-slot="header"], [data-slot="body"], [data-slot="footer"]) {
+  border-color: var(--tracer-modal-line);
+}
 [data-slot="root"]:has(> [data-slot="header"]):has(> [data-slot="body"]) {
   border-radius: var(--tracer-radius-surface);
 }
@@ -832,4 +841,9 @@ button[role="checkbox"][data-state="checked"] [data-slot="indicator"]::after {
     border: 0;
     box-shadow: none;
   }
+}
+
+/* Include custom and portalled controls as well as native form elements. */
+:is(button, summary, select, a[href], input:is([type="button"], [type="submit"], [type="reset"], [type="checkbox"], [type="radio"]), [role="button"], [role="switch"], [role="tab"], [role="checkbox"], [role="radio"], [role="option"], [role^="menuitem"], [role="combobox"]:not(input), [aria-haspopup]):not(:disabled, [aria-disabled="true"], [data-disabled]) {
+  cursor: pointer !important;
 }

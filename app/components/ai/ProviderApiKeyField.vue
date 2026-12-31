@@ -19,7 +19,7 @@ const { t } = useAppLanguage()
       type="password"
       autocomplete="off"
       :placeholder="placeholder"
-      class="w-full min-w-[240px] flex-1"
+      class="w-full min-w-0 flex-1"
     />
     <AppButton
       ui

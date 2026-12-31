@@ -65,7 +65,7 @@ export function createLocalSettingsRepo(db: DbClient) {
           fallbackModelIds: [],
           darkMode: false,
           learnHybridEnabled: false,
-          smartReviewEnabled: false,
+          smartReviewEnabled: true,
           flashcardsDefinitionFirst: false,
           floatingChatEnabled: true,
           language: 'en',

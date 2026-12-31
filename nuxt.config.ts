@@ -22,6 +22,8 @@ export default defineNuxtConfig({
     webAiCompatibleOrigin: process.env.NUXT_WEB_AI_COMPATIBLE_ORIGIN || '',
   },
   nitro: {
+    // Tesseract requests the exact filename eng.traineddata.gz from langPath.
+    publicAssets: [{ dir: new URL('./node_modules/@tesseract.js-data/eng/4.0.0_best_int', import.meta.url).pathname, baseURL: '/ocr/eng-v4' }],
 
     ...(process.env.TRACER_CLOUDFLARE === '1' ? { preset: 'cloudflare-module', output: { dir: '.output-cloudflare' }, cloudflare: { deployConfig: false } } : {}),
   },

@@ -12,7 +12,7 @@ const ollama=()=>wrapLanguageModel({model:createOllama({baseURL:'https://ollama.
 const selected=process.argv.slice(2)
 const probes=[
  {id:'byok-fallback',route:['google','ollama'],resolve:async(id:string)=>id==='ollama'?ollama():wrapLanguageModel({model:createGoogleGenerativeAI({apiKey:env.GEMINI_KEY_0})('gemini-3.7-flash'),middleware:[]})},
- ...[['groq','GROQ_KEY_0','openai/gpt-oss-20b'],['ollama','OLLAMA_CLOUD_KEY_0','nemotron-3-nano:30b-cloud'],['openrouter','OPENROUTER_KEY_0','nvidia/nemotron-3.5-lightning:free'],['google','GEMINI_KEY_0','gemma-4-26b-a4b-it']].map(([provider,keyId,model])=>({id:`builtin-${provider}`,route:[provider!],resolve:async()=>providerModel({provider,model,key:env[keyId!]} as any,env,{})})),
+ ...[['groq','GROQ_KEY_0','openai/gpt-oss-20b'],['nim','NVIDIA_NIM_KEY','nvidia/nemotron-3.5-lightning-30b-a3b'],['openrouter','OPENROUTER_KEY_0','nvidia/nemotron-3.5-lightning:free'],['google','GEMINI_KEY_0','gemma-4-26b-a4b-it']].map(([provider,keyId,model])=>({id:`builtin-${provider}`,route:[provider!],resolve:async()=>providerModel({provider,model,key:env[keyId!]} as any,env,{})})),
 ]
 for(const probe of probes.filter(p=>selected.includes(p.id))) {
  let chars=0;const attempts:string[]=[];const started=Date.now()
@@ -23,4 +23,4 @@ for(const probe of probes.filter(p=>selected.includes(p.id))) {
   console.log(JSON.stringify({probe:probe.id,success:true,chars,attempts,durationMs:Date.now()-started}))
  } catch(error) {console.log(JSON.stringify({probe:probe.id,success:false,chars,attempts,errorName:(error as Error).name,durationMs:Date.now()-started}))}
 }
-if(!selected.length)console.log('Specify probes: byok-fallback builtin-groq builtin-ollama builtin-openrouter builtin-google')
+if(!selected.length)console.log('Specify probes: byok-fallback builtin-groq builtin-nim builtin-openrouter builtin-google')

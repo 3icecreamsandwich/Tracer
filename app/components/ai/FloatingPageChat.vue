@@ -3,7 +3,7 @@
         <section
             v-if="panelOpen"
             ref="panelEl"
-            class="tracer-chat-panel fixed bottom-24 right-6 z-[70] flex h-[min(34rem,calc(100vh-8rem))] w-[min(26rem,calc(100vw-3rem))] flex-col overflow-hidden rounded-xl border border-default bg-default p-3 shadow-xl"
+            class="tracer-chat-panel fixed bottom-24 right-6 z-70 flex h-[min(34rem,calc(100vh-8rem))] w-[min(26rem,calc(100vw-3rem))] flex-col overflow-hidden rounded-xl border border-default bg-default p-3 shadow-xl"
             role="dialog"
             aria-labelledby="page-chat-title"
         >
@@ -37,7 +37,7 @@
 
             <div
                 ref="messagesEl"
-                class="min-h-0 flex-1 space-y-3 overflow-y-auto rounded-xl bg-muted p-4 text-sm text-default"
+                class="min-h-0 flex-1 space-y-3 overflow-y-auto rounded-[10px] bg-muted p-4 text-sm text-default"
                 role="log"
                 aria-live="polite"
             >
@@ -59,12 +59,12 @@
                     "
                 >
                     <div
-                        class="max-w-[85%] rounded-xl px-4 py-3 text-sm leading-relaxed"
+                        class="max-w-[85%] rounded-[10px] wrap-anywhere px-4 py-3 text-sm leading-relaxed"
                         :class="
                             message.role === 'assistant' && !message.content
                                 ? ''
                                 : message.role === 'user'
-                                ? 'bg-elevated text-default'
+                                ? 'bg-slate-200 text-slate-950 dark:bg-slate-700 dark:text-white'
                                 : 'bg-default text-default'
                         "
                     >
@@ -78,7 +78,7 @@
                             :markdown="message.content"
                             variant="compact"
                         />
-                        <p v-else class="whitespace-pre-wrap break-words">
+                        <p v-else class="whitespace-pre-wrap wrap-break-word">
                             {{ message.content }}
                         </p>
                     </div>
@@ -130,9 +130,9 @@
             <AppButton native
                 ref="triggerEl"
                 type="button"
-                class="tracer-chat-control fixed bottom-6 right-6 z-[70] inline-flex h-12 w-12 items-center justify-center border border-slate-300 bg-white shadow-lg shadow-slate-900/15 transition-colors hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 focus-visible:ring-offset-2 dark:border-slate-700 dark:bg-slate-950 dark:hover:bg-slate-900 dark:focus-visible:ring-offset-slate-950"
+                class="tracer-chat-control fixed bottom-6 right-6 z-70 inline-flex h-12 w-12 items-center justify-center border border-slate-300 bg-white shadow-lg shadow-slate-900/15 transition-colors hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 focus-visible:ring-offset-2 dark:border-slate-700 dark:bg-slate-950 dark:hover:bg-slate-900 dark:focus-visible:ring-offset-slate-950"
                 :aria-expanded="panelOpen"
-                aria-label="Chat with Tracer"
+                aria-label="Chat with Tracer Assistant"
                 @click="togglePanel"
             >
                 <component :is="docked ? Sparkles : MessageSquare" :size="20" aria-hidden="true" />
@@ -370,23 +370,25 @@ async function sendMessage() {
     };
     messages.value.push(assistantMessage);
     busy.value = true;
-    await nextTick();
-    scrollToLatestMessage();
-
     activeRequest.value?.abort();
     const controller = new AbortController();
     activeRequest.value = controller;
 
     try {
+        await nextTick();
+        if (controller.signal.aborted) return;
+        scrollToLatestMessage();
         const [model, chat] = await Promise.all([
             getDefaultModel(),
             import("~/composables/ai/chat"),
         ]);
-        const system = chat.buildPageAwareChatSystemPrompt({
+        if (controller.signal.aborted) return;
+        const pageContext = {
             route: route.fullPath,
             title: pageTitle(),
             context: pageContextSnapshot(),
-        });
+        };
+        const system = chat.buildPageAwareChatSystemPrompt(pageContext);
         const prior = chat.takeRecentChatMessages(
             messages.value.slice(0, -1).map((message) => ({
                 role: message.role,
@@ -397,7 +399,7 @@ async function sendMessage() {
             model,
             system,
             messages: prior,
-            builtinContext: { route: route.fullPath, title: pageTitle(), context: pageContextSnapshot() },
+            builtinContext: pageContext,
             sessionId: builtinChatSessionId,
             abortSignal: controller.signal,
         });

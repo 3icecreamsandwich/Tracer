@@ -7,7 +7,7 @@
         <p class="text-sm text-red-700 dark:text-red-300" role="alert">{{ loadError }}</p>
         <div class="mt-4 flex flex-wrap gap-2">
           <AppButton variant="white" @click="loadManagement">{{ t('classroom.retry') }}</AppButton>
-          <AppButton variant="white" to="/teacher">{{ t('classroom.backToDashboard') }}</AppButton>
+          <AppButton variant="white" :to="`/teacher?class=${classId}`">{{ t('classroom.backToDashboard') }}</AppButton>
         </div>
       </div>
 
@@ -16,11 +16,11 @@
           <div>
             <h1 class="tracer-page-title">{{ t('classroom.manageClass') }}</h1>
           </div>
-          <AppButton variant="white" to="/teacher">{{ t('classroom.backToDashboard') }}</AppButton>
+          <AppButton variant="white" :to="`/teacher?class=${classId}`">{{ t('classroom.backToDashboard') }}</AppButton>
         </header>
 
         <section class="mt-8 tracer-panel p-4" aria-labelledby="class-information-title">
-          <h2 id="class-information-title" class="text-2xl font-semibold">{{ t('classroom.classInformation') }}</h2>
+          <h2 id="class-information-title" class="text-left text-xl font-semibold">{{ t('classroom.classInformation') }}</h2>
           <form class="mt-6 grid gap-5 sm:grid-cols-2" @submit.prevent="saveClassInformation">
             <label>
               <span class="text-sm font-medium">{{ t('classroom.className') }}</span>
@@ -39,7 +39,7 @@
               <UInput v-model="classForm.schoolYear" maxlength="40" :placeholder="t('classroom.schoolYearPlaceholder')" class="w-full mt-2" />
             </label>
             <div class="flex flex-wrap items-center gap-3 sm:col-span-2">
-              <AppButton type="submit" size="lg" :busy="saveBusy" :disabled="!classForm.name.trim()">
+              <AppButton type="submit" size="lg" :busy="saveBusy" :disabled="!canUpdate">
                 {{ t('common.update') }}
               </AppButton>
               <p v-if="saveError" class="text-sm text-red-700 dark:text-red-300" role="alert">{{ saveError }}</p>
@@ -48,62 +48,61 @@
           </form>
         </section>
 
-        <section class="mt-8 tracer-panel p-4" aria-labelledby="manage-assignments-title">
-          <div class="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <h2 id="manage-assignments-title" class="text-2xl font-semibold">{{ t('classroom.assignedMaterials') }}</h2>
-            </div>
-            <AppButton :to="`/teacher/classes/${classId}/assign`">{{ t('classroom.assignSet') }}</AppButton>
-          </div>
-          <p v-if="assignments.length === 0" class="mt-3 text-sm text-muted">
-            {{ t('classroom.noAssignedMaterials') }}
-          </p>
-          <ul v-else class="mt-3 grid gap-2">
-            <li v-for="assignment in assignments" :key="assignment.id" class="flex items-center justify-between gap-3 rounded-(--tracer-radius-control) bg-default p-3">
-              <div class="flex min-w-0 items-center gap-4">
-
-                <div class="min-w-0">
-                  <p class="truncate">{{ assignment.title }}</p>
-                  <p class="mt-1 truncate text-sm text-slate-500 dark:text-slate-400">
-                    {{ assignment.kind === 'study-guide' ? t('home.studyGuide') : t('classroom.cardCount', { count: assignment.cardCount }) }}
-                  </p>
-                </div>
+        <div class="mt-6 grid gap-5 md:grid-cols-2">
+          <section class="tracer-panel flex min-w-0 max-h-[30rem] flex-col p-4" aria-labelledby="manage-assignments-title">
+            <div class="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <h2 id="manage-assignments-title" class="text-left text-xl font-semibold">{{ t('classroom.assignedMaterials') }}</h2>
               </div>
-              <AppButton ui
-                type="button"
-                class="inline-flex h-10 shrink-0 items-center justify-center border border-red-600 bg-white text-red-700 transition hover:bg-red-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500 dark:border-red-500 dark:bg-slate-950 dark:text-red-300 dark:hover:bg-red-950/30"
-                :aria-label="`${t('classroom.removeMaterial')}: ${assignment.title}`"
-                @click="requestAssignmentRemoval(assignment)"
-              >
-                {{ t('common.remove') }}
-              </AppButton>
-            </li>
-          </ul>
-        </section>
-
-        <section class="mt-8 tracer-panel p-4" aria-labelledby="manage-students-title">
-          <div>
-            <div>
-              <h2 id="manage-students-title" class="text-2xl font-semibold">{{ t('classroom.manageStudents') }}</h2>
+              <AppButton :to="`/teacher/classes/${classId}/assign`">{{ t('classroom.assignSet') }}</AppButton>
             </div>
-          </div>
-          <p v-if="members.length === 0" class="mt-3 text-sm text-muted">
-            {{ t('classroom.noStudents') }}
-          </p>
-          <ul v-else class="mt-3 grid gap-2">
-            <li v-for="member in members" :key="member.userId" class="flex items-center justify-between gap-3 rounded-(--tracer-radius-control) bg-default p-3">
-              <p class="min-w-0 truncate">{{ member.displayName }}</p>
-              <AppButton ui
-                type="button"
-                class="inline-flex h-10 shrink-0 items-center justify-center border border-red-600 bg-white text-red-700 transition hover:bg-red-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500 dark:border-red-500 dark:bg-slate-950 dark:text-red-300 dark:hover:bg-red-950/30"
-                :aria-label="`${t('classroom.removeStudent')}: ${member.displayName}`"
-                @click="requestStudentRemoval(member)"
-              >
-                {{ t('common.remove') }}
-              </AppButton>
-            </li>
-          </ul>
-        </section>
+            <p v-if="assignments.length === 0" class="mt-3 text-sm text-muted">
+              {{ t('classroom.noAssignedMaterials') }}
+            </p>
+            <ul v-else class="mt-3 grid min-h-0 grid-cols-1 gap-2 overflow-y-auto">
+              <li v-for="assignment in assignments" :key="assignment.id" class="flex items-center justify-between gap-3 rounded-(--tracer-radius-control) bg-default p-3">
+                <div class="flex min-w-0 items-center gap-4">
+
+                  <div class="min-w-0">
+                    <p class="truncate">{{ assignment.title }}</p>
+                    <p class="mt-1 truncate text-sm text-slate-500 dark:text-slate-400">
+                      {{ assignment.kind === 'study-guide' ? t('home.studyGuide') : t('classroom.cardCount', { count: assignment.cardCount }) }}
+                    </p>
+                  </div>
+                </div>
+                <AppButton ui
+                  type="button"
+                  class="inline-flex size-10 !p-0 shrink-0 items-center justify-center border border-red-600 bg-white text-red-700 transition hover:bg-red-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500 dark:border-red-500 dark:bg-slate-950 dark:text-red-300 dark:hover:bg-red-950/30"
+                  :aria-label="`${t('classroom.removeMaterial')}: ${assignment.title}`"
+                  @click="requestAssignmentRemoval(assignment)"
+                >
+                  <AppIcon name="trash" />
+                </AppButton>
+              </li>
+            </ul>
+          </section>
+
+          <section class="tracer-panel flex min-w-0 max-h-[30rem] flex-col p-4" aria-labelledby="manage-students-title">
+            <h2 id="manage-students-title" class="min-h-10 text-left text-xl font-semibold">{{ t('classroom.manageStudents') }}</h2>
+            <p v-if="members.length === 0" class="mt-3 text-sm text-muted">
+              {{ t('classroom.noStudents') }}
+            </p>
+            <ul v-else class="mt-3 grid min-h-0 grid-cols-1 gap-2 overflow-y-auto">
+              <li v-for="member in members" :key="member.userId" class="flex items-center justify-between gap-3 rounded-(--tracer-radius-control) bg-default p-3">
+                <p class="min-w-0 truncate">{{ member.displayName }}</p>
+                <AppButton ui
+                  type="button"
+                  class="inline-flex size-10 !p-0 shrink-0 items-center justify-center border border-red-600 bg-white text-red-700 transition hover:bg-red-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500 dark:border-red-500 dark:bg-slate-950 dark:text-red-300 dark:hover:bg-red-950/30"
+                  :aria-label="`${t('classroom.removeStudent')}: ${member.displayName}`"
+                  @click="requestStudentRemoval(member)"
+                >
+                  <AppIcon name="trash" />
+                </AppButton>
+              </li>
+            </ul>
+          </section>
+        </div>
+        <ClassTeachers :key="classroom.id" :classroom="classroom" />
       </template>
     </div>
 
@@ -215,7 +214,7 @@ async function runManagementLoad(requestedClassId: string, requestId: number) {
       await router.replace('/')
       return
     }
-    const nextClassroom = nextClasses.find((item) => item.id === requestedClassId)
+    const nextClassroom = nextClasses.find((item) => item.id === requestedClassId && item.canTeach)
     if (!nextClassroom) throw new ClassroomError('not_found', 'Class was not found')
     classroom.value = nextClassroom
     classForm.name = nextClassroom.name
@@ -232,19 +231,28 @@ async function runManagementLoad(requestedClassId: string, requestId: number) {
   }
 }
 
+const canUpdate = computed(() => {
+  const current = classroom.value
+  if (!current || saveBusy.value || !classForm.name.trim()) return false
+  return (['name', 'subject', 'section', 'schoolYear'] as const)
+    .some(key => classForm[key].trim() !== (current[key] ?? '').trim())
+})
+watch(classForm, () => { if (canUpdate.value) saveSuccess.value = false })
+
 async function saveClassInformation() {
-  if (!classroom.value || !classForm.name.trim()) return
+  if (!classroom.value || !canUpdate.value) return
   saveBusy.value = true
   saveError.value = null
   saveSuccess.value = false
   try {
-    classroom.value = await updateClassroom(classroom.value.id, {
+    const updated = await updateClassroom(classroom.value.id, {
       name: classForm.name,
       subject: classForm.subject,
       section: classForm.section,
       schoolYear: classForm.schoolYear,
       timezone: classroom.value.timezone,
     })
+    classroom.value = { ...classroom.value, ...updated }
     classForm.name = classroom.value.name
     classForm.subject = classroom.value.subject ?? ''
     classForm.section = classroom.value.section ?? ''

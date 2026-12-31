@@ -19,6 +19,8 @@
         <div class="tracer-panel tracer-dashboard-panel w-full max-w-xl text-center">
           <div class="mx-auto flex h-14 w-14 items-center justify-center rounded-[var(--tracer-radius-surface)] bg-slate-950 text-2xl text-white dark:bg-white dark:text-slate-950" aria-hidden="true">＋</div>
           <h1 class="tracer-page-title mt-5">{{ t('classroom.noClassesTitle') }}</h1>
+          <p class="mx-auto mt-3 max-w-sm text-sm text-muted">Create your first class, then add students and assign materials. Teaching together? Join with the class code.</p>
+          <AppButton variant="white" class="mt-6 me-2" @click="joinOpen = true">{{ t('classroom.joinClass') }}</AppButton>
           <AppButton class="teacher-primary mt-6" size="lg" @click="createOpen = true">
             <MobileActionLabel icon="plus">{{ t('classroom.createClass') }}</MobileActionLabel>
           </AppButton>
@@ -71,6 +73,7 @@
           </div>
           <div class="flex flex-wrap gap-2 max-md:shrink-0" role="group" :aria-label="t('classroom.classActions')">
             <AppButton v-if="selectedClass" variant="white" :to="`/teacher/classes/${selectedClass.id}/manage`"><MobileActionLabel icon="settings">{{ t('classroom.manageClass') }}</MobileActionLabel></AppButton>
+            <AppButton variant="white" @click="joinOpen = true"><MobileActionLabel icon="join">{{ t('classroom.joinClass') }}</MobileActionLabel></AppButton>
             <AppButton class="teacher-primary" @click="createOpen = true"><MobileActionLabel icon="plus">{{ t('classroom.createClass') }}</MobileActionLabel></AppButton>
           </div>
         </header>
@@ -80,7 +83,7 @@
             <h2 id="class-progress-title" class="text-xl font-semibold">{{ t('classroom.progress') }}</h2>
             <AppButton v-if="selectedClass" variant="white" :to="`/teacher/classes/${selectedClass.id}`"><MobileActionLabel icon="details">{{ t('classroom.detailedView') }}</MobileActionLabel></AppButton>
           </div>
-          <div class="tracer-dashboard-metrics mt-2 grid-cols-3">
+          <div class="teacher-metrics tracer-dashboard-metrics mt-3 md:grid-cols-3">
             <article>
               <p class="text-sm text-muted">{{ t('classroom.meanAccuracy') }}</p>
               <p class="tracer-dashboard-value" :class="accuracyClass(progressSummary.meanAccuracy)">{{ formatPercent(progressSummary.meanAccuracy) }}</p>
@@ -124,6 +127,7 @@
                     <span class="block truncate font-semibold">{{ assignment.kind === 'study-guide' ? assignment.title.replace(/^Study guide\s*[·:]\s*/i, '') : assignment.title }}</span>
                     <span class="mt-1 block truncate text-sm text-muted">
                       {{ t(assignment.kind === 'study-guide' ? 'home.studyGuide' : 'home.flashcards') }} · {{ formatAssignmentDate(assignment.createdAt) }}
+                      <span v-if="assignment.availableAt || assignment.closesAt"> · Scheduled</span>
                     </span>
                   </span>
                   <span v-if="openingAssignmentId === assignment.id" aria-hidden="true">…</span>
@@ -137,7 +141,7 @@
           <section class="tracer-panel tracer-dashboard-panel" aria-labelledby="activity-title">
             <div class="tracer-dashboard-header">
               <h2 id="activity-title" class="text-xl font-semibold">{{ t('classroom.recentActivity') }}</h2>
-              <AppButton v-if="selectedClass" variant="white" @click="openCode"><MobileActionLabel icon="invite">{{ t('classroom.addStudents') }}</MobileActionLabel></AppButton>
+              <AppButton v-if="selectedClass" variant="white" @click="openCode"><MobileActionLabel icon="invite">{{ t('classroom.addMembers') }}</MobileActionLabel></AppButton>
             </div>
             <p v-if="recentProgress.length === 0" class="mt-3 py-2 text-sm text-muted">{{ t('classroom.noActivity') }}</p>
             <ul v-else class="divided-list">
@@ -158,6 +162,7 @@
       </template>
     </div>
 
+    <ClassJoinDialog teacher :open="joinOpen" @close="joinOpen = false" />
     <ClassCreateDialog
       :open="createOpen"
       :busy="createBusy"
@@ -212,6 +217,7 @@ const assignments = ref<ClassroomAssignment[]>([])
 const progressRows = ref<ClassroomProgressRow[]>([])
 const openingAssignmentId = ref<string | null>(null)
 const assignmentOpenError = ref<string | null>(null)
+const joinOpen = ref(false)
 const createOpen = ref(false)
 const createBusy = ref(false)
 const createError = ref<string | null>(null)
@@ -303,7 +309,7 @@ async function runDashboardLoad() {
       await router.replace('/')
       return
     }
-    classes.value = role === 'super' ? nextClasses.filter((item) => item.canTeach) : nextClasses
+    classes.value = nextClasses.filter((item) => item.canTeach)
     const requested = route.query.class ?? selectedClassId.value
     selectedClassId.value = classes.value.find(item => item.id === requested)?.id ?? classes.value[0]?.id ?? ''
   } catch (error) {
@@ -397,6 +403,13 @@ function formatActivityDate(value: string | null) {
 </script>
 
 <style scoped>
+.teacher-metrics article { background: var(--ui-bg); border-radius: 12px; padding: 12px 16px; font-variant-numeric: tabular-nums; }
+@media (max-width: 767px) {
+  .teacher-metrics { row-gap: 6px; }
+  .teacher-metrics article { flex-direction: row; align-items: center; padding: 8px 12px; }
+  .teacher-metrics .tracer-dashboard-value { margin: 0; }
+}
+
 :global(html:not(.dark)) .teacher-primary {
   --tracer-button-primary: #111827;
 }

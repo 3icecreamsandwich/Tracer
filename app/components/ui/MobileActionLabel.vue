@@ -4,6 +4,7 @@
 </template>
 
 <script setup lang="ts">
+import join from '@lucide/vue/dist/esm/icons/log-in.mjs'
 import settings from '@lucide/vue/dist/esm/icons/settings.mjs'
 import plus from '@lucide/vue/dist/esm/icons/plus.mjs'
 import details from '@lucide/vue/dist/esm/icons/chart-column.mjs'
@@ -23,6 +24,6 @@ import signout from '@lucide/vue/dist/esm/icons/log-out.mjs'
 import report from '@lucide/vue/dist/esm/icons/flag.mjs'
 import folder from '@lucide/vue/dist/esm/icons/folder-symlink.mjs'
 
-const icons = { password, signout, report, folder, settings, plus, details, assign, invite, refresh, edit, share, dashboard, clear, check, generate, next }
+const icons = { join, password, signout, report, folder, settings, plus, details, assign, invite, refresh, edit, share, dashboard, clear, check, generate, next }
 defineProps<{ icon: keyof typeof icons }>()
 </script>

@@ -15,7 +15,7 @@
 
         <div class="flex flex-wrap items-center gap-1.5">
           <AppButton color="secondary" aria-label="Delete all inputs" :disabled="busy || factCheckBusy" @click="clearInputsOpen = true"><AppIcon name="trash" /></AppButton>
-          <AppButton color="secondary" aria-label="Import" :disabled="busy || factCheckBusy" @click="openImport"><AppIcon name="file-input" /></AppButton>
+          <AppButton color="secondary" aria-label="Import" :disabled="busy || factCheckBusy" @click="isImportOpen = true"><AppIcon name="file-input" /></AppButton>
           <AppButton color="secondary" :aria-label="t('factCheck.title')" :title="t('factCheck.title')" :disabled="busy || factCheckBusy" @click="onFactCheck">
             <LoadingSpinner v-if="factCheckBusy" size="sm" :label="t('factCheck.loading')" />
             <template v-else>
@@ -122,47 +122,7 @@
       </section>
     </div>
 
-    <BaseModal
-      :open="Boolean(isImportOpen)"
-      title="Import cards"
-      title-class="text-3xl font-semibold"
-      panel-class="max-w-2xl"
-      :close-label="t('common.close')"
-      @close="closeImport"
-    >
-      <div class="mt-3">
-        <label class="sr-only" for="import-cards">{{ t('create.cards') }} · {{ t('common.import') }}</label>
-        <UTextarea
-          id="import-cards"
-          ref="importTextareaEl"
-          v-model="importText"
-          :rows="10"
-          :placeholder="'term\tdefinition\nterm\tdefinition'"
-          class="w-full"
-        />
-      </div>
-      <p v-if="importError" class="mt-3 text-sm text-red-700 dark:text-red-300">
-        {{ importError }}
-      </p>
-      <div v-else-if="importPreview" class="mt-3 rounded-[var(--tracer-radius-surface)] border border-slate-200 bg-slate-50 p-3 text-sm dark:border-slate-800 dark:bg-slate-900">
-        <p class="font-medium text-slate-900 dark:text-white">{{ importPreview.rows.length }} card{{ importPreview.rows.length === 1 ? '' : 's' }} ready to import</p>
-        <ul class="mt-2 space-y-1 text-xs text-slate-600 dark:text-slate-300">
-          <li v-for="row in importPreview.rows.slice(0, 3)" :key="`${row.front}\u0000${row.back}`" class="truncate">
-            <span class="font-medium">{{ row.front }}</span><span aria-hidden="true"> — </span>{{ row.back }}
-          </li>
-        </ul>
-      </div>
-      <div class="mt-4 flex flex-wrap gap-2">
-        <AppButton ui
-          type="button"
-          class="inline-flex items-center bg-slate-900 px-4 py-2.5 text-sm font-medium text-white shadow-sm hover:bg-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 focus-visible:ring-offset-2 disabled:opacity-60 dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-white dark:focus-visible:ring-slate-500 dark:focus-visible:ring-offset-slate-950"
-          :disabled="busy || !importText.trim()"
-          @click="importFromText"
-        >
-          {{ t('common.import') }} {{ t('create.cards') }}
-        </AppButton>
-      </div>
-    </BaseModal>
+    <CardImportDialog v-model="isImportOpen" :busy="busy" @import="acceptImport" />
 
     <DuplicateCardsDialog
       :open="duplicateReviewOpen"
@@ -179,12 +139,14 @@ import { useLockSession } from '~/composables/lock-session'
 import { createProfileRepo, createSettingsRepo, createSetsRepo, useTracerDb } from '~/composables/db'
 import { syncPrivateSets } from '~/composables/private-set-sync'
 import { useAppLanguage } from '~/composables/language'
-import { normalizeTerms, parseTermsDelimited, type TermInput, TermsValidationError } from '~/composables/db/validators'
+import { normalizeTerms, type TermInput, TermsValidationError } from '~/composables/db/validators'
 import { createBlankDraftCard, useDraftCards } from '~/composables/cards/draft-cards'
 import { useFactCheck } from '~/composables/ai/use-fact-check'
 
 const { language, t } = useAppLanguage()
 
+import { useAssignmentCreation } from '~/composables/classroom/create-assignment'
+const { finishCreation, target } = useAssignmentCreation()
 const router = useRouter()
 const { markLocked, markUnlocked } = useLockSession()
 
@@ -214,11 +176,8 @@ const {
   onImagePicked,
 } = useDraftCards(formError)
 const isImportOpen = ref(false)
-const importText = ref('')
-const importError = ref<string | null>(null)
-
 const titleEl = ref<{ inputRef: HTMLInputElement } | null>(null)
-const importTextareaEl = ref<{ textareaRef: HTMLTextAreaElement } | null>(null)
+
 
 const {
   busy: factCheckBusy,
@@ -254,43 +213,16 @@ function appendImportedCards(termInputs: TermInput[]) {
   ]
 }
 
-function openImport() {
-  importError.value = null
-  isImportOpen.value = true
-  nextTick(() => importTextareaEl.value?.textareaRef?.focus())
-}
-
-function closeImport() {
-  isImportOpen.value = false
-  importError.value = null
-}
-
-const importPreview = computed(() => {
-  const raw = importText.value.trim()
-  if (!raw) return null
-  try {
-    return { rows: parseTermsDelimited(raw, { delimiter: 'auto' }) }
-  } catch {
-    return null
-  }
-})
-
-function importCardsFromRawText(raw: string) {
-  const rows = parseTermsDelimited(raw, { delimiter: 'auto' })
+function acceptImport(rows: TermInput[]) {
   appendImportedCards(rows)
-  importText.value = ''
-  closeImport()
   requestDuplicateReview()
 }
 
-function importFromText() {
-  importError.value = null
-  try {
-    importCardsFromRawText(importText.value)
-  } catch (e) {
-    importError.value = toErrorMessage(e, 'Failed to import cards.')
-  }
-}
+const pendingImport = useState<TermInput[] | null>('assignment-import', () => null)
+onMounted(() => {
+  if (pendingImport.value && target.value) acceptImport(pendingImport.value)
+  pendingImport.value = null
+})
 
 function validateInputs(): { title: string; description: string | null; termInputs: TermInput[] } {
   const t = title.value.trim()
@@ -334,7 +266,7 @@ async function onCreate(skipDuplicateReview = false) {
     const id = crypto.randomUUID()
     await repo.create({ id, title: t, description: desc, terms })
     void syncPrivateSets().catch(() => false)
-    await router.replace(`/set/${id}`)
+    await finishCreation(id)
   } catch (e: unknown) {
     if (e instanceof TermsValidationError) {
       formError.value = e.message

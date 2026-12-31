@@ -489,12 +489,12 @@ async function onLocalSetup() {
       submittedName: name.value,
       language: language.value,
     })
-    if (pendingSignupRole.value) await initializeUserRole(pendingSignupRole.value)
+    const role = pendingSignupRole.value ? await initializeUserRole(pendingSignupRole.value) : null
     await saveAuthenticatedLocalProfile({ session: activeSession.value, ...prepared })
 
     markUnlocked()
     localStorage.removeItem(browserStorageKey('signup-role'))
-    location.replace(appUrl())
+    location.replace(role === 'teacher' ? appUrl('teacher') : appUrl())
   } catch (input) {
     stage.value = 'account'
     translatedError(input)

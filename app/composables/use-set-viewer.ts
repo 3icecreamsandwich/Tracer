@@ -148,6 +148,7 @@ export function useSetViewer(props: SetViewerProps) {
   function fullscreenModePath(nextMode: SetMode) {
     const setId = set.value?.id ?? route.params.id
     const query: Record<string, string> = {}
+    if (nextMode === "chat" && activeSavedChatId.value) query.conversation = activeSavedChatId.value
     if (isPublicSet.value) query.published = "1"
     if (typeof route.query.seed === "string") query.seed = route.query.seed
     return `/set/${setId}-${nextMode}${assignedQuery(query)}`
@@ -598,6 +599,11 @@ export function useSetViewer(props: SetViewerProps) {
   const aiRetryAction = ref<"chat" | "written">("chat")
   const {
     chatView,
+    transferChat,
+    activeSavedChatId,
+    hasTransferredChat,
+    initPublicChat,
+    savePublicChat,
     persistActiveSavedChat,
     resetChat,
     stopChatStream,
@@ -606,6 +612,7 @@ export function useSetViewer(props: SetViewerProps) {
     warmChatModel,
     scrollChatToBottom,
   } = useSetChat({
+    destination: router.currentRoute.value,
     set,
     isWebPreview,
     isPublicSet,
@@ -780,6 +787,7 @@ export function useSetViewer(props: SetViewerProps) {
         .then((allowed) => (publicSetReportable.value = allowed))
         .catch(() => (publicSetReportable.value = false))
       set.value = publishedSetToStudySet(publishedSet.value)
+      await initPublicChat(id)
 
     } else set.value = createWebPreviewDemoSet(t, { id: demoId as Uuid })
     // Web preview fallback: allow E2E validation of study guide navigation.
@@ -815,6 +823,7 @@ export function useSetViewer(props: SetViewerProps) {
     if (mode.value === "match") matchPrepareTiles(set.value)
     await nextTick()
     if (mode.value === "chat") {
+      scrollChatToBottom()
       chatTextareaEl.value?.textareaRef?.focus()
     }
     window.addEventListener("keydown", onKeydown)
@@ -905,39 +914,6 @@ export function useSetViewer(props: SetViewerProps) {
   // Freeze completion to the cards that were present when this run began. Live
   // Smart Review category changes must not make Results appear or disappear.
   const totalCount = computed(() => new Set(order.value).size)
-
-  const dueCount = computed(
-    () => (
-      reviewClock.value,
-      allStudyTermIds.value.filter(
-        (id) => reviewBucket(cardReviews.value[id]) === "due",
-      ).length
-    ),
-  )
-  const nextReviewText = computed(() => {
-    const now = reviewClock.value
-    const next = Object.values(cardReviews.value)
-      .map((review) => review.nextReviewAt)
-      .filter((time) => time > now)
-      .sort((a, b) => a - b)[0]
-    if (!next) return null
-    const date = new Date(next)
-    const remaining = next - now
-    if (remaining < 60 * 60 * 1000) {
-      return `in ${Math.max(1, Math.ceil(remaining / 60_000))} min`
-    }
-    const today = new Date()
-    today.setHours(0, 0, 0, 0)
-    const day = new Date(date)
-    day.setHours(0, 0, 0, 0)
-    const dayOffset = Math.round((day.getTime() - today.getTime()) / 86_400_000)
-    if (dayOffset === 0) return `in ${Math.ceil(remaining / 3_600_000)} hr`
-    if (dayOffset === 1) return "tomorrow"
-    return new Intl.DateTimeFormat(undefined, {
-      month: "short",
-      day: "numeric",
-    }).format(date)
-  })
 
   const termById = computed(() => {
     const m = new Map<Uuid, FlashcardSet["terms"][number] & { id: Uuid }>()
@@ -1380,7 +1356,7 @@ export function useSetViewer(props: SetViewerProps) {
         savedProgress,
       ] = await Promise.all([
         loadAppProfileOnce(),
-        loadAppSettingsOnce(),
+        createSettingsRepo(db).get(),
         createLinkedFoldersRepo(db).getBySetId(setId),
         createStudyGuidesRepo(db).getBySetId(setId),
         createStarsRepo(db)
@@ -1420,6 +1396,11 @@ export function useSetViewer(props: SetViewerProps) {
       set.value = loadedSet
       linkedFolder.value = loadedLinkedFolder
       studyGuideSetId.value = loadedSet && guide ? setId : null
+      // Restore the exact saved thread even if the live session was lost on reload.
+      if (loadedSet && mode.value === "chat" && !hasTransferredChat) {
+        const id = window.history.state?.tracerChatId ?? route.query.conversation
+        if (typeof id === "string" && id) await chatView.openSavedChat(id)
+      }
       busy.value = false
 
       if (loadedSet) {
@@ -1457,6 +1438,7 @@ export function useSetViewer(props: SetViewerProps) {
       }
       await nextTick()
       if (mode.value === "chat") {
+        scrollChatToBottom()
         chatTextareaEl.value?.textareaRef?.focus()
       }
 
@@ -1517,6 +1499,7 @@ export function useSetViewer(props: SetViewerProps) {
         startConfiguredRun()
       }
     }, 30_000)
+    window.addEventListener("pagehide", savePublicChat)
     window.addEventListener("pagehide", onAssignedPageHide)
     await openSetPage()
     beginInlineAssignedMode(mode.value)
@@ -1528,7 +1511,26 @@ export function useSetViewer(props: SetViewerProps) {
     beginInlineAssignedMode(next)
   })
 
-  onBeforeRouteLeave(async () => {
+  // Keep Back and reload scoped to this history entry. Store no message content.
+  watch([activeSavedChatId, busy, mode], ([id, loading, currentMode]) => {
+    if (loading || currentMode !== "chat" || isWebPreview.value || !set.value) return
+    if (router.currentRoute.value.fullPath !== route.fullPath) return
+    window.history.replaceState({ ...window.history.state, tracerChatId: id ?? "" }, "")
+  }, { flush: "post" })
+
+  let transferTarget: string | null = null
+  onBeforeRouteLeave(async (to) => {
+    transferTarget = null
+    if (mode.value === "chat") savePublicChat()
+    if (mode.value === "chat" && set.value) {
+      const target = fullscreen.value ? setModePath("chat") : fullscreenModePath("chat")
+      const expected = router.resolve(target)
+      if (to.path === expected.path && to.query.mode === expected.query.mode &&
+          to.query.published === expected.query.published) {
+        transferChat(to)
+        transferTarget = to.fullPath
+      }
+    }
     await waitForAnswer()
     await flashcardProgressWrite
     await finishInlineAssignedMode()
@@ -1541,6 +1543,7 @@ export function useSetViewer(props: SetViewerProps) {
 
       flashcardSettingsOpen.value = false
 
+      if (transferTarget === router.currentRoute.value.fullPath) return
       if (prev === "chat" && next !== "chat") {
         stopChatStream()
         await persistActiveSavedChat()
@@ -1626,13 +1629,16 @@ export function useSetViewer(props: SetViewerProps) {
     window.removeEventListener("tracer:cloud-library-changed", onCloudSetChanged)
     if (reviewClockTimer) clearInterval(reviewClockTimer)
     finishInlineAssignedMode()
+    window.removeEventListener("pagehide", savePublicChat)
     window.removeEventListener("pagehide", onAssignedPageHide)
     cancelFlashcardMotion()
     cancelFlashcardAnswerFeedback()
     cancelPracticeAnswerFeedback()
-    flushChatRevealJobs()
-    void persistActiveSavedChat()
-    resetChat()
+    if (router.currentRoute.value.fullPath !== transferTarget) {
+      flushChatRevealJobs()
+      void persistActiveSavedChat()
+      resetChat()
+    }
     clearPracticeTimer()
     clearMatchTimer()
     window.removeEventListener("keydown", onKeydown)
@@ -1701,7 +1707,6 @@ export function useSetViewer(props: SetViewerProps) {
       answersByTermId,
       currentTerm,
       cursorIndex,
-      dueCount,
       flashcardAnswerBusy,
       flashcardAnswerFeedback,
       flashcardFrontPreferenceBusy,
@@ -1724,7 +1729,6 @@ export function useSetViewer(props: SetViewerProps) {
       markCorrect,
       markIncorrect,
       markRating,
-      nextReviewText,
       order,
       preferredFlashcardFrontOptionLabel,
       ratioText,

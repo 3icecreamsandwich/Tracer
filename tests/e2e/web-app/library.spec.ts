@@ -434,7 +434,7 @@ test('practice and results remain usable at desktop and phone widths', async ({ 
   }
 })
 
-test('empty Smart Review queue fills when cards become due without replacing an active pass', async ({ context, page }) => {
+test('empty Spaced repetition queue fills when cards become due without replacing an active pass', async ({ context, page }) => {
   const id = '00000000-0000-4000-8000-000000000031'
   const terms = [
     { id: '00000000-0000-4000-8000-000000000032', front: 'First due term', back: 'First due definition' },
@@ -443,7 +443,7 @@ test('empty Smart Review queue fills when cards become due without replacing an 
   const rows = new Map([[owner + ':set:' + id, {
     owner_id: owner, kind: 'set', id, revision: 1, deleted: false,
     payload: {
-      id, title: 'Smart Review clock fixture', folderId: null, createdAt: '2026-01-01',
+      id, title: 'Spaced repetition clock fixture', folderId: null, createdAt: '2026-01-01',
       updatedAt: '2026-01-01', terms,
     },
   }]])
@@ -716,7 +716,7 @@ test('settings stay usable during slow profile reads and preference saves', asyn
   const saveGate = new Promise<void>(resolve => { releaseSave = resolve })
   let saving = false
   await context.route('**/rest/v1/rpc/save_cloud_library_item', async route => {
-    if (route.request().postDataJSON()?.item_payload?.smartReviewEnabled === true) {
+    if (route.request().postDataJSON()?.item_payload?.smartReviewEnabled === false) {
       saving = true
       await saveGate
     }
@@ -725,13 +725,14 @@ test('settings stay usable during slow profile reads and preference saves', asyn
   try {
     await page.goto('settings')
     await expect.poll(() => profileRequests).toBe(1)
-    const smart = page.getByRole('switch', { name: 'Smart Review', exact: true })
+    const smart = page.getByRole('switch', { name: 'Spaced repetition', exact: true })
     const chat = page.getByRole('switch', { name: 'Page chat button', exact: true })
     await expect(smart).toBeEnabled()
+    await expect(smart).toBeChecked()
     await smart.click()
     await expect.poll(() => saving).toBe(true)
     await expect(smart).toBeDisabled()
-    await expect(smart).toBeChecked()
+    await expect(smart).not.toBeChecked()
     releaseProfile()
     await page.getByRole('button', { name: 'Configure', exact: true }).click()
     await page.getByText('Other settings', { exact: true }).click()
@@ -741,7 +742,7 @@ test('settings stay usable during slow profile reads and preference saves', asyn
     await expect(chat).toBeEnabled()
     await page.getByRole('button', { name: 'Close AI configuration', exact: true }).last().click()
     releaseSave()
-    await expect(smart).toBeChecked()
+    await expect(smart).not.toBeChecked()
     await expect(smart).toBeEnabled()
     releaseProfile()
     await expect(page.getByText('@web_test', { exact: true })).toBeVisible()
@@ -759,11 +760,11 @@ test('settings stay usable during slow profile reads and preference saves', asyn
 test('failed preference saves restore the previous toggle state', async ({ context, page }) => {
   const cloud = await signInFixture(context, page)
   await page.goto('settings')
-  const smart = page.getByRole('switch', { name: 'Smart Review', exact: true })
-  await expect(smart).not.toBeChecked()
+  const smart = page.getByRole('switch', { name: 'Spaced repetition', exact: true })
+  await expect(smart).toBeChecked()
   cloud.failWrites(true)
   await smart.click()
-  await expect(smart).not.toBeChecked()
+  await expect(smart).toBeChecked()
   await expect(smart).toBeEnabled()
 })
 
