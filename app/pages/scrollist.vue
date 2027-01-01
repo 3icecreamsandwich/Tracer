@@ -68,6 +68,10 @@ async function start() {
     loading.value = false
   }
 }
+function editFeed() {
+  cards.value = []
+  error.value = ''
+}
 </script>
 
 <template>
@@ -161,10 +165,7 @@ async function start() {
     :cards="cards"
     :owner="owner"
     :notice="error"
-    @edit="
-      cards = []
-      error = ''
-    "
+    @edit="editFeed"
   />
 </template>
 
