@@ -23,7 +23,7 @@
   "dependencies": {
     "@ai-sdk/anthropic": "^4.0.53",
     "@ai-sdk/google": "^4.0.121",
-    "@ai-sdk/openai": "^4.0.67",
+    "@ai-sdk/openai": "^4.0.144",
     "@ai-sdk/openai-compatible": "^2.0.74",
     "@dicebear/core": "9.4.3",
     "@dicebear/identicon": "9.4.3",
