@@ -15,7 +15,7 @@ bundles:
 - `SUPABASE_SERVICE_ROLE_KEY`: server-only Supabase credential; normal clients
   cannot invoke the accounting facade. Account identity is validated using the
   user's token before constructing this independent privileged client.
-- Numbered provider secrets: `GROQ_KEY_0`, `OLLAMA_CLOUD_KEY_0`,
+- Provider secrets: `GROQ_KEY_0`, `NVIDIA_NIM_KEY`,
   `OPENROUTER_KEY_0`, `GEMINI_KEY_0`, and additional numbered keys as needed.
 - `AI`: optional Workers AI binding. The broad
   `CLOUDFLARE_WORKERS_KEY_0_SUPER` token is deliberately never used.
@@ -38,7 +38,7 @@ allowances; do not deploy this example as capacity):
 }
 ```
 
-Supported provider names: `groq`, `ollama`, `openrouter`, `google`, `cloudflare`.
+Supported provider names: `groq`, `nim`, `openrouter`, `google`, `cloudflare`.
 Model defaults are defined in `server/utils/ai/config.ts`. Google may explicitly
 select `gemma-3n-e4b-it` or `gemma-3n-e2b-it` if the account API actually serves
 it; otherwise use the documented Gemma 4 default. All other defaults are pinned.
@@ -91,7 +91,8 @@ session affinity, and pressure state. Reservations expire after five minutes;
 requests have a 180-second overall deadline. Results are accessible only through
 an owner-scoped status endpoint for ten minutes. Scheduled maintenance removes
 expired payloads and releases crashed reservations; lazy cleanup also runs on
-accounting calls.
+accounting calls. Reserved actions count toward admission while a request is
+running. The Settings allowance reflects confirmed charges.
 
 One successful operation costs one action, including retries and format repairs.
 A partially delivered answer costs one action and remains visible. Failed or
@@ -132,16 +133,16 @@ website response at a gateway URL is a deployment configuration error,
 not a partially delivered AI answer.
 
 For an explicitly authorized live smoke test with a tiny synthetic prompt, run
-`bun --env-file=.env scripts/ai/probe-live.ts byok-fallback builtin-groq builtin-ollama builtin-openrouter builtin-google`.
+`bun --env-file=.env scripts/ai/probe-live.ts byok-fallback builtin-groq builtin-nim builtin-openrouter builtin-google`.
 This prints only success, answer length, attempted providers, elapsed time and
 error names. It does not activate shared capacity or prove a free quota. The
 fallback probe uses an eight-second first-answer deadline to reproduce a slow
 primary without a long wait; normal application routing retains its deadline.
 
-Other settings are account preferences shared by both AI modes. Enabling Hybrid
-Practice opts into generating extra questions when starting practice, with one
-built-in action per run. Local answer grading remains automatic and free;
-explicit AI grading is separate.
+Other settings are account preferences shared by both AI modes. With Hybrid
+Practice enabled, **Start AI practice (1 action)** in Practice settings
+generates extra questions using Built-in AI. Local answer grading remains free.
+Insights uses local or cached suggestions until you choose **Generate AI tips**.
 
 The isolated Supabase project is now provisioned. See
 [AI staging verification](ai-staging-verification.md) for the applied migrations,
@@ -153,3 +154,35 @@ OpenRouter built-in inference now pins `nvidia/nemotron-3.5-lightning:free`. Liv
 verification showed that `openrouter/free` can return safety classification
 instead of an assistant answer, so the random router is rejected by admission.
 This does not change users’ explicit BYOK model choices.
+
+### NVIDIA NIM
+
+Set the server secret `NVIDIA_NIM_KEY`. Remove obsolete Ollama entries from
+`BUILTIN_AI_CAPACITY`. Run `bun --env-file=.env scripts/ai/probe-live.ts builtin-nim`
+and check the account's free allowance and rate limits before enabling traffic.
+Use provider `nim`, model `nvidia/nemotron-3.5-lightning-30b-a3b`, and
+`keyIds: ["NVIDIA_NIM_KEY"]` with the verified limits and expiry described above.
+The key alone does not establish a free quota.
+
+### Personal accounts
+
+In Settings → AI → Configure, choose My API keys, open Manage providers,
+save an OpenAI or Anthropic developer key and test the model. API charges
+are separate from consumer subscriptions. For Claude organization billing,
+an admin must [register a Claude Platform OAuth app](https://platform.claude.com/docs/en/manage-claude/oauth-apps/overview),
+configure redirect URLs and workload identity federation, implement the
+server-side authorization code flow with PKCE, test linked billing with a
+test customer and submit for review before public use.
+
+For the hosted Tracer website, start with OpenAI’s
+[Sign in with ChatGPT interest form](https://openai.com/form/sign-in-with-chatgpt-interest/).
+Request ChatGPT plan usage explicitly. After approval, register the website
+callback and use the [website integration](https://developers.openai.com/siwc/quickstart)
+to exchange the authorization code with PKCE and verify the identity token
+on the server. Request separate plan consent before sending inference requests.
+The [local open-source flow](https://developers.openai.com/siwc/token-sharing-open-source)
+is for user-controlled hosts. Do not collect consumer session cookies.
+
+[Claude Linked billing](https://platform.claude.com/docs/en/manage-claude/oauth-apps/linked-billing)
+requires an eligible API billing organization. A standalone Claude subscription
+does not enable this flow.

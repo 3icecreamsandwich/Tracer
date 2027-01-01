@@ -3,21 +3,16 @@
         <section
             v-if="panelOpen"
             ref="panelEl"
-            class="tracer-chat-panel fixed bottom-24 right-6 z-[70] flex h-[min(34rem,calc(100vh-8rem))] w-[min(26rem,calc(100vw-3rem))] flex-col overflow-hidden rounded-xl border border-default bg-default p-3 shadow-xl"
+            class="tracer-chat-panel fixed bottom-24 right-6 z-70 flex h-[min(34rem,calc(100vh-8rem))] w-[min(26rem,calc(100vw-3rem))] flex-col overflow-hidden rounded-xl border border-default bg-default p-3 shadow-xl"
             role="dialog"
             aria-labelledby="page-chat-title"
         >
             <header
                 class="mb-2 flex items-center justify-between gap-2"
             >
-                <div class="flex min-w-0 items-center gap-2.5">
-                    <StudyModeArtwork class="max-md:hidden" name="chat" :size="24" />
-                    <h2 id="page-chat-title"
-                        class="truncate text-lg font-semibold text-default"
-                    >
-                        <span class="md:hidden">Chat</span><span class="max-md:hidden">Chat with Tracer</span>
-                    </h2>
-                </div>
+                <h2 id="page-chat-title" class="truncate text-lg font-semibold text-default">
+                    {{ t('set.chat') }}
+                </h2>
                 <div class="flex shrink-0 items-center gap-1">
                     <AppButton
                         color="secondary"
@@ -35,14 +30,14 @@
                         aria-label="Close chat"
                         @click="closePanel"
                     >
-                        <AppIcon name="close" :size="20" />
+                        <X aria-hidden="true" :size="20" />
                     </AppButton>
                 </div>
             </header>
 
             <div
                 ref="messagesEl"
-                class="min-h-0 flex-1 space-y-3 overflow-y-auto rounded-xl bg-muted p-4 text-sm text-default"
+                class="min-h-0 flex-1 space-y-3 overflow-y-auto rounded-[10px] bg-muted p-4 text-sm text-default"
                 role="log"
                 aria-live="polite"
             >
@@ -64,12 +59,12 @@
                     "
                 >
                     <div
-                        class="max-w-[85%] rounded-xl px-4 py-3 text-sm leading-relaxed"
+                        class="max-w-[85%] rounded-[10px] wrap-anywhere px-4 py-3 text-sm leading-relaxed"
                         :class="
                             message.role === 'assistant' && !message.content
                                 ? ''
                                 : message.role === 'user'
-                                ? 'bg-elevated text-default'
+                                ? 'bg-slate-200 text-slate-950 dark:bg-slate-700 dark:text-white'
                                 : 'bg-default text-default'
                         "
                     >
@@ -83,7 +78,7 @@
                             :markdown="message.content"
                             variant="compact"
                         />
-                        <p v-else class="whitespace-pre-wrap break-words">
+                        <p v-else class="whitespace-pre-wrap wrap-break-word">
                             {{ message.content }}
                         </p>
                     </div>
@@ -125,26 +120,32 @@
                         class="absolute bottom-2 right-2 size-9 justify-center"
                         :disabled="busy || !input.trim()"
                     >
-                        <AppIcon name="arrow-up" :size="20" />
+                        <ArrowUp aria-hidden="true" :size="20" />
                     </AppButton>
                 </div>
             </form>
         </section>
 
-        <AppButton native
-            ref="triggerEl"
-            type="button"
-            class="tracer-chat-control fixed bottom-6 right-6 z-[70] inline-flex h-12 w-12 items-center justify-center border border-slate-300 bg-white shadow-lg shadow-slate-900/15 transition-colors hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 focus-visible:ring-offset-2 dark:border-slate-700 dark:bg-slate-950 dark:hover:bg-slate-900 dark:focus-visible:ring-offset-slate-950"
-            :aria-expanded="panelOpen"
-            aria-label="Chat with Tracer"
-            @click="togglePanel"
-        >
-            <MessageSquare :size="20" aria-hidden="true" />
-        </AppButton>
+        <Teleport :key="docked ? 'dock' : 'floating'" defer to="#mobile-study-assistant" :disabled="!docked">
+            <AppButton native
+                ref="triggerEl"
+                type="button"
+                class="tracer-chat-control fixed bottom-6 right-6 z-70 inline-flex h-12 w-12 items-center justify-center border border-slate-300 bg-white shadow-lg shadow-slate-900/15 transition-colors hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 focus-visible:ring-offset-2 dark:border-slate-700 dark:bg-slate-950 dark:hover:bg-slate-900 dark:focus-visible:ring-offset-slate-950"
+                :aria-expanded="panelOpen"
+                aria-label="Chat with Tracer Assistant"
+                @click="togglePanel"
+            >
+                <component :is="docked ? Sparkles : MessageSquare" :size="20" aria-hidden="true" />
+            </AppButton>
+        </Teleport>
     </div>
 </template>
 
 <script setup lang="ts">
+import { useAppLanguage } from "~/composables/language";
+import X from "@lucide/vue/dist/esm/icons/x.mjs";
+import ArrowUp from "@lucide/vue/dist/esm/icons/arrow-up.mjs";
+import Sparkles from "@lucide/vue/dist/esm/icons/sparkles.mjs";
 import MessageSquare from "@lucide/vue/dist/esm/icons/message-square.mjs";
 import { isWebPreviewRuntime } from "~/composables/platform/web";
 import type { ChatMessage } from "~/composables/ai/chat";
@@ -153,10 +154,12 @@ import { createSettingsRepo, useTracerDb } from "~/composables/db";
 import { useFloatingChatPreference } from "~/composables/floating-chat";
 import { normalizeAiError } from "~/composables/ai/ux-errors";
 
+defineProps<{ docked?: boolean }>();
 const builtinChatSessionId = crypto.randomUUID();
 
 type FloatingMessage = ChatMessage & { id: string; fullContent?: string };
 
+const { t } = useAppLanguage();
 const route = useRoute();
 const { floatingChatEnabled, floatingChatReady } = useFloatingChatPreference();
 const panelOpen = ref(false);
@@ -367,23 +370,25 @@ async function sendMessage() {
     };
     messages.value.push(assistantMessage);
     busy.value = true;
-    await nextTick();
-    scrollToLatestMessage();
-
     activeRequest.value?.abort();
     const controller = new AbortController();
     activeRequest.value = controller;
 
     try {
+        await nextTick();
+        if (controller.signal.aborted) return;
+        scrollToLatestMessage();
         const [model, chat] = await Promise.all([
             getDefaultModel(),
             import("~/composables/ai/chat"),
         ]);
-        const system = chat.buildPageAwareChatSystemPrompt({
+        if (controller.signal.aborted) return;
+        const pageContext = {
             route: route.fullPath,
             title: pageTitle(),
             context: pageContextSnapshot(),
-        });
+        };
+        const system = chat.buildPageAwareChatSystemPrompt(pageContext);
         const prior = chat.takeRecentChatMessages(
             messages.value.slice(0, -1).map((message) => ({
                 role: message.role,
@@ -394,7 +399,7 @@ async function sendMessage() {
             model,
             system,
             messages: prior,
-            builtinContext: { route: route.fullPath, title: pageTitle(), context: pageContextSnapshot() },
+            builtinContext: pageContext,
             sessionId: builtinChatSessionId,
             abortSignal: controller.signal,
         });

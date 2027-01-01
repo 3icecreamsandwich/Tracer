@@ -4,7 +4,7 @@
       <option value="overview">Study overview</option>
       <option value="time">Study time</option>
       <option value="accuracy">Accuracy</option>
-      <option v-if="recentSessions.length" value="recent">Recent study</option>
+      <option value="recent">Recent studying</option>
       <option value="tips">Study suggestions</option>
     </select>
     <header class="tracer-dashboard-header">
@@ -62,9 +62,9 @@
       </div>
 
       <div class="dashboard-lists">
-        <section v-if="recentSessions.length" class="tracer-panel tracer-dashboard-panel" aria-labelledby="recent-insights-title">
-          <h2 id="recent-insights-title" class="text-xl font-semibold">Recent study</h2>
-          <ul class="mt-3" tabindex="0">
+        <section class="tracer-panel tracer-dashboard-panel" aria-labelledby="recent-insights-title">
+          <h2 id="recent-insights-title" class="text-xl font-semibold">Recent studying</h2>
+          <ul v-if="recentSessions.length" class="divided-list">
             <li v-for="session in recentSessions" :key="session.id" class="tracer-dashboard-row">
               <span class="tracer-dashboard-icon bg-tracer-nav-orange text-tracer-nav-orange-text">
                 <AppIcon name="cards" />
@@ -72,7 +72,7 @@
               <div class="min-w-0 flex-1">
                 <NuxtLink v-if="sets.some(set => set.id === session.setId)" :to="`/set/${session.setId}`" class="block truncate font-semibold hover:underline">{{ setTitle(session.setId) }}</NuxtLink>
                 <p v-else class="truncate font-semibold">{{ setTitle(session.setId) }}</p>
-                <p class="mt-1 text-sm capitalize text-muted">{{ session.mode === 'practice' ? 'Learn' : session.mode }} · {{ formatDate(session.endedAt) }}</p>
+                <p class="mt-1 text-sm capitalize text-muted">{{ session.mode === 'practice' ? 'Practice' : session.mode }} · {{ formatDate(session.endedAt) }}</p>
               </div>
               <div class="shrink-0 text-right text-sm">
                 <p class="font-semibold" :class="accuracyClass(session.attempted ? session.correct / session.attempted * 100 : null)">{{ session.attempted ? `${Math.round(session.correct / session.attempted * 100)}% accuracy` : 'Unrated session' }}</p>
@@ -80,22 +80,30 @@
               </div>
             </li>
           </ul>
+          <div v-else class="recent-empty">
+            <EmptyIllustration kind="history" />
+            <div class="flex flex-col items-center justify-center gap-3 text-center">
+              <p class="max-w-72 text-balance text-sm text-muted">
+                {{ setId ? "You haven't studied this set." : 'No study sessions yet.' }}
+              </p>
+              <AppButton v-if="setId" :to="`/set/${setId}`">Study now</AppButton>
+            </div>
+          </div>
         </section>
 
         <section class="tracer-panel tracer-dashboard-panel !bg-tracer-nav-purple/60" aria-labelledby="tips-title">
           <div class="tracer-dashboard-header">
             <h2 id="tips-title" class="text-xl font-semibold">Study suggestions</h2>
-            <AppButton variant="white" :disabled="tipsBusy" @click="refreshTips(true)"><MobileActionLabel icon="refresh">{{ tipsBusy ? 'Generating…' : 'Refresh tips' }}</MobileActionLabel></AppButton>
+            <AppButton variant="white" :disabled="tipsBusy" @click="refreshTips"><MobileActionLabel icon="refresh">{{ tipsBusy ? 'Generating…' : 'Generate AI tips' }}</MobileActionLabel></AppButton>
           </div>
           <p v-if="tipsError" class="mt-3 text-sm text-warning">{{ tipsError }}</p>
           <p v-else-if="tipsStatus" class="mt-3 text-sm text-muted" role="status">{{ tipsStatus }}</p>
-          <ul class="mt-3" tabindex="0">
-            <li v-for="tip in displayedTips" :key="tip" class="tracer-dashboard-row !items-start leading-relaxed">
+          <ul>
+            <li v-for="tip in displayedTips" :key="tip" class="tracer-dashboard-row leading-relaxed">
               <span class="tracer-dashboard-icon bg-tracer-nav-purple text-tracer-nav-purple-text"><Sparkles :size="18" aria-hidden="true" /></span>
               <p class="min-w-0 wrap-break-word text-sm">{{ tip }}</p>
             </li>
           </ul>
-          <p v-if="!selected.length" class="mt-4 text-sm text-muted">No recorded sessions for this selection yet. Study time and accuracy will appear after a session.</p>
         </section>
       </div>
     </template>
@@ -165,10 +173,10 @@ const maxMinutes = computed(() => {
   const step = peak <= 10 ? 2 : 10
   return Math.ceil(peak / step) * step
 })
-const timeDescription = computed(() => days.value.map(d => `${d.label}: ${d.minutes} minutes`).join(', '))
+const timeDescription = computed(() => days.value.map(d => `${d.label}: ${d.minutes} ${d.minutes === 1 ? 'minute' : 'minutes'}`).join(', '))
 const accuracyDescription = computed(() => days.value.map(d => `${d.label}: ${d.attempted ? `${d.accuracy}%` : 'no answers'}`).join(', '))
 const tipsKey = computed(() => `tracer:insights:tips:v2:${tipsOwner.value}:${folderId.value}:${setId.value}:${selected.value.length}:${selected.value[0]?.endedAt ?? ''}`)
-watch(tipsKey, () => { if (!loading.value) void refreshTips(false) })
+watch(tipsKey, () => { if (!loading.value) loadCachedTips() })
 onMounted(load)
 async function load() {
   loading.value = true; error.value = ''
@@ -179,7 +187,7 @@ async function load() {
     sets.value = nextSets; folders.value = nextFolders; sessions.value = nextSessions
   } catch (cause) { error.value = cause instanceof Error ? cause.message : 'Could not load insights.' }
   finally { loading.value = false }
-  if (!error.value) await refreshTips(false)
+  if (!error.value) loadCachedTips()
 }
 function suggestedTips() {
   const subset = filteredSets.value.filter(s => !setId.value || s.id === setId.value)
@@ -201,20 +209,29 @@ const displayedTips = computed(() => {
   if (unique.size < 5) suggestedTips().forEach(tip => unique.add(tip))
   return [...unique].slice(0, 5)
 })
-async function refreshTips(force: boolean) {
-  if (tipsBusy.value) return
-  tipsError.value = ''; tipsStatus.value = ''
-  const key = tipsKey.value
-  if (!force) {
-    try { const cached = JSON.parse(localStorage.getItem(key) || 'null'); if (cached && Date.now() - cached.at < 7 * 86400000 && Array.isArray(cached.tips)) { tips.value = cached.tips; tipsStatus.value = 'Showing saved AI suggestions.'; return } } catch {}
-  }
+function loadCachedTips() {
+  tipsError.value = ''
+  tipsStatus.value = ''
   tips.value = []
-  if (!selected.value.length && !force) { tipsStatus.value = 'Study a set to unlock personalized AI suggestions, or refresh now for a starting plan.'; return }
+  try {
+    const cached = JSON.parse(localStorage.getItem(tipsKey.value) || 'null')
+    if (cached && Date.now() - cached.at < 7 * 86400000 && Array.isArray(cached.tips)) {
+      tips.value = cached.tips
+    }
+  } catch {}
+}
+
+async function refreshTips() {
+  if (tipsBusy.value) return
+  tipsError.value = ''
+  tipsStatus.value = ''
+  const key = tipsKey.value
   tipsBusy.value = true
   try {
-    const db = await useTracerDb(), settings = await createSettingsRepo(db).get()
     const scope = setId.value ? sets.value.find(s => s.id === setId.value)?.title : folderId.value ? folders.value.find(f => f.id === folderId.value)?.name : 'all sets'
     const prompt = `Give exactly five distinct, concise, actionable study suggestions, one per line, with no numbering. Scope: ${scope}. Sessions: ${selected.value.length}; accuracy: ${accuracy.value}; study minutes: ${Math.round(total.value.seconds / 60)}. Set performance: ${filteredSets.value.slice(0, 12).map(set => { const rows = selected.value.filter(s => s.setId === set.id); const attempted = rows.reduce((n, s) => n + s.attempted, 0); return `${set.title}: ${attempted} attempts, ${attempted ? Math.round(rows.reduce((n, s) => n + s.correct, 0) / attempted * 100) : 0}% accuracy` }).join('; ')}. Do not claim knowledge of individual question content.`
+    const db = await useTracerDb(), settings = await createSettingsRepo(db).get()
+    if (key !== tipsKey.value) return
     let response = ''
     if (!settings.defaultModelId || settings.defaultModelId === 'builtin:auto') {
       response = await (await import('~/composables/ai/builtin/client')).builtinGenerate({ operation: 'chat', input: { messages: [{ role: 'user', content: prompt }], context: 'Personal study insights based only on the supplied aggregate study statistics.', title: 'Insights', route: '/insights' } })
@@ -226,16 +243,29 @@ async function refreshTips(force: boolean) {
     }
     const parsed = response.split('\n').map(line => line.replace(/^\s*[-*\d.)]+\s*/, '').trim()).filter(Boolean).slice(0, 5)
     if (!parsed.length) throw new Error('The model returned no suggestions.')
-    if (key !== tipsKey.value) return
-    tips.value = parsed
     try { localStorage.setItem(key, JSON.stringify({ at: Date.now(), tips: parsed })) } catch {}
-    tipsStatus.value = 'AI suggestions refreshed just now.'
+    if (key === tipsKey.value) {
+      tips.value = parsed
+      tipsStatus.value = 'AI suggestions refreshed just now.'
+    }
   } catch (cause) { if (key === tipsKey.value) tipsError.value = cause instanceof Error ? `Could not refresh AI suggestions: ${cause.message}` : 'Could not refresh AI suggestions. Showing study suggestions based on your progress.' }
-  finally { tipsBusy.value = false; if (key !== tipsKey.value) void refreshTips(false) }
+  finally { tipsBusy.value = false }
 }
 </script>
 
 <style scoped>
+/* Through the bottom of the fifth recent session, including four row gaps. */
+.dashboard-lists { --dashboard-list-min: 344px; }
+.recent-empty {
+  padding-bottom: 16px;
+  display: grid;
+  flex: 1;
+  grid-template-rows: minmax(120px, 14rem) auto;
+  align-content: center;
+  row-gap: 4px;
+  min-height: 250px;
+}
+.recent-empty > svg { min-height: 0; }
 .insights-time {
   --chart-bar: #e9aa99;
   --chart-accent: var(--tracer-accuracy);

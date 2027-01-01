@@ -1,7 +1,7 @@
 <template>
   <BaseModal
     :open="open"
-    :title="(t('create.files')) + &quot;·&quot; + (t('common.invalid'))"
+    title="Couldn’t read all files"
     panel-class="max-w-lg"
     :close-label="t('common.close')"
     @close="emit('close')"
@@ -11,10 +11,10 @@
         Tracer can continue with the files that were parsed successfully, or abort without generating.
       </p>
       <p v-else class="mt-1 text-sm text-slate-600 dark:text-slate-300">
-        None of the selected files produced readable text. Generation was not started.
+        Try a sharper crop or use the handwriting option with a personal vision model. Generation was not started.
       </p>
     </div>
-    <ul class="mt-4 max-h-64 space-y-2 overflow-auto rounded-[var(--tracer-radius-surface)] border border-slate-200 bg-slate-50 p-3 text-sm dark:border-slate-800 dark:bg-slate-900">
+    <ul class="mt-4 max-h-64 space-y-2 overflow-auto rounded-(--tracer-radius-surface) border border-slate-200 bg-slate-50 p-3 text-sm dark:border-slate-800 dark:bg-slate-900">
       <li v-for="failure in failures" :key="failure.id" class="grid gap-1">
         <span class="font-medium text-slate-900 dark:text-slate-50">{{ failure.filename }}</span>
         <span class="text-slate-600 dark:text-slate-300">{{ failure.reason }}</span>

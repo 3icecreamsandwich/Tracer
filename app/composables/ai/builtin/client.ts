@@ -1,7 +1,7 @@
 import { readBuiltinEvents } from './events'
 import { getSupabaseClient } from '../../auth/client'
 import { appUrl } from '../../platform/web'
-import { BuiltinAiError,type BuiltinInput,type BuiltinUsage,type BuiltinEvent } from './types'
+import { BuiltinAiError,type BuiltinInput,type BuiltinUsage } from './types'
 
 export function builtinUrl(path:string):string {
   return appUrl(`api/ai/${path}`)
@@ -30,17 +30,18 @@ export async function* builtinText(input:BuiltinInput,signal?:AbortSignal,sessio
     if (!response.headers.get('content-type')?.includes('text/event-stream')) throw new BuiltinAiError('configuration','The AI gateway returned an unexpected response. Check that the built-in AI server is deployed at the configured gateway URL.',502)
     for await(const event of readBuiltinEvents(response,signal)) {
       if(event.type==='delta'||event.type==='result') {delivered=true;yield event.text}
-      if(event.type==='done' && typeof window!=='undefined') window.dispatchEvent(new Event('tracer:ai-usage'))
     }
   } catch(error) {
     // Recover an already completed answer instead of issuing a second action.
     // Never splice recovery output into a partially delivered response.
     if(!delivered && !signal?.aborted && (!(error instanceof BuiltinAiError) || error.code==='interrupted')) {
       const recovered=await builtinRequestStatus(requestId).catch(()=>null)
-      if(recovered?.status==='complete' && typeof recovered.text==='string') {yield recovered.text;return}
+      if(recovered?.status==='complete' && typeof recovered.text==='string') {delivered=true;yield recovered.text;return}
     }
     if(error instanceof Error) Object.assign(error,{requestId})
     throw error
+  } finally {
+    if(delivered && typeof window!=='undefined') window.dispatchEvent(new Event('tracer:ai-usage'))
   }
 }
 export async function builtinGenerate(input:BuiltinInput,signal?:AbortSignal):Promise<string> {

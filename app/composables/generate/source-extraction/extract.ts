@@ -35,7 +35,8 @@ async function extractPdfSource(
   source: GenerateSourceFile,
   pdf: PdfAdapter,
   getOcr: () => Promise<OcrAdapter>,
-  allowUnreadable: boolean
+  allowUnreadable: boolean,
+  requireAllPages = false
 ): Promise<ExtractedGenerateSource> {
   const extracted = await pdf.extract(source.file)
   const pageBlocks: string[] = []
@@ -65,6 +66,10 @@ async function extractPdfSource(
   })
   pageBlocks.push(...blocks.filter((block): block is string => block !== null))
 
+  if (requireAllPages && blocks.some(block => !block)) {
+    const missing = extracted.pages.filter((_, i) => !blocks[i]).map(page => page.pageNumber)
+    throw new Error('Could not read PDF pages ' + missing.join(', ') + '. Remove blank pages or try clearer scans.')
+  }
   const text = normalizeExtractedText(pageBlocks.join('\n\n'))
   if (!isMeaningfulExtractedText(text)) {
     if (allowUnreadable) {
@@ -168,7 +173,7 @@ async function mapWithConcurrency<T, R>(
 export async function extractGenerateSources(
   files: GenerateSourceFile[],
   adapters: SourceExtractionAdapters = {},
-  options: { allowUnreadable?: boolean } = {}
+  options: { allowUnreadable?: boolean; onProgress?: (percent: number) => void; requireAllPages?: boolean } = {}
 ): Promise<ExtractGenerateSourcesResult> {
   const pdf = adapters.pdf ?? createDefaultPdfAdapter()
   let ownedOcr: Promise<OcrAdapter> | null = null
@@ -176,7 +181,7 @@ export async function extractGenerateSources(
 
   const getRawOcr = async () => {
     if (adapters.ocr) return adapters.ocr
-    if (!ownedOcr) ownedOcr = createDefaultOcrAdapter()
+    if (!ownedOcr) ownedOcr = createDefaultOcrAdapter(options.onProgress)
     return ownedOcr
   }
 
@@ -193,7 +198,7 @@ export async function extractGenerateSources(
     const results = await mapWithConcurrency(files, 2, async (source) => {
       try {
         if (source.kind === 'pdf') {
-          return { extracted: await extractPdfSource(source, pdf, getOcr, options.allowUnreadable === true) }
+          return { extracted: await extractPdfSource(source, pdf, getOcr, options.allowUnreadable === true, options.requireAllPages) }
         }
         if (source.kind === 'image') {
           return { extracted: await extractImageSource(source, getOcr, options.allowUnreadable === true) }

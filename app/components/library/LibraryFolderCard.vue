@@ -109,7 +109,7 @@ const { t } = useAppLanguage()
   touch-action: pan-y;
   user-select: none;
   height: var(--tracer-card-height);
-  padding: 16px;
+  padding: var(--tracer-card-padding);
   border-radius: var(--tracer-radius-surface);
   background: var(--ui-bg-muted);
 }
@@ -124,7 +124,10 @@ const { t } = useAppLanguage()
 }
 .folder-card__open {
   cursor: inherit;
-  display: block;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
   width: 100%;
   min-height: 112px;
   text-align: left;

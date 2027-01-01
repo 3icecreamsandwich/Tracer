@@ -55,7 +55,7 @@
               class="h-11"
               :to="`/report?set=${encodeURIComponent(set.id)}`"
             >
-              <Flag :size="20" aria-hidden="true" /> <span class="max-md:sr-only">Report</span>
+              <MobileActionLabel icon="report">Report</MobileActionLabel>
             </AppButton>
             <AppButton
               color="primary"
@@ -67,6 +67,33 @@
             </AppButton>
           </div>
         </header>
+
+        <Teleport :key="dockStudyModes ? 'dock' : 'rail'" defer to="#mobile-study-modes" :disabled="!dockStudyModes">
+          <nav
+            v-if="!fullscreen && set && !busy && !loadError"
+            class="study-modes fixed top-1/2 right-5 z-10 h-fit w-50 p-2"
+            :aria-label="t('set.studyModes')"
+          >
+            <NuxtLink
+              v-for="item in studyModes"
+              :key="item.key"
+              :to="item.to"
+              :replace="item.replace"
+              :aria-label="item.title"
+              :title="item.title"
+              class="mode h-12.5 items-center px-2 py-1.5 text-left text-[15px] font-normal"
+              :class="[`study-tone-${item.tone}`, { active: item.active }]"
+              :aria-current="item.active ? 'page' : undefined"
+            >
+              <span
+                class="mode-icon size-8.5 items-center justify-center"
+              >
+                <component :is="item.icon" :size="19" aria-hidden="true" />
+              </span>
+              <span class="mode-label">{{ item.title }}</span>
+            </NuxtLink>
+          </nav>
+        </Teleport>
 
         <div
           v-if="!fullscreen && linkedFolder"
@@ -187,30 +214,6 @@
               :header-target="headerActions"
             />
 
-            <nav
-              v-if="!fullscreen"
-              class="study-modes fixed top-1/2 right-5 z-10 h-fit w-50 p-2"
-              :aria-label="t('set.studyModes')"
-            >
-              <NuxtLink
-                v-for="item in studyModes"
-                :key="item.key"
-                :to="item.to"
-                :replace="item.replace"
-                :aria-label="item.title"
-                :title="item.title"
-                class="mode h-12.5 items-center px-2 py-1.5 text-left text-[15px] font-normal"
-                :class="[`study-tone-${item.tone}`, { active: item.active }]"
-                :aria-current="item.active ? 'page' : undefined"
-              >
-                <span
-                  class="mode-icon size-8.5 items-center justify-center"
-                >
-                  <component :is="item.icon" :size="19" aria-hidden="true" />
-                </span>
-                <span class="mode-label">{{ item.title }}</span>
-              </NuxtLink>
-            </nav>
             <section
               v-if="!fullscreen"
               aria-labelledby="terms-heading"
@@ -400,10 +403,10 @@
 import type { Uuid } from "~/composables/db/types"
 import Check from "@lucide/vue/dist/esm/icons/check.mjs"
 import Pencil from "@lucide/vue/dist/esm/icons/pencil.mjs"
-import Flag from "@lucide/vue/dist/esm/icons/flag.mjs"
 import MarkdownRenderer from "~/components/content/MarkdownRenderer.vue"
 import { useSetViewer, type SetViewerProps } from "~/composables/use-set-viewer"
 
+const dockStudyModes = inject("dockStudyModes", ref(false))
 const props = defineProps<SetViewerProps>()
 const headerActions = ref<HTMLElement | null>(null)
 const {
@@ -604,6 +607,42 @@ function toggleTermsMenu() {
     border-radius: 9px;
   }
   .mode-label { display: none; }
+}
+@media (max-width: 767px) {
+  .study-modes {
+    background: transparent;
+    gap: 6px;
+    padding: 0;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+  }
+  .study-modes::-webkit-scrollbar {
+    display: none;
+  }
+  .mode {
+    flex: 1 0 68px;
+  }
+  .mode, .mode:hover {
+    position: relative;
+    background: var(--study-mode-fill);
+    border-radius: 12px;
+  }
+  .mode.active::after {
+    content: "";
+    position: absolute;
+    bottom: 3px;
+    width: 14px;
+    height: 3px;
+    border-radius: 2px;
+    background: var(--study-mode-text);
+  }
+  .mode.active .mode-icon { transform: translateY(-2px); }
+  .mode.active, .mode.active:hover {
+    background: color-mix(in srgb, var(--study-mode-fill) 86%, var(--study-mode-text));
+  }
+  .mode-icon { background: transparent; }
+  .mode-icon svg { width: 24px; height: 24px; }
 }
 @media (max-width: 600px) {
   .term-row {

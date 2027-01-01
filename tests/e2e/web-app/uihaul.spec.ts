@@ -1,7 +1,7 @@
 import { test, expect, type BrowserContext, type Page } from '@playwright/test'
 import { installCloudLibraryFixture } from '../fixtures/cloud-library'
 
-async function seed(context: BrowserContext, page: Page, teacher: boolean | 'super' = false, withGuide = false) {
+async function seed(context: BrowserContext, page: Page, teacher: boolean | 'super' = false, withGuide = false, deckSize = 0, smartReviewEnabled = true) {
   const owner = '00000000-0000-4000-8000-000000000001'
   const user = { id: owner, email: 'fixture@example.invalid', aud: 'authenticated', role: 'authenticated', app_metadata: { provider: 'google' }, user_metadata: { full_name: 'UI Test' }, created_at: '2026-01-01' }
   await context.addInitScript(user => {
@@ -17,13 +17,17 @@ async function seed(context: BrowserContext, page: Page, teacher: boolean | 'sup
       : []
     return route.fulfill({ headers, json })
   })
-  await context.route('**/api/ai/**', route => route.fulfill({ json: { enabled: true, remaining: 65, limit: 65, resetsAt: '2026-12-01T00:00:00Z' } }))
+  await context.route('**/api/ai/**', route => route.fulfill({ json: { enabled: true, used: 0, reserved: 0, remaining: 65, limit: 65, resetsAt: '2026-12-01T00:00:00Z' } }))
   await context.route('**/api/web/credentials', route => route.fulfill({ json: {} }))
   const rows = new Map<string, any>()
-  rows.set(`${owner}:preferences:app`, { owner_id: owner, kind: 'preferences', id: 'app', revision: 1, deleted: false, payload: { aiMode: 'builtin', defaultModelId: null, fallbackModelIds: [] } })
+  rows.set(`${owner}:preferences:app`, { owner_id: owner, kind: 'preferences', id: 'app', revision: 1, deleted: false, payload: { smartReviewEnabled, aiMode: 'builtin', defaultModelId: null, fallbackModelIds: [] } })
   for (let i = 0; i < 8; i++) {
     const id = `00000000-0000-4000-8000-00000000008${i}`
     rows.set(`${owner}:set:${id}`, { owner_id: owner, kind: 'set', id, revision: 1, deleted: false, payload: { id, title: `Biology ${i}`, description: 'Explore cells, genetics and the living world.', ...(i === 2 ? { iconKey: 'biology', iconTone: 'purple' } : {}), terms: [{ id: 't1', front: 'Cell', back: 'The basic unit of life' }, ...(i === 7 ? [{ id: 't2', front: 'Nucleus', back: 'Contains DNA' }] : [])], folderId: null, createdAt: `2026-01-0${i + 1}`, updatedAt: `2026-01-0${i + 1}` } })
+  }
+  if (deckSize) {
+    const deck = rows.get(`${owner}:set:00000000-0000-4000-8000-000000000082`)
+    deck.payload.terms = Array.from({ length: deckSize }, (_, i) => ({ id: `t${i}`, front: `Term ${i}`, back: `Answer ${i}` }))
   }
   if (withGuide) {
     const setId = '00000000-0000-4000-8000-000000000080'
@@ -488,7 +492,7 @@ test('class code dialog primary button stays readable', async ({ context, page }
   await seed(context, page, true)
   await page.getByRole('link', { name: 'Classes', exact: true }).click()
   await page.getByRole('link', { name: 'Biology class', exact: true }).first().click()
-  await page.getByRole('button', { name: 'Add Students', exact: true }).click()
+  await page.getByRole('button', { name: 'Add members', exact: true }).click()
   const button = page.getByRole('dialog').getByRole('button', { name: 'Copy', exact: true })
   await expect(button).toBeVisible()
   await expect(button).toHaveCSS('color', 'rgb(255, 255, 255)')
@@ -522,7 +526,7 @@ test('class filters, search and actions share field height and padding', async (
   await expect(page.getByRole('heading',{name:'Biology class',exact:true,level:1})).toBeVisible()
   const search = page.getByRole('searchbox',{name:'Search students'})
   await expect(search).toBeVisible()
-  const fields = [page.getByRole('combobox').nth(0),search,page.getByRole('combobox').nth(1),page.getByRole('button',{name:'Add Students',exact:true})]
+  const fields = [page.getByRole('combobox').nth(0),search,page.getByRole('combobox').nth(1),page.getByRole('button',{name:'Add members',exact:true})]
   const heights = await Promise.all(fields.map(async field => (await field.boundingBox())!.height))
   expect(Math.max(...heights) - Math.min(...heights)).toBeLessThanOrEqual(1)
   for (const field of fields.slice(0,3)) { await expect(field).toHaveCSS('padding-left','14px'); await expect(field).toHaveCSS('padding-top','8px') }
@@ -532,7 +536,7 @@ test('class filters, search and actions share field height and padding', async (
 
 test('editor spacing, shared radii, original artwork and AI allowance are consistent', async ({context,page}) => {
   const errors = await seed(context,page)
-  await expect(page.getByRole('button',{name:'Chat with Tracer',exact:true}).locator('svg')).toHaveAttribute('viewBox','0 0 24 24')
+  await expect(page.getByRole('button',{name:'Chat with Tracer Assistant',exact:true}).locator('svg')).toHaveAttribute('viewBox','0 0 24 24')
   await page.getByRole('link',{name:'Settings',exact:true}).click()
   const allowance = page.getByRole('progressbar',{name:'Monthly allowance'})
   await expect(allowance).toHaveAttribute('aria-valuenow','65')
@@ -722,10 +726,16 @@ test('public catalog places popular topic rows before the remaining sets', async
     expect((await featured.boundingBox())!.height).toBe((await shortCard.boundingBox())!.height)
     await expect(title).toHaveAttribute('href', '/public-sets/featured')
   }
+  await page.getByRole('button', { name: 'Filter by subject' }).click()
+  const science = page.getByRole('button', { name: 'Science', exact: true })
+  await science.click()
+  await expect(science).toHaveAttribute('aria-pressed', 'true')
+  await page.getByRole('button', { name: 'Clear filters' }).click()
+  await expect(science).toHaveAttribute('aria-pressed', 'false')
 })
 
 test('the set mode rail opens Practice and its compact settings menu', async ({ context, page }) => {
-  await seed(context, page)
+  const errors = await seed(context, page)
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.goto('/set/00000000-0000-4000-8000-000000000082')
   await expect(page.locator('.card-face')).toBeVisible()
@@ -735,9 +745,13 @@ test('the set mode rail opens Practice and its compact settings menu', async ({ 
   await expect(flashcardsMode.locator('.mode-icon')).toHaveCSS('background-color', 'rgb(255, 245, 196)')
   const flashcardsSelection = await flashcardsMode.evaluate(link => getComputedStyle(link).backgroundColor)
   await page.setViewportSize({ width: 375, height: 740 })
-  await expect(flashcardsMode).toHaveCSS('background-color', flashcardsSelection)
-  await expect(flashcardsMode.locator('.mode-icon')).toHaveCSS('background-color', 'rgb(255, 245, 196)')
+  await expect(page.locator('.study-dock .tracer-chat-control')).toBeVisible()
+  await expect(flashcardsMode).not.toHaveCSS('background-color', flashcardsSelection)
+  await expect(flashcardsMode.locator('svg')).toHaveCSS('width', '24px')
+  await expect(modes.getByRole('link', { name: 'Practice' })).toHaveCSS('background-color', 'rgb(255, 232, 215)')
   await page.setViewportSize({ width: 1440, height: 900 })
+  await expect(page.locator('[data-page-chat-root] .tracer-chat-control')).toBeVisible()
+  expect(errors).toEqual([])
   await modes.getByRole('link', { name: 'Practice' }).click()
   const practiceMode = modes.getByRole('link', { name: 'Practice' })
   await expect(practiceMode).toHaveAttribute('aria-current', 'page')
@@ -809,7 +823,7 @@ test('home study shortcut has set page in back and forward history', async ({ co
 })
 
 test('completed flashcards share the result overview inline and fullscreen', async ({ context, page }) => {
-  await seed(context, page)
+  await seed(context, page, false, false, 0, false)
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.goto('/set/00000000-0000-4000-8000-000000000082')
   const surface = page.locator('.flashcard-surface')
@@ -1079,7 +1093,7 @@ test('signup checkboxes and mobile study cards render correctly', async ({ conte
   expect(await check.evaluate(el => getComputedStyle(el, '::after').content)).not.toBe('none')
   await seed(context, page)
   await page.goto('/set/00000000-0000-4000-8000-000000000080')
-  await expect(page.locator('.mobile-bottom-nav')).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
+  await expect(page.locator('.mobile-bottom-nav.study-dock .study-modes')).toBeVisible()
   await expect(page.locator('.set-layout header p').first()).toHaveCSS('-webkit-line-clamp', '1')
   const card = page.locator('.card-face:visible')
   await expect(card).toBeVisible()
@@ -1095,9 +1109,10 @@ test('signup checkboxes and mobile study cards render correctly', async ({ conte
 
 test('AI pressure does not claim users must wait and request link has dark hover contrast', async ({ context, page }) => {
   await seed(context, page)
-  await page.route('**/api/ai/usage', route => route.fulfill({ json: { limit: 65, used: 1, reserved: 0, remaining: 64, resetsAt: '2026-12-01T00:00:00Z', available: true, throttled: true, retryAfter: 60 } }))
+  await page.route('**/api/ai/usage', route => route.fulfill({ json: { limit: 65, used: 1, reserved: 2, remaining: 62, resetsAt: '2026-12-01T00:00:00Z', available: true, throttled: true, retryAfter: 60 } }))
   await page.goto('/settings')
   await expect(page.getByRole('region', { name: 'AI', exact: true })).toContainText('64 of 65')
+  await expect(page.getByRole('progressbar', { name: 'Monthly allowance' })).toHaveAttribute('aria-valuenow', '64')
   await expect(page.getByText('Busy · please wait a minute between actions.')).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Configure', exact: true })).toBeVisible()
   await page.getByRole('switch', { name: 'Dark mode', exact: true }).click()
@@ -1125,13 +1140,17 @@ test('assigned materials fit a phone and use compact dates', async ({ context, p
   }))
   await page.setViewportSize({ width: 320, height: 844 })
   await page.goto('/teacher')
-  const section = page.getByRole('region', { name: 'Assigned sets and material' })
+  const section = page.getByRole('region', { name: 'Assigned materials' })
   await expect(section).toBeVisible()
   await expect(section).toContainText('Study guide ·')
   await expect(section).not.toContainText('58 cards')
   await expect(section).not.toContainText('9:51')
   await expect(page.getByRole('group', { name: 'Your Classes' })).toHaveCount(0)
   await expect(section.getByRole('listitem')).toHaveCount(7)
+  const dividers = await section.getByRole('listitem').evaluateAll(rows =>
+    rows.map(row => getComputedStyle(row, '::before').height))
+  expect(dividers.slice(1)).toEqual(Array(6).fill('1px'))
+  expect(dividers[0]).not.toBe('1px')
   await expect(section).toHaveCSS('overflow', 'visible')
   expect(await section.getByRole('list').evaluate(el => el.scrollHeight <= el.clientHeight + 1)).toBe(true)
   await expect(page.getByRole('region', { name: 'Progress', exact: true }).locator('article').first()).toHaveCSS('border-inline-start-width', '0px')
@@ -1165,7 +1184,7 @@ test('teacher class switcher scrolls and its chevron only indicates overflow', a
   await expect(page.getByRole('heading', { name: 'Biology period 6', level: 1 })).toBeVisible()
 
   await page.setViewportSize({ width: 1440, height: 900 })
-  const materials = await page.getByRole('region', { name: 'Assigned sets and material' }).boundingBox()
+  const materials = await page.getByRole('region', { name: 'Assigned materials' }).boundingBox()
   const activity = await page.getByRole('region', { name: 'Recent activity' }).boundingBox()
   expect(materials!.x + materials!.width).toBeLessThan(activity!.x)
 })
@@ -1179,6 +1198,9 @@ test('Insights keeps the filters and both charts usable on a phone', async ({ co
   await filters.getByRole('combobox', { name: 'Set' }).click()
   await page.getByRole('option', { name: 'Biology 0', exact: true }).click()
   await expect(filters.getByRole('combobox', { name: 'Set' })).toContainText('Biology 0')
+  const recent = page.getByRole('region', { name: 'Recent studying' })
+  await expect(recent.getByText("You haven't studied this set.")).toBeVisible()
+  await expect(recent.getByRole('link', { name: 'Study now' })).toHaveAttribute('href', '/set/00000000-0000-4000-8000-000000000080')
   const time = page.getByRole('region', { name: 'Study time', exact: true })
   await expect(time.getByRole('img')).toBeVisible()
   await expect(time).not.toContainText('undefined')
@@ -1283,8 +1305,12 @@ for (const width of [320, 390, 1440]) {
         await page.getByRole('button', { name: 'Start', exact: true }).click()
         await expect(toolbar.getByRole('button', { name: 'Restart', exact: true })).toBeVisible()
       } else if (suffix === 'chat') {
-        await expect(toolbar.getByRole('button', { name: 'History', exact: true })).toBeVisible()
-        await expect(toolbar.getByRole('button', { name: 'Clear', exact: true })).toBeVisible()
+        if (width < 900) {
+          await expect(toolbar.getByRole('button', { name: 'More chat options' })).toBeVisible()
+        } else {
+          await expect(toolbar.getByRole('button', { name: 'History', exact: true })).toBeVisible()
+          await expect(toolbar.getByRole('button', { name: 'Clear', exact: true })).toBeVisible()
+        }
         await expect(toolbar.getByRole('button', { name: 'New chat', exact: true })).toBeVisible()
       } else {
         await expect(toolbar.getByRole(suffix === 'test' ? 'progressbar' : 'button', { name: control })).toBeVisible()
@@ -1336,12 +1362,17 @@ test('study controls adapt to their surface and menus share spacing', async ({ c
   await expect(page.getByRole('link', { name: 'Edit', exact: true })).toHaveCSS('background-color', 'rgb(243, 245, 247)')
   await page.setViewportSize({ width: 360, height: 740 })
   const switcher = page.locator('.study-modes')
-  for (const width of [320, 360]) {
+  for (const width of [320, 412, 360]) {
     await page.setViewportSize({ width, height: 740 })
     await expect(switcher.locator('a svg')).toHaveCount(5)
     await expect(switcher.locator('.mode-label:visible')).toHaveCount(0)
     await expect(switcher.getByRole('link', { name: 'Study guide' })).toBeVisible()
-    expect(await switcher.evaluate(el => el.scrollWidth <= el.clientWidth && el.clientHeight <= 52)).toBe(true)
+    await expect(switcher).toHaveCSS('scrollbar-width', 'none')
+    await expect(switcher.locator('a').first()).toHaveCSS('width', '68px')
+    expect(await switcher.evaluate(el => el.scrollWidth > el.clientWidth && el.clientHeight <= 52)).toBe(true)
+    await switcher.evaluate(el => { el.scrollLeft = el.scrollWidth })
+    await expect(switcher.getByRole('link', { name: 'Study guide' })).toBeInViewport({ ratio: 1 })
+    await switcher.evaluate(el => { el.scrollLeft = 0 })
   }
   await expect(switcher).toBeVisible()
   for (const dark of [false, true]) {
@@ -1352,7 +1383,14 @@ test('study controls adapt to their surface and menus share spacing', async ({ c
   }
   await page.locator('html').evaluate(el => el.classList.remove('dark'))
   const nav = page.locator('.mobile-bottom-nav')
-  expect(await switcher.evaluate(el => el.getBoundingClientRect().bottom)).toBeLessThan((await nav.boundingBox())!.y)
+  await expect(nav.locator('.study-modes')).toBeVisible()
+  await expect(nav.getByRole('button', { name: 'Chat with Tracer Assistant' })).toBeVisible()
+  expect(await nav.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true)
+  await nav.getByRole('button', { name: 'Open navigation' }).click()
+  await expect(page.locator('#mobile-navigation')).toBeVisible()
+  await nav.getByRole('button', { name: 'Chat with Tracer Assistant' }).click()
+  await expect(page.locator('#mobile-navigation')).toBeHidden()
+  await page.getByRole('button', { name: 'Close chat' }).click()
   for (const name of ['Flashcard settings', 'Filter terms', 'Practice settings']) {
     if (name === 'Practice settings') await page.getByRole('link', { name: 'Practice', exact: true }).click()
     const trigger = page.getByRole('button', { name, exact: true })
@@ -1409,16 +1447,32 @@ test('teacher roster opens individual progress and material search filters the l
     json: [{ user_id: 'student-1', joined_at: '2026-01-01', profile: { display_name: 'Ada' } },
       { user_id: 'student-2', joined_at: '2026-01-02', profile: { display_name: 'Ben' } }],
   }))
+  const student = { student_id: 'student-1', display_name: 'Ada' }
+  await context.route('**/rest/v1/rpc/list_tracer_class_progress', route => route.fulfill({ json: [
+    { ...student, assignment_id: 'assignment-1', assignment_title: 'Cells', attempt_id: 'attempt-1', mode: 'test', score_earned: 9, score_possible: 10, accuracy_percent: 90, attempt_count: 2, best_accuracy_percent: 100, submitted_at: '2026-11-05T12:00:00Z' },
+    { ...student, assignment_id: 'assignment-2', assignment_title: 'Genetics', attempt_id: null },
+    { ...student, assignment_id: 'assignment-3', assignment_title: 'Anatomy', attempt_id: 'attempt-3', mode: 'flashcards', attempt_count: 1, submitted_at: '2026-11-04T12:00:00Z' },
+  ] }))
+  await context.route('**/rest/v1/attempts?*', route => route.fulfill({ json: route.request().url().includes('assignment-3') ? [
+    { submitted_at: '2026-11-04', duration_seconds: 42 },
+  ] : [
+    { submitted_at: '2026-11-05', score_earned: 9, score_possible: 10 },
+    { submitted_at: '2026-11-04', score_earned: 10, score_possible: 10 },
+  ] }))
   await page.goto('/teacher/classes/class-1')
   await expect(page.getByRole('columnheader', { name: 'Student (2 total)' })).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Student roster' })).toHaveCount(0)
   await page.getByRole('button', { name: 'Ada', exact: true }).click()
   const dialog = page.getByRole('dialog')
-  await expect(dialog).toContainText('Recent activity (1)')
+  await expect(dialog.getByRole('combobox')).toHaveValue('assignment-1')
+  await expect(dialog.getByRole('figure')).toContainText('90%')
   await expect(dialog).toContainText('Cells')
   await expect(dialog).toContainText('9/10')
   await expect(dialog).toContainText('100%')
   await expect(dialog).toContainText('Attempts: 2')
+  await expect(dialog.locator('option[value="assignment-2"]')).toHaveJSProperty('disabled', true)
+  await dialog.getByRole('combobox').selectOption('assignment-3')
+  await expect(dialog.getByRole('figure')).toContainText('42s')
   await page.keyboard.press('Escape')
   await page.getByRole('button', { name: 'Ben', exact: true }).click()
   await expect(dialog).toContainText('0/0')
@@ -1434,13 +1488,46 @@ test('teacher roster opens individual progress and material search filters the l
     const box = (await search.boundingBox())!
     const switcher = (await tabs.boundingBox())!
     expect(Math.abs(box.y + box.height / 2 - switcher.y - switcher.height / 2)).toBeLessThan(2)
+    expect(box.height).toBe(switcher.height)
     expect(box.width).toBeGreaterThan(70)
   }
+  const panel = page.locator('.selection')
+  await expect(panel).toHaveCSS('border-top-left-radius', '12px')
+  await expect(panel.getByRole('heading', { name: 'Create' })).toBeVisible()
+  const handle = panel.getByRole('slider')
+  await expect(handle).toBeVisible()
+  await handle.press('ArrowUp')
+  await expect(handle).toHaveAttribute('aria-valuenow', '35')
+  expect(await panel.evaluate(el => el.getBoundingClientRect().bottom)).toBe(844)
+  await page.locator('.mobile-bottom-nav button[aria-expanded]').click({ trial: true })
+  await page.locator('.tracer-chat-control').click({ trial: true })
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320)
+  await search.fill('biology 1')
+  await page.getByRole('button', { name: /^Biology 1 / }).click()
   await search.fill('biology 0')
   await expect(page.getByRole('button', { name: /^Biology 0 / })).toBeVisible()
   await expect(page.getByRole('button', { name: /^Biology 1 / })).toHaveCount(0)
+  await page.getByRole('button', { name: /^Biology 0 / }).click()
+  await expect(panel.getByRole('listitem')).toHaveCount(2)
+  await panel.getByRole('button', { name: 'Remove Biology 1' }).click()
+  await expect(panel.getByRole('listitem')).toHaveCount(1)
   await search.fill('no such material')
   await expect(page.getByText('No results.', { exact: true })).toBeVisible()
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await expect(handle).toBeHidden()
+  await search.fill('')
+  await expect(page.locator('.tracer-card-grid').first()).toHaveCSS('--card-columns', '3')
+  await page.getByRole('button', { name: /^Biology 1 / }).click()
+  const expandedHeight = (await panel.boundingBox())!.height
+  const sent: string[] = []
+  await context.route('**/rest/v1/rpc/assign_tracer_class_item', route => {
+    sent.push(route.request().postDataJSON().requested_assignment_title)
+    return route.fulfill({ json: { assignment_id: 'assigned-' + sent.length } })
+  })
+  await panel.getByRole('button', { name: 'Assign', exact: true }).click()
+  await expect(panel.getByRole('listitem')).toHaveCount(0)
+  expect(sent).toEqual(['Biology 0', 'Biology 1'])
+  expect((await panel.boundingBox())!.height).toBeLessThan(expandedHeight)
 })
 
 test('dashboards fit portrait, landscape and laptop screens', async ({ context, page }) => {
@@ -1483,10 +1570,10 @@ test('mobile creation and study controls fit a phone', async ({ context, page })
   const modes = (await page.locator('.creation-mode-switcher').boundingBox())!
   const heading = (await page.getByRole('heading', { level: 1 }).boundingBox())!
   expect(heading.y - modes.y - modes.height).toBeGreaterThanOrEqual(16)
-  await page.getByRole('button', { name: 'Chat with Tracer' }).click()
+  await page.getByRole('button', { name: 'Chat with Tracer Assistant' }).click()
   const chat = page.getByRole('dialog', { name: 'Chat', exact: true })
   await expect(chat).toBeVisible()
-  await expect(chat.locator('header svg').first()).toBeHidden()
+  await expect(chat.locator('header svg:not(button svg)')).toHaveCount(0)
   await chat.getByRole('button', { name: 'Close chat' }).click()
   const set = '/set/00000000-0000-4000-8000-000000000082'
   await page.goto(set + '?mode=learn')
@@ -1500,6 +1587,12 @@ test('mobile creation and study controls fit a phone', async ({ context, page })
     const box = (await settings.boundingBox())!
     expect(box.width).toBe(box.height)
     await expect(settings).toHaveCSS('padding', '0px')
+    for (const width of [412, 360, 320]) {
+      await page.setViewportSize({ width, height: 800 })
+      const picker = (await page.locator('.study-fullscreen-header .fullscreen-modes').boundingBox())!
+      expect(Math.abs(picker.x + picker.width / 2 - width / 2)).toBeLessThan(1)
+      expect((await settings.boundingBox())!.x).toBeGreaterThan(picker.x + picker.width)
+    }
   }
 })
 
@@ -1518,4 +1611,230 @@ test('mobile flashcards follow a bounded drag and settle on cancellation', async
   expect(offset).toBeGreaterThanOrEqual(-34)
   await face.dispatchEvent('touchcancel')
   await expect(surface).toHaveCSS('translate', 'none')
+})
+
+
+test('fullscreen progress follows offscreen steps on mobile and desktop', async ({ context, page }) => {
+  await seed(context, page, false, false, 40)
+  for (const width of [375, 1440]) {
+    await page.setViewportSize({ width, height: 850 })
+    await page.goto('/set/00000000-0000-4000-8000-000000000082-flashcards')
+    const bar = page.locator('.study-progress')
+    await expect(bar).toBeVisible()
+    await expect(bar).toHaveCSS('scrollbar-width', 'none')
+    expect(await bar.evaluate(el => el.scrollWidth > el.clientWidth)).toBe(true)
+    await bar.evaluate(el => { el.scrollLeft = el.scrollWidth })
+    await page.keyboard.press('ArrowRight')
+    await expect.poll(() => bar.evaluate(el => {
+      const step = el.querySelector('[aria-current="step"]')!
+      return Math.abs(step.getBoundingClientRect().left - el.getBoundingClientRect().left)
+    })).toBeLessThan(1)
+    await page.goto('/set/00000000-0000-4000-8000-000000000082-learn')
+    await expect(bar).toHaveAccessibleName('Practice')
+    await expect(bar).toHaveCSS('scrollbar-width', 'none')
+  }
+})
+
+test('phone study panels share a height and results use the available space', async ({ context, page }) => {
+  await seed(context, page, true, false, 0, false)
+  await page.setViewportSize({ width: 412, height: 924 })
+  const set = '/set/00000000-0000-4000-8000-000000000082'
+  const heights: number[] = []
+  for (const mode of ['flashcards', 'learn', 'match', 'chat']) {
+    await page.goto(set + '?mode=' + mode)
+    const panel = page.locator('.set-layout .study-panel')
+    await expect(panel).toBeVisible()
+    const switcher = page.locator('.study-dock .study-modes')
+    await expect(switcher).toBeVisible()
+    const box = (await switcher.boundingBox())!
+    expect(box.y).toBeGreaterThan(840)
+    expect(box.y + box.height).toBeLessThan(924)
+    heights.push((await panel.boundingBox())!.height)
+    if (mode === 'flashcards') {
+      expect((await page.locator('.flashcard-surface').boundingBox())!.height).toBeGreaterThan(350)
+      for (const action of ['Edit', 'Share']) {
+        const button = page.getByRole(action === 'Edit' ? 'link' : 'button', { name: action, exact: true })
+        await expect(button).toHaveCSS('width', '44px')
+        await expect(button).toHaveCSS('height', '44px')
+      }
+    }
+  }
+  expect(Math.max(...heights) - Math.min(...heights)).toBeLessThan(2)
+  await page.goto(set + '-flashcards')
+  await page.locator('.correct').first().click()
+  await expect(page.locator('.result-chart')).toBeVisible()
+  expect((await page.locator('.result-chart').boundingBox())!.width).toBeGreaterThan(230)
+  expect((await page.locator('.tracer-result-surface').boundingBox())!.height).toBeGreaterThan(760)
+})
+
+test('fullscreen chat keeps a centered single row and accessible actions', async ({ context, page }) => {
+  await seed(context, page)
+  await page.setViewportSize({ width: 360, height: 800 })
+  await page.goto('/set/00000000-0000-4000-8000-000000000082-chat')
+  const header = page.locator('.study-fullscreen-header')
+  const more = header.getByRole('button', { name: 'More chat options' })
+  await expect(more).toBeVisible()
+  for (const width of [320, 360, 412]) {
+    await page.setViewportSize({ width, height: 800 })
+    const picker = (await header.locator('.fullscreen-modes').boundingBox())!
+    expect(Math.abs(picker.x + picker.width / 2 - width / 2)).toBeLessThan(1)
+    const add = (await header.getByRole('button', { name: 'New chat' }).boundingBox())!
+    expect(add.x).toBeGreaterThan(picker.x + picker.width)
+    expect(add.y).toBe((await more.boundingBox())!.y)
+    expect((await header.boundingBox())!.height).toBeLessThan(75)
+  }
+  await more.click()
+  await expect(page.getByRole('menuitem', { name: 'Clear' })).toBeDisabled()
+  await page.getByRole('menuitem', { name: 'History' }).click()
+  await expect(page.getByRole('dialog', { name: 'History' })).toBeVisible()
+  await page.keyboard.press('Escape')
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await expect(more).toBeHidden()
+  await expect(header.getByRole('button', { name: 'History' })).toBeVisible()
+  await expect(header.getByRole('button', { name: 'Clear' })).toBeVisible()
+})
+
+test('creating an imported set assigns it to the originating class', async ({ context, page }) => {
+  await seed(context, page, true)
+  await context.route('**/rest/v1/classes?*', route => route.fulfill({
+    json: { id: 'class-1', name: 'Biology class', created_at: '2026-01-01' },
+  }))
+  const sent: any[] = []
+  await context.route('**/rest/v1/rpc/assign_tracer_class_item', route => {
+    sent.push(route.request().postDataJSON())
+    return route.fulfill({ json: { assignment_id: 'assigned' } })
+  })
+  await page.goto('/teacher/classes/class-1/assign')
+  await page.getByRole('button', { name: 'Import from Anki' }).click()
+  await expect(page.getByRole('dialog')).toContainText('Import from Anki')
+  await expect(page).toHaveURL(/class-1\/assign$/)
+  await page.keyboard.press('Escape')
+  await page.getByRole('button', { name: 'Import from Quizlet' }).click()
+  await expect(page.getByRole('dialog')).toContainText('Import from Quizlet')
+  await page.locator('#import-cards').fill('Osmosis\tWater movement\nDiffusion\tParticle movement')
+  await page.getByRole('button', { name: 'Import cards' }).click()
+  await page.locator('#set-title').fill('Transport')
+  await page.getByRole('button', { name: 'Create', exact: true }).click()
+  await expect(page).toHaveURL(/class-1\/assign\?assigned=/)
+  expect(sent).toHaveLength(1)
+  expect(sent[0]).toMatchObject({ requested_class_id: 'class-1', requested_kind: 'set', requested_assignment_title: 'Transport' })
+  expect(sent[0].requested_content.terms).toHaveLength(2)
+})
+
+test('teacher schedule validates dates and supports indefinite access', async ({ context, page }) => {
+  await seed(context, page, true)
+  const updates: Record<string, string | null>[] = []
+  await context.route('**/rest/v1/classes?*', route => route.fulfill({
+    json: { id: 'class-1', name: 'Biology class', created_at: '2026-01-01' },
+  }))
+  await context.route('**/rest/v1/rpc/assign_scheduled_class_item', route => {
+    updates.push(route.request().postDataJSON())
+    return route.fulfill({ json: { assignment_id: 'assigned' } })
+  })
+  await page.setViewportSize({ width: 360, height: 800 })
+  await page.goto('/teacher/classes/class-1/assign')
+  const clock = page.getByRole('button', { name: 'Schedule availability' })
+  await clock.click()
+  const dialog = page.getByRole('dialog')
+  const save = dialog.getByRole('button', { name: 'Save availability' })
+  await dialog.getByLabel('Available from').fill('2027-04-01T10:00')
+  await dialog.getByLabel('Available indefinitely').uncheck()
+  await dialog.getByLabel('Available until').fill('2027-04-01T09:00')
+  await save.click()
+  await expect(dialog.getByRole('alert')).toContainText('after the start')
+  await dialog.getByLabel('Available until').fill('2027-04-01T11:00')
+  await save.click()
+  await expect(dialog).toBeHidden()
+  expect(updates).toHaveLength(0)
+  await clock.click()
+  await expect(dialog.getByLabel('Available until')).toHaveValue('2027-04-01T11:00')
+  await dialog.getByLabel('Available indefinitely').check()
+  await save.click()
+  await expect(dialog).toBeHidden()
+  await page.getByRole('button', { name: /^Biology 1 / }).click()
+  await page.locator('.selection').getByRole('button', { name: 'Assign', exact: true }).click()
+  await expect.poll(() => updates.length).toBe(1)
+  expect(updates[0]?.requested_closes_at).toBeNull()
+  expect(updates[0]?.requested_available_at).toBeTruthy()
+  await context.route('**/rest/v1/assignments?*', route => {
+    if (route.request().method() === 'PATCH') updates.push(route.request().postDataJSON())
+    return route.fulfill({ json: { id: 'assigned' } })
+  })
+  await page.getByRole('button', { name: /^Biology 1 / }).click()
+  await expect(dialog.getByRole('combobox')).toHaveCount(0)
+  await expect(dialog.getByLabel('Available from')).toHaveValue('2027-04-01T10:00')
+  await dialog.getByLabel('Available from').fill('')
+  await save.click()
+  await expect(dialog).toBeHidden()
+  expect(updates[1]).toEqual({ available_at: null, closes_at: null })
+})
+
+test('teacher schedule and staff controls are available to the owner in Manage', async ({ context, page }) => {
+  await seed(context, page, true)
+  let added = false
+  await context.route('**/rest/v1/rpc/add_class_teacher', route => {
+    added = route.request().postDataJSON().teacher_email === 'second@example.invalid'
+    return route.fulfill({ status: 204 })
+  })
+  await context.route('**/rest/v1/class_memberships?*', route => route.fulfill({
+    json: added && route.request().url().includes('role=eq.teacher')
+      ? [{ user_id: 'second', profile: { display_name: 'Morgan' } }] : [],
+  }))
+  await page.goto('/teacher/classes/class-1/manage')
+  const update = page.getByRole('button', { name: 'Update', exact: true })
+  await expect(update).toBeDisabled()
+  await page.getByLabel('Class name', { exact: true }).fill('New class')
+  await expect(update).toBeEnabled()
+  await page.getByLabel('Class name', { exact: true }).fill('Biology class')
+  await expect(update).toBeDisabled()
+  await page.getByLabel('Teacher email').fill('second@example.invalid')
+  await page.getByRole('button', { name: 'Add teacher' }).click()
+  await expect(page.getByRole('button', { name: 'Remove teacher: Morgan' }).locator('svg')).toBeVisible()
+  const panels = await page.locator('section[aria-labelledby^=manage-]').evaluateAll(nodes =>
+    nodes.map(el => ({ top: el.getBoundingClientRect().top, height: el.clientHeight })))
+  expect(panels).toHaveLength(2)
+  expect(panels[0]).toEqual(panels[1])
+})
+
+test('teacher creation notes dismiss independently', async ({context, page}) => {
+  await seed(context, page, true)
+  await context.route('**/rest/v1/classes?*', route => route.fulfill({
+    json: { id: 'class-1', name: 'Biology class', created_at: '2026-01-01' },
+  }))
+  await page.goto('/teacher/classes/class-1/assign')
+  await page.locator('.selection').getByRole('link', { name: 'Generate' }).click()
+  await page.getByLabel('Dismiss assignment note').click()
+  await expect(page.getByText('This set will be assigned', { exact: false })).toHaveCount(0)
+  await page.getByLabel('Dismiss AI provider note').click()
+  await expect(page.getByText('Prompts and files are sent', { exact: false })).toHaveCount(0)
+})
+
+test('teacher class code requests wait for owner approval', async ({ context, page }) => {
+  await seed(context, page, true)
+  let requested = ''
+  let approved = false
+  await context.route('**/rest/v1/rpc/request_teacher_access', route => {
+    requested = route.request().postDataJSON().requested_code
+    return route.fulfill({ json: 'pending' })
+  })
+  await context.route('**/rest/v1/rpc/review_teacher_requests', route => {
+    const body = route.request().postDataJSON()
+    approved = body.approve && body.applicant === 'teacher-2'
+    return route.fulfill({ json: approved ? [] : [{ user_id: 'teacher-2', email: 'teacher@example.invalid' }] })
+  })
+  await page.goto('/classes')
+  await expect(page.locator('.library-card').filter({ hasText: 'Biology class' })).toHaveCSS('padding', '16px')
+  await page.getByRole('button', { name: 'Join class', exact: true }).click()
+  await page.getByRole('dialog').locator('input').fill('fae3a-9b8c7')
+  await page.getByRole('button', { name: 'Request access' }).click()
+  await expect(page.getByRole('dialog')).toContainText('Request sent')
+  expect(requested).toBe('FAE3A9B8C7')
+  await page.keyboard.press('Escape')
+  await page.goto('/teacher')
+  await expect(page.getByRole('button', { name: 'Join class', exact: true })).toHaveCount(0)
+  await page.getByRole('link', { name: 'Manage', exact: true }).click()
+  await expect(page.getByText('teacher@example.invalid')).toBeVisible()
+  await page.getByRole('button', { name: 'Approve' }).click()
+  await expect(page.getByText('Teacher added.')).toBeVisible()
+  expect(approved).toBe(true)
 })

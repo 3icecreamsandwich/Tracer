@@ -140,6 +140,14 @@ function repairMathTextSegment(source: string) {
     looksLikeLatex(content) ? `$${content}$` : match
   )
 
+  // Never insert implicit dollars inside explicit TeX delimiters. Some
+  // generated equations have a doubled dollar on just one side.
+  const asymmetric = /^(\s*)([$]{1,2})([^$\n]+)([$]{1,2})(\s*)$/.exec(source)
+  if (asymmetric && asymmetric[2] !== asymmetric[4] && looksLikeLatex(asymmetric[3]!)) {
+    return `${asymmetric[1]}$$${asymmetric[3]}$$${asymmetric[5]}`
+  }
+  if (/\$\$|\\[([]|\\begin\{/.test(source)) return source
+
   // A recurring malformed model response leaves "$\" at the end of the term
   // and begins its definition with the actual LaTeX command.
   let repaired = source.replace(/\s+\$\\\s*$/, '')
@@ -201,6 +209,7 @@ function repairMathOutsideInlineCode(line: string) {
 }
 
 export function repairStudyMathMarkdown(source: string) {
+  let displayClose: string | null = null
   let fenceMarker: '`' | '~' | null = null
 
   return source
@@ -213,7 +222,20 @@ export function repairStudyMathMarkdown(source: string) {
         else if (fenceMarker === marker) fenceMarker = null
         return line
       }
-      return fenceMarker === null ? repairMathOutsideInlineCode(line) : line
+      if (fenceMarker !== null) return line
+      if (displayClose) {
+        if (findDelimiterEnd(line, displayClose, 0) >= 0) displayClose = null
+        return line
+      }
+      const repaired = repairMathOutsideInlineCode(line)
+      const opening = /^\s*(\$\$|\\{1,2}\[|\\begin\{[^}]+\})/.exec(repaired)
+      if (opening) {
+        const close = opening[1]!.replace('[', ']').replace('begin{', 'end{')
+        if (findDelimiterEnd(repaired, close, opening[0].length) < 0) {
+          displayClose = close
+        }
+      }
+      return repaired
     })
     .join('\n')
 }
@@ -271,6 +293,9 @@ function renderMath(source: string, displayMode: boolean) {
     strict: 'ignore' as const,
     trust: false,
     maxExpand: 10_000
+  }
+  if (displayMode && /^\$[^$]+\$$/.test(source.trim())) {
+    source = source.trim().slice(1, -1)
   }
   const repaired = repairLatexSyntax(source)
   const candidates = repaired === source.trim() ? [source] : [source, repaired]
@@ -376,7 +401,9 @@ markdown.block.ruler.before('fence', 'math_block', (state, startLine, endLine, s
   }
 
   const firstContent = line.slice(marker.length)
-  const sameLineEnd = firstContent.indexOf(close)
+  const sameLineEnd = findDelimiterEnd(firstContent, close, 0)
+  // Let the inline rule keep any prose following the closing marker.
+  if (sameLineEnd >= 0 && firstContent.slice(sameLineEnd + close.length).trim()) return false
   if (sameLineEnd >= 0 && firstContent.slice(0, sameLineEnd).trim()) {
     if (!silent) {
       const token = state.push('math_block', 'math', 0)
@@ -396,7 +423,8 @@ markdown.block.ruler.before('fence', 'math_block', (state, startLine, endLine, s
     const lineStart = state.bMarks[nextLine] + state.tShift[nextLine]
     const lineMax = state.eMarks[nextLine]
     const next = state.src.slice(lineStart, lineMax)
-    const closeIndex = next.indexOf(close)
+    const closeIndex = findDelimiterEnd(next, close, 0)
+    if (closeIndex >= 0 && next.slice(closeIndex + close.length).trim()) return false
     if (closeIndex >= 0) {
       const beforeClose = next.slice(0, closeIndex)
       if (beforeClose.trim()) content.push(beforeClose)

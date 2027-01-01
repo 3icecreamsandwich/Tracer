@@ -19,19 +19,21 @@
       <div v-if="mobileMenuOpen" id="mobile-navigation" ref="mobileMenu" class="mobile-menu fixed inset-x-4 z-30 rounded-xl bg-muted p-3">
         <AppSidebar mobile class="w-full" @navigate="closeMobileMenu" />
       </div>
-      <nav class="mobile-bottom-nav fixed inset-x-0 bottom-0 z-30 justify-between pointer-events-none" aria-label="Mobile navigation">
-        <span aria-hidden="true" class="mobile-nav-spacer" />
+      <nav :class="{ 'study-dock': dockStudyModes }" class="mobile-bottom-nav fixed inset-x-0 bottom-0 z-30 justify-between pointer-events-none" aria-label="Mobile navigation">
+        <span v-if="!dockStudyModes" aria-hidden="true" class="mobile-nav-spacer" />
         <span ref="mobileMenuToggle">
           <AppButton color="secondary" class="mobile-nav-button" :aria-expanded="mobileMenuOpen" :aria-controls="mobileMenuOpen ? 'mobile-navigation' : undefined" :aria-label="t('nav.openNavigation')" @click="toggleMobileMenu">
             <component :is="mobileMenuOpen ? X : Menu" :size="20" aria-hidden="true" />
           </AppButton>
         </span>
-        <AppButton color="secondary" class="mobile-nav-button" aria-label="Chat unavailable" :class="{ invisible: chatAvailable }" disabled>
+        <div v-if="dockStudyModes" id="mobile-study-modes" />
+        <div v-if="dockStudyModes && chatAvailable" id="mobile-study-assistant" />
+        <AppButton v-else color="secondary" class="mobile-nav-button" aria-label="Chat unavailable" :class="{ invisible: chatAvailable }" disabled>
           <MessageSquare :size="20" aria-hidden="true" />
         </AppButton>
       </nav>
     </template>
-    <LazyFloatingPageChat v-if="!hideFloatingChat" />
+    <LazyFloatingPageChat v-if="!hideFloatingChat" :docked="dockStudyModes && chatAvailable" />
   </div>
 </template>
 
@@ -98,6 +100,11 @@
  )
 
  const isSetViewer = computed(() => /^\/(?:set|public-sets)\/[^/]+\/?$/.test(route.path) && !isStudyRoute.value)
+ const phone = window.matchMedia('(max-width: 767px)')
+ const isPhone = ref(phone.matches)
+ const syncPhone = () => { isPhone.value = phone.matches }
+ const dockStudyModes = computed(() => isPhone.value && isSetViewer.value && !hideNavbar.value)
+ provide('dockStudyModes', dockStudyModes)
  const isStudyRoute = computed(() => /^\/set\/.+-(flashcards|learn|match|test|chat)\/?$/.test(route.path))
 
  function onGlobalKeydown(event: KeyboardEvent) {
@@ -156,6 +163,7 @@
 
  let stopStudyTracking: (() => void) | undefined
  onMounted(() => {
+   phone.addEventListener('change', syncPhone)
    releaseOrphanedScrollLock()
    removeNavigationErrorHandler = router.onError((error, to) => {
      if (!/^\/create\/(basic|generate|synthesize)\/?$/.test(to.path)) return
@@ -177,6 +185,7 @@
  })
 
  onBeforeUnmount(() => {
+   phone.removeEventListener('change', syncPhone)
    stopStudyTracking?.()
    removeNavigationErrorHandler?.()
    removeNavigationSuccessHandler?.()
@@ -234,5 +243,39 @@
   background: var(--tracer-button-secondary);
   color: var(--ui-text);
   box-shadow: none;
+}
+.mobile-bottom-nav.study-dock {
+  inset-inline: 8px;
+  bottom: calc(10px + env(safe-area-inset-bottom));
+  margin: 0 auto;
+  max-width: 480px;
+  padding: 6px;
+  align-items: center;
+  gap: 6px;
+  background: var(--ui-bg);
+  border: 1px solid var(--ui-border);
+  border-radius: 20px;
+  box-shadow: 0 4px 20px #0002;
+  pointer-events: auto;
+}
+#mobile-study-modes { flex: 1; min-width: 0; }
+.study-dock .mobile-nav-button,
+.study-dock :deep(.tracer-chat-control) {
+  position: static;
+  width: 44px;
+  min-width: 44px;
+  height: 44px;
+  min-height: 44px;
+  padding: 0;
+  background: var(--ui-bg-muted);
+}
+@media (max-width: 767px) {
+  .set-shell .workspace-with-nav { padding-bottom: calc(88px + env(safe-area-inset-bottom)); }
+  .set-shell .mobile-menu { bottom: calc(78px + env(safe-area-inset-bottom)); }
+  .set-shell :deep(.tracer-chat-panel) { bottom: calc(78px + env(safe-area-inset-bottom)); }
+}
+@media (max-width: 359px) {
+  .mobile-bottom-nav.study-dock { inset-inline: 3px; padding: 3px; gap: 3px; }
+  .study-dock .mobile-nav-button, .study-dock :deep(.tracer-chat-control) { width: 40px; min-width: 40px; }
 }
 </style>

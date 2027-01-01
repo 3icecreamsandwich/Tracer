@@ -7,7 +7,7 @@ const key = 'tracer:smart-review-cards:tracer:/:study:web-preview:demo'
 
 async function enable(page: Page) {
   await page.getByRole('button', { name: 'Flashcard settings', exact: true }).click()
-  await page.getByRole('menuitemcheckbox', { name: 'Smart Review', exact: true }).click()
+  await page.getByRole('menuitemcheckbox', { name: 'Spaced repetition', exact: true }).click()
   await expect(page.getByRole('button', { name: 'All (2)', exact: true })).toBeVisible()
 }
 
@@ -73,7 +73,7 @@ for (const [view, path] of [
     await expect(page.getByRole('heading', { name: 'Results', exact: true })).toBeVisible()
     // The displayed countdown refreshes on the viewer's 30-second clock.
     await page.clock.fastForward(30_000)
-    await expect(page.getByText(/Nothing ready · Next in 10 min/)).toBeVisible()
+    await expect(page.getByText(/Nothing ready · Next/)).toHaveCount(0)
     await page.clock.fastForward(11 * MINUTE)
     await expect(page.getByRole('button', { name: 'Ready now (2)', exact: true })).toBeVisible()
     await page.getByRole('button', { name: 'Ready now (2)', exact: true }).click()
@@ -106,7 +106,7 @@ for (const [view, path] of [
     expect(saved['t-2'].repetitions).toBe(0)
   })
 
-  test(`${view}: leaves scheduling history untouched while Smart Review is off`, async ({ page }) => {
+  test(`${view}: leaves scheduling history untouched while Spaced repetition is off`, async ({ page }) => {
     await page.goto(path)
     await page.getByRole('button', { name: 'Got it', exact: true }).click()
     await expect(page.getByRole('button', { name: 'Term Term 2', exact: true })).toBeVisible()

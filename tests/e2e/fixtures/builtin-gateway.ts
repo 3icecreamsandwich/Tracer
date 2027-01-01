@@ -23,18 +23,14 @@ const nativeFetch=globalThis.fetch
 // Only fixture-owned fake credentials may reach these deterministic transports.
 globalThis.fetch=(async(input:any,init?:RequestInit)=>{
  const url=new URL(input instanceof Request?input.url:String(input))
- if(['api.groq.com','ollama.com'].includes(url.hostname)) {
+ if(['api.groq.com','integrate.api.nvidia.com'].includes(url.hostname)) {
   const headers=new Headers(init?.headers)
   if(!headers.get('authorization')?.includes('fixture-')) throw new Error('Only fixture credentials are allowed')
   const body=JSON.parse(String(init?.body||'{}'))
   if(url.hostname==='api.groq.com' && ['recover','partial'].includes(scenario))return Response.json({error:{message:'exhausted'}},{status:429,headers:{'retry-after':'60'}})
   const text=answer(body)
-  if(url.hostname==='ollama.com') {
-   const chunk={model:'nemotron-3-nano:30b',created_at:'2026-01-01T00:00:00Z',message:{role:'assistant',content:text},done:scenario!=='partial',done_reason:'stop',prompt_eval_count:1,eval_count:2}
-   return body.stream?new Response(JSON.stringify(chunk)+'\n'+(scenario==='partial'?JSON.stringify({error:'interrupted'})+'\n':''),{headers:{'content-type':'application/json'}}):Response.json(chunk)
-  }
   if(!body.stream)return Response.json({id:'fixture',created:0,model:body.model,choices:[{index:0,message:{role:'assistant',content:text},finish_reason:'stop'}]})
-  return new Response(`data: ${JSON.stringify({id:'fixture',created:0,model:body.model,choices:[{index:0,delta:{content:text},finish_reason:null}]})}\n\ndata: ${JSON.stringify({id:'fixture',created:0,model:body.model,choices:[{index:0,delta:{},finish_reason:'stop'}]})}\n\ndata: [DONE]\n\n`,{headers:{'content-type':'text/event-stream'}})
+  return new Response(`data: ${JSON.stringify({id:'fixture',created:0,model:body.model,choices:[{index:0,delta:{content:text},finish_reason:null}]})}\n\ndata: ${JSON.stringify(scenario==='partial'?{error:{message:'interrupted'}}:{id:'fixture',created:0,model:body.model,choices:[{index:0,delta:{},finish_reason:'stop'}]})}\n\ndata: [DONE]\n\n`,{headers:{'content-type':'text/event-stream'}})
  }
  return nativeFetch(input,init)
 }) as typeof fetch
@@ -59,8 +55,8 @@ process.env.NUXT_SUPABASE_URL='http://127.0.0.1:3203'
 process.env.NUXT_SUPABASE_PUBLISHABLE_KEY='fixture-publishable'
 process.env.SUPABASE_SERVICE_ROLE_KEY='fixture-service-role'
 process.env.BUILTIN_AI_ENABLED='1';process.env.BUILTIN_AI_COHORT=owner
-for(const key of Object.keys(process.env))if(/^(GROQ_KEY_|OLLAMA_CLOUD_KEY_|OPENROUTER_KEY_|GEMINI_KEY_|CLOUDFLARE_WORKERS_KEY_)/.test(key))delete process.env[key]
-process.env.GROQ_KEY_0='fixture-groq';process.env.OLLAMA_CLOUD_KEY_0='fixture-ollama'
-process.env.BUILTIN_AI_CAPACITY=JSON.stringify(['groq','ollama'].map(provider=>({provider,freeVerified:true,verifiedUntil:'2099-01-01T00:00:00Z',rpm:1000,rpd:10000,tpm:1000000,tpd:10000000,context:100000,concurrency:10})))
+for(const key of Object.keys(process.env))if(/^(GROQ_KEY_|NVIDIA_NIM_KEY|OPENROUTER_KEY_|GEMINI_KEY_|CLOUDFLARE_WORKERS_KEY_)/.test(key))delete process.env[key]
+process.env.GROQ_KEY_0='fixture-groq';process.env.NVIDIA_NIM_KEY='fixture-nim'
+process.env.BUILTIN_AI_CAPACITY=JSON.stringify(['groq','nim'].map(provider=>({provider,freeVerified:true,verifiedUntil:'2099-01-01T00:00:00Z',rpm:1000,rpd:10000,tpm:1000000,tpd:10000000,context:100000,concurrency:10})))
 await import('../../../.output/server/index.mjs')
 console.log('Local built-in AI integration gateway ready; no live provider calls.')

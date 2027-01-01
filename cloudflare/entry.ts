@@ -39,6 +39,10 @@ export default {
     response = new Response(response.body, response)
     response.headers.set('X-Robots-Tag', 'noindex, nofollow')
     applySecurityHeaders(response.headers, env)
+    // Only the bundled OCR worker needs WebAssembly compilation.
+    if (/^\/_nuxt\/worker\.min\.[\w-]+\.js$/.test(url.pathname) && response.ok) {
+      response.headers.set('Content-Security-Policy', "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self'; frame-ancestors 'none'")
+    }
     response.headers.set('X-Tracer-Commit', env.TRACER_BUILD_SHA || 'unknown')
     if (api) response.headers.set('Cache-Control', 'private, no-store')
     else if (url.pathname.startsWith('/_nuxt/') && response.ok) response.headers.set('Cache-Control', 'public, max-age=31536000, immutable')

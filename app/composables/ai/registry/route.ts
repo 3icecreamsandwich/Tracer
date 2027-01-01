@@ -26,6 +26,7 @@ function shouldTryFallback(error: unknown): boolean {
     return ['missing_credential', 'missing_provider_config', 'unknown_model', 'unknown_provider'].includes(error.code)
   }
   if (error instanceof Error && error.name === 'AbortError') return false
+  if (error instanceof Error && error.name === 'TimeoutError') return true
   const status = errorStatus(error)
   if (status !== null) return [401, 403, 404, 408, 429].includes(status) || status >= 500
   if (error instanceof EmptyAiResponseError || error instanceof InterruptedAiResponseError || isNetworkTransportError(error)) return true
@@ -37,7 +38,12 @@ function shouldTryFallback(error: unknown): boolean {
 function abortable<T>(operation: PromiseLike<T>, signal: AbortSignal): Promise<T> {
   return new Promise((resolve, reject) => {
     const abort = () => reject(signal.reason ?? new DOMException('Request cancelled', 'AbortError'))
-    if (signal.aborted) { abort(); return }
+    // The operation has already started and can reject even on early cancellation.
+    if (signal.aborted) {
+      void Promise.resolve(operation).catch(() => {})
+      abort()
+      return
+    }
     signal.addEventListener('abort', abort, { once: true })
     Promise.resolve(operation).then(resolve, reject).finally(() => signal.removeEventListener('abort', abort))
   })
@@ -46,7 +52,9 @@ function abortable<T>(operation: PromiseLike<T>, signal: AbortSignal): Promise<T
 export function createRoutedModel(
   modelIds: readonly string[],
   resolve: (id: string) => Promise<LanguageModelV4>,
-  timeouts = { totalMs: 180_000, firstTextMs: 45_000, idleMs: 45_000 },
+  timeouts: { totalMs: number; firstTextMs: number; idleMs: number; generationMs?: number; fallbackAfterMs?: number } = {
+    totalMs: 180_000, firstTextMs: 60_000, idleMs: 45_000, generationMs: 60_000, fallbackAfterMs: 40_000,
+  },
 ): LanguageModelV4 {
   const route = [...new Set(modelIds.map(id => id.trim()).filter(Boolean))]
   if (!route.length) throw new AiRegistryError('invalid_model_id', 'At least one AI model is required.')
@@ -62,8 +70,12 @@ export function createRoutedModel(
       for (let index = 0; index < route.length; index++) {
         try {
           signal.throwIfAborted()
-          const model = await abortable(resolve(route[index]!), signal)
-          const result = await abortable(model.doGenerate({ ...options, abortSignal: signal }), signal)
+          // Reserve time for another model when a non-streaming request stalls.
+          const attempt = index < route.length - 1 && timeouts.generationMs
+            ? AbortSignal.any([signal, AbortSignal.timeout(timeouts.generationMs)])
+            : signal
+          const model = await abortable(resolve(route[index]!), attempt)
+          const result = await abortable(model.doGenerate({ ...options, abortSignal: attempt }), attempt)
           assertNotFiltered(result.finishReason.unified)
           if ((result.finishReason.unified === 'error' || result.finishReason.raw === 'error')) throw new InterruptedAiResponseError()
           if (!result.content.some(part => (part.type === 'text' && part.text.trim()) || part.type === 'tool-call')) {
@@ -84,9 +96,11 @@ export function createRoutedModel(
         async pull(controller) {
           try {
             const next = await iterator.next()
+            if (cancelled.signal.aborted) return
             if (next.done) controller.close()
             else controller.enqueue(next.value)
           } catch (error) {
+            if (cancelled.signal.aborted) return
             controller.enqueue({ type: 'error', error })
             controller.close()
           }
@@ -108,7 +122,9 @@ export function createRoutedModel(
       let finished = false
       const pending: LanguageModelV4StreamPart[] = []
       // Reasoning/metadata chunks must not keep an answerless request alive forever.
-      const firstText = AbortSignal.timeout(timeouts.firstTextMs)
+      const firstText = AbortSignal.timeout(index < route.length - 1
+        ? timeouts.fallbackAfterMs ?? timeouts.firstTextMs
+        : timeouts.firstTextMs)
       try {
         signal.throwIfAborted()
         const model = await abortable(resolve(route[index]!), AbortSignal.any([attemptSignal, firstText]))

@@ -15,7 +15,6 @@ import {
   createSetsRepo,
   createStudyGuidesRepo,
   createProfileRepo,
-  createSettingsRepo,
   useTracerDb,
 } from "~/composables/db"
 import {
@@ -83,10 +82,7 @@ async function load() {
   error.value = ""
   try {
     const db = await useTracerDb()
-    const [profile, settings] = await Promise.all([
-      createProfileRepo(db).get(),
-      createSettingsRepo(db).get(),
-    ])
+    const profile = await createProfileRepo(db).get()
     if (!profile) {
       markLocked()
       await router.replace("/first-run")
@@ -102,14 +98,17 @@ async function load() {
       })
       .catch(() => {})
     const setsRepo = createSetsRepo(db)
-    const assignedSetVersionIds =
-      await listClassroomAssignmentSetVersionIds().catch(() => [])
-    if (assignedSetVersionIds.length)
-      await setsRepo.hideManyFromLibrary(assignedSetVersionIds)
-    const [sets, guides] = await Promise.all([
+    const [visibleSets, guides, assignmentIds] = await Promise.all([
       setsRepo.list(),
       createStudyGuidesRepo(db).listSummaries(),
+      listClassroomAssignmentSetVersionIds().catch(() => []),
     ])
+    // Only visible assignments need a detail read and a persistent change.
+    const assigned = new Set(assignmentIds)
+    const toHide = visibleSets.filter((set) => assigned.has(set.id))
+    if (toHide.length)
+      await setsRepo.hideManyFromLibrary(toHide.map((set) => set.id))
+    const sets = visibleSets.filter((set) => !assigned.has(set.id))
     const setsById = new Map(sets.map((set) => [set.id, set]))
     const libraryItems = sets.map(toHomeDashboardSetItem)
     for (const guide of guides) {
@@ -268,7 +267,7 @@ const metrics = computed<
 })
 onMounted(() => {
   void load()
-  void listPublishedSets("", [])
+  void listPublishedSets("", [], undefined, 4)
     .then(({ items }) => {
       publicSets.value = items.slice(0, 4)
     })
@@ -291,7 +290,7 @@ onMounted(() => {
       <div
         v-for="(pair, index) in metrics"
         :key="index"
-        class="metric-panel flex min-w-0 items-center rounded-md bg-muted px-5.5 py-4.5 max-[767px]:p-3"
+        class="metric-panel flex min-w-0 items-center rounded-md bg-muted px-4 py-3 max-[767px]:p-2.5"
       >
         <div
           v-for="metric in pair"

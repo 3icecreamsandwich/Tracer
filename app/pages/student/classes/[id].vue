@@ -19,9 +19,7 @@
         <section class="mt-9" aria-labelledby="recent-sets-title">
           <h2 id="recent-sets-title" class="text-3xl font-semibold">{{ t('classroom.recentSets') }}</h2>
 
-          <p v-if="assignments.length === 0" class="mt-5 py-2 text-sm text-muted">
-            {{ t('classroom.noRecentSets') }}
-          </p>
+          <SectionEmpty v-if="!assignments.length" kind="materials" :description="t('classroom.noRecentSets')" />
           <ul v-else class="mt-6 space-y-3">
             <li v-for="assignment in assignments" :key="assignment.id">
               <article class="flex min-h-[88px] flex-wrap items-center gap-5 tracer-panel p-4">
@@ -34,11 +32,11 @@
 
                   <span class="min-w-0 flex-1">
                     <span class="block truncate font-semibold">{{ assignment.title }}</span>
-                    <span class="mt-1 block truncate text-sm text-slate-600 dark:text-slate-300">
+                    <span class="mt-1 block truncate font-normal text-sm text-slate-600 dark:text-slate-300">
                       {{ assignment.kind === 'study-guide' ? t('home.studyGuide') : t('classroom.cardCount', { count: assignment.cardCount }) }}
                       <span aria-hidden="true"> · </span>{{ formatAssignedDate(assignment.createdAt) }}
                     </span>
-                    <span v-if="assignment.description" class="mt-1 block truncate text-sm text-slate-500 dark:text-slate-400">{{ assignment.description }}</span>
+                    <span v-if="assignment.description" class="mt-1 block truncate font-normal text-sm text-slate-500 dark:text-slate-400">{{ assignment.description }}</span>
                   </span>
                 </AppButton>
                 <div v-if="assignment.kind === 'set'" class="flex flex-wrap gap-2">

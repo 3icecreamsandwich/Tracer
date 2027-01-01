@@ -27,7 +27,7 @@ for (const width of [390, 1280]) {
       } else {
         await page.getByRole('button', { name: 'Flashcard settings', exact: true }).click()
       }
-      await page.getByRole('menuitemcheckbox', { name: 'Smart Review', exact: true }).click()
+      await page.getByRole('menuitemcheckbox', { name: 'Spaced repetition', exact: true }).click()
       const group = page.getByRole('group', { name: 'Rate your recall', exact: true })
       await expect(group).toBeVisible()
       await expect(group.getByRole('button')).toHaveCount(5)

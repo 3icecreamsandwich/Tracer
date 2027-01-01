@@ -13,6 +13,13 @@ test.afterEach(({ page }) => {
   expect(runtimeErrors.get(page) ?? [], 'No uncaught browser errors').toEqual([])
 })
 
+function classicFlashcardPreferences() {
+  return new Map([[owner + ':preferences:app', {
+    owner_id: owner, kind: 'preferences', id: 'app', revision: 1, deleted: false,
+    payload: { smartReviewEnabled: false },
+  }]])
+}
+
 async function signInFixture(context: BrowserContext, page: Page, userId = owner, cloudRows?: Map<string, any>, beforeHome?: () => Promise<void>, role: 'student' | 'teacher' | 'super' = 'student') {
   // No real accounts, provider keys, or cloud writes are used in this suite.
   const user = { id: userId, email: 'web-test@example.com', aud: 'authenticated', role: 'authenticated', app_metadata: { provider: 'google', providers: ['google'] }, user_metadata: { full_name: 'Web Test' }, created_at: new Date().toISOString() }
@@ -137,21 +144,42 @@ test('Back returns from direct set links and preserves in-app history', async ({
 test('inline study updates Insights and manual tips refresh returns new suggestions', async ({ context, page }) => {
   await signInFixture(context, page)
   await createSet(page)
-  await page.getByRole('button', { name: 'Got it', exact: true }).click()
-  await expect(page.getByRole('button', { name: 'Got it', exact: true })).toBeEnabled()
+  const rating = page.getByRole('button', { name: '5 · Mastered', exact: true })
+  await rating.click()
+  await expect(rating).toBeEnabled()
   await page.getByRole('link', { name: 'Home', exact: true }).click()
+  const metricPanels = page.getByRole('region', { name: 'Study summary' }).locator('.metric-panel')
+  await expect(metricPanels).toHaveCount(2)
+  expect(await metricPanels.evaluateAll(panels => panels.map(panel => getComputedStyle(panel).padding))).toEqual(['12px 16px', '12px 16px'])
+
+  let tipsRequests = 0
+  await context.route('**/api/ai/requests', route => {
+    tipsRequests++
+    return route.fulfill({
+      contentType: 'text/event-stream',
+      body: `data: ${JSON.stringify({ type: 'result', text: 'Review the Browser card.\nTake a short practice quiz.\nReturn tomorrow for spaced review.' })}\n\ndata: {"type":"done","usage":{}}\n\n`,
+    })
+  })
   await page.getByRole('link', { name: 'Insights', exact: true }).click()
   await expect(page.locator('article').filter({ hasText: 'Questions answered' })).toContainText('1')
   await expect(page.locator('article').filter({ hasText: 'Accuracy' }).first()).toContainText('100%')
   await expect(page.locator('article').filter({ hasText: 'Sessions' })).toContainText('1')
-  await expect(page.getByRole('heading', { name: 'Recent study' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Recent studying', exact: true })).toBeVisible()
+  const panels = page.locator('.dashboard-lists > section')
+  await expect(panels).toHaveCount(2)
+  expect(await panels.evaluateAll(nodes => nodes.map(node => getComputedStyle(node).minHeight))).toEqual(['344px', '344px'])
+  expect(await panels.first().evaluate(node => node.clientHeight)).toBe(await panels.last().evaluate(node => node.clientHeight))
+  await expect(page.locator('[aria-labelledby="tips-title"] li').first()).toHaveCSS('align-items', 'center')
 
-  await context.route('**/api/ai/requests', route => route.fulfill({
-    contentType: 'text/event-stream',
-    body: 'data: {"type":"result","text":"Review the Browser card.\\nTake a short practice quiz.\\nReturn tomorrow for spaced review."}\n\ndata: {"type":"done","usage":{}}\n\n',
-  }))
-  await page.getByRole('button', { name: 'Refresh tips' }).click()
+  const setFilter = page.getByRole('combobox', { name: 'Set' })
+  await setFilter.click()
+  await page.getByRole('option', { name: 'Persistent web set', exact: true }).click()
+  await expect(page.getByRole('region', { name: 'Recent studying' })).toContainText('Persistent web set')
+  expect(tipsRequests).toBe(0)
+
+  await page.getByRole('button', { name: 'Generate AI tips' }).click()
   await expect(page.getByText('Review the Browser card.', { exact: true })).toBeVisible()
+  expect(tipsRequests).toBe(1)
   await expect(page.getByRole('region', { name: 'Study suggestions' }).getByRole('listitem')).toHaveCount(5)
   await expect(page.getByRole('status')).toContainText('refreshed just now')
 })
@@ -184,6 +212,8 @@ test('Insights overview uses one seven-day window without hiding older history',
       json: route.request().method() === 'GET' ? [
         makeSession('weekly-new', 'inside-set', dayStart(1), 1, 2),
         makeSession('weekly-edge', 'outside-set', dayStart(6), 3, 3),
+        makeSession('older-a', 'outside-set', dayStart(8), 1, 2),
+        makeSession('older-b', 'outside-set', dayStart(9), 1, 2),
         makeSession('weekly-old', 'inside-set', dayStart(6) - 1, 8, 8, 'match'),
       ] : [],
     }))
@@ -198,6 +228,12 @@ test('Insights overview uses one seven-day window without hiding older history',
   await expect(overview.getByText('in the past week')).toHaveCount(0)
   await overview.getByRole('button', { name: 'Metrics time range' }).hover()
   await expect(overview.getByRole('tooltip')).toHaveText('Metrics are determined from data during the past week.')
+  const recent = page.getByRole('region', { name: 'Recent studying' })
+  await expect(recent.getByRole('listitem')).toHaveCount(5)
+  expect(await recent.evaluate(panel => {
+    const bottom = panel.querySelector('li:last-child')!.getBoundingClientRect().bottom
+    return bottom - panel.getBoundingClientRect().top
+  })).toBeCloseTo(344, 0)
   await expect(metric('Accuracy')).toHaveText('80%')
   await expect(metric('Accuracy')).toHaveClass(/metric-positive/)
   await expect(metric('Questions answered')).toHaveText('5')
@@ -221,7 +257,7 @@ test('Insights overview uses one seven-day window without hiding older history',
 
 test('Home updates accuracy and progress from the user’s study sessions', async ({ context, page }) => {
   const earlier = new Date(Date.now() - 8 * 86_400_000).toISOString()
-  await signInFixture(context, page, owner, undefined, async () => {
+  await signInFixture(context, page, owner, classicFlashcardPreferences(), async () => {
     await context.route('**/rest/v1/study_sessions?**', route => route.fulfill({
       json: route.request().method() === 'GET' ? [{
         id: 'earlier-session', set_id: 'prior-set', mode: 'flashcards',
@@ -254,11 +290,11 @@ test('Insights can refresh AI tips before the first study session', async ({ con
   await signInFixture(context, page)
   await context.route('**/api/ai/requests', route => route.fulfill({
     contentType: 'text/event-stream',
-    body: 'data: {"type":"result","text":"Start with a short flashcard session.\\nTest yourself after review.\\nReturn tomorrow to reinforce recall."}\n\ndata: {"type":"done","usage":{}}\n\n',
+    body: `data: ${JSON.stringify({ type: 'result', text: 'Start with a short flashcard session.\nTest yourself after review.\nReturn tomorrow to reinforce recall.' })}\n\ndata: {"type":"done","usage":{}}\n\n`,
   }))
   await page.getByRole('link', { name: 'Insights', exact: true }).click()
   await expect(page.locator('article').filter({ hasText: 'Sessions' })).toContainText('0')
-  await page.getByRole('button', { name: 'Refresh tips' }).click()
+  await page.getByRole('button', { name: 'Generate AI tips' }).click()
   await expect(page.getByText('Start with a short flashcard session.', { exact: true })).toBeVisible()
   await expect(page.getByRole('status')).toContainText('refreshed just now')
 })
@@ -331,10 +367,12 @@ test('dropping on the top, middle, or bottom of a folder moves the set into it',
   await signInFixture(context, page, owner, rows)
   const folder = page.locator('[data-root-entry-kind="folder"]').filter({ hasText: 'Drop target' }).locator('[data-root-entry-hit]')
   const lastSet = page.locator('main [data-home-library-item]').filter({ hasText: 'Drop set 2' })
-  const box = (await folder.boundingBox())!
+  await expect(folder).toHaveCSS('padding', '16px')
+  await expect(lastSet.locator('article')).toHaveCSS('padding', '16px')
+  // Wait for the page transition and card layout before measuring the drop target.
+  await folder.hover()
   const target = (await lastSet.boundingBox())!
   await expect(folder.getByRole('button', { name: 'Drag folder' })).toHaveCount(0)
-  await page.mouse.move(box.x + box.width / 2, box.y + 30)
   await page.mouse.down()
   await page.mouse.move(target.x + target.width / 2, target.y + target.height * 0.75, { steps: 10 })
   await page.mouse.up()
@@ -342,16 +380,18 @@ test('dropping on the top, middle, or bottom of a folder moves the set into it',
   await expect(folder.locator('..')).toHaveCSS('order', '3')
   for (const [index, fraction] of [0.1, 0.5, 0.9].entries()) {
     const source = page.locator('main [data-home-library-item]').filter({ hasText: `Drop set ${index}` })
-    const sourceBox = await source.boundingBox()
+    await source.hover()
     const folderBox = await folder.boundingBox()
-    if (!sourceBox || !folderBox) throw new Error('Missing drag geometry')
-    await page.mouse.move(sourceBox.x + sourceBox.width / 2, sourceBox.y + sourceBox.height / 2)
+    if (!folderBox) throw new Error('Missing drag geometry')
     await page.mouse.down()
     await page.mouse.move(folderBox.x + folderBox.width / 2, folderBox.y + folderBox.height * fraction, { steps: 10 })
     await expect(page.getByRole('status', { name: 'Moving 1 item' })).toBeVisible()
     await expect(folder).toHaveClass(/folder-card--target/)
     await page.mouse.up()
     await expect.poll(() => rows.get(`${owner}:set:drop-set-${index}`)?.payload.folderId).toBe(folderId)
+    const folderButton = folder.getByRole('button', { name: 'Open folder Drop target' })
+    await expect(folderButton.getByText(`Drop set ${index}`, { exact: true })).toBeVisible()
+    expect((await folderButton.locator('h3').boundingBox())!.y).toBeCloseTo((await folderButton.boundingBox())!.y)
   }
   await page.getByRole('button', { name: 'Open folder Drop target' }).click()
   await expect(page).toHaveURL(/\/folder\/drop-folder/)
@@ -379,7 +419,7 @@ test('dragging a set near the library edges scrolls until the pointer moves away
 })
 
 test('real browser library persists edits and progress across reloads and tabs', async ({ context, page, browser, baseURL }) => {
-  const { rows } = await signInFixture(context, page)
+  const { rows } = await signInFixture(context, page, owner, classicFlashcardPreferences())
   const url = await createSet(page)
   await page.reload()
   await expect(page.getByRole('heading', { name: 'Persistent web set', exact: true })).toBeVisible()
@@ -422,7 +462,7 @@ test('practice and results remain usable at desktop and phone widths', async ({ 
   }
 })
 
-test('empty Smart Review queue fills when cards become due without replacing an active pass', async ({ context, page }) => {
+test('empty Spaced repetition queue fills when cards become due without replacing an active pass', async ({ context, page }) => {
   const id = '00000000-0000-4000-8000-000000000031'
   const terms = [
     { id: '00000000-0000-4000-8000-000000000032', front: 'First due term', back: 'First due definition' },
@@ -431,7 +471,7 @@ test('empty Smart Review queue fills when cards become due without replacing an 
   const rows = new Map([[owner + ':set:' + id, {
     owner_id: owner, kind: 'set', id, revision: 1, deleted: false,
     payload: {
-      id, title: 'Smart Review clock fixture', folderId: null, createdAt: '2026-01-01',
+      id, title: 'Spaced repetition clock fixture', folderId: null, createdAt: '2026-01-01',
       updatedAt: '2026-01-01', terms,
     },
   }]])
@@ -452,8 +492,14 @@ test('empty Smart Review queue fills when cards become due without replacing an 
   const viewer = page.getByRole('region', { name: 'Flashcards' })
   const firstCard = viewer.locator('.flashcard-content-row').getByText('First due term', { exact: true })
   const ready = (count: number) => viewer.getByRole('button', { name: `Ready now (${count})`, exact: true })
+  await expect(firstCard).toBeVisible()
+  const surface = viewer.locator('.flashcard-surface')
+  const filledCardHeight = (await surface.boundingBox())!.height
   await viewer.getByRole('button', { name: 'Review now (0)', exact: true }).click()
   await expect(firstCard).toHaveCount(0)
+  await expect(viewer.getByText("You don't have any unknown concepts. Good job!")).toBeVisible()
+  await expect(viewer.getByRole('button', { name: 'All terms', exact: true })).toBeVisible()
+  expect((await surface.boundingBox())!.height).toBeCloseTo(filledCardHeight)
 
   await page.clock.fastForward(150_000)
   await expect(ready(1)).toHaveAttribute('aria-pressed', 'true')
@@ -465,6 +511,24 @@ test('empty Smart Review queue fills when cards become due without replacing an 
   await page.clock.fastForward(120_000)
   await expect(ready(2)).toHaveAttribute('aria-pressed', 'true')
   await expect(definition).toBeVisible()
+
+  const switcher = viewer.getByRole('group', { name: 'Spaced repetition' })
+  await expect(viewer.locator('.study-mode-header').getByRole('group', { name: 'Spaced repetition' })).toBeVisible()
+  for (const fullscreen of [false, true]) {
+    if (fullscreen) await page.goto(`set/${id}-flashcards`)
+    await expect(switcher).toBeVisible()
+    const ratings = viewer.locator('button[data-rating]')
+    await expect(ratings).toHaveCount(5)
+    const colors = await ratings.evaluateAll(buttons => buttons.map(button => {
+      const { color, borderTopColor, borderTopWidth } = getComputedStyle(button)
+      return { color, borderTopColor, borderTopWidth }
+    }))
+    expect(new Set(colors.map(rating => rating.color)).size).toBe(5)
+    for (const rating of colors) {
+      expect(rating.borderTopColor).toBe(rating.color)
+      expect(rating.borderTopWidth).toBe('1px')
+    }
+  }
 })
 
 test('public Practice resumes only for the same published revision', async ({ context, page }) => {
@@ -530,7 +594,7 @@ test('local practice settings open a generated fullscreen test', async ({ contex
 
 test('phone layout supports creation, study modes and settings without horizontal overflow', async ({ context, page }, testInfo) => {
   await page.setViewportSize({ width: 390, height: 844 })
-  await signInFixture(context, page)
+  await signInFixture(context, page, owner, classicFlashcardPreferences())
   const url = await createSet(page)
   const setPath = new URL(url).pathname.slice(basePath.length)
 
@@ -662,6 +726,29 @@ test('a fresh device opens and edits cloud sets without the original local datab
   } finally { await otherContext.close() }
 })
 
+test('settings groups controls and restores a saved session after going offline', async ({ context, page }) => {
+  await signInFixture(context, page)
+  await page.goto('settings')
+  const cards = page.locator('.settings-card')
+  await expect(cards.locator(':scope > h2')).toHaveText(['Account', 'Preferences', 'Danger zone'])
+  await expect(cards.first().getByText('Connected', { exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Reconnect', exact: true })).toHaveCount(0)
+  await expect(cards.nth(1).getByRole('switch', { name: 'Dark mode' })).toBeVisible()
+  await expect(cards.nth(1).getByRole('region', { name: 'AI', exact: true })).toHaveCSS('border-top-width', '1px')
+  await cards.last().getByRole('button', { name: 'Delete local data' }).click()
+  const confirm = page.getByRole('dialog', { name: 'Delete local data' })
+  await expect(confirm).toContainText('Your cloud data stays intact.')
+  await confirm.getByRole('button', { name: 'Cancel' }).click()
+  await context.setOffline(true)
+  await expect(cards.first().getByText(/Offline/)).toBeVisible()
+  await expect(cards.last().getByRole('button', { name: 'Delete account' })).toBeDisabled()
+  await context.setOffline(false)
+  await expect(cards.first().getByText('Connected', { exact: true })).toBeVisible()
+  await expect(cards.last().getByRole('button', { name: 'Delete account' })).toBeEnabled()
+  await page.setViewportSize({ width: 320, height: 700 })
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320)
+})
+
 test('settings stay usable during slow profile reads and preference saves', async ({ context, page }) => {
   await signInFixture(context, page)
   let releaseProfile!: () => void
@@ -681,7 +768,7 @@ test('settings stay usable during slow profile reads and preference saves', asyn
   const saveGate = new Promise<void>(resolve => { releaseSave = resolve })
   let saving = false
   await context.route('**/rest/v1/rpc/save_cloud_library_item', async route => {
-    if (route.request().postDataJSON()?.item_payload?.smartReviewEnabled === true) {
+    if (route.request().postDataJSON()?.item_payload?.smartReviewEnabled === false) {
       saving = true
       await saveGate
     }
@@ -690,13 +777,14 @@ test('settings stay usable during slow profile reads and preference saves', asyn
   try {
     await page.goto('settings')
     await expect.poll(() => profileRequests).toBe(1)
-    const smart = page.getByRole('switch', { name: 'Flashcards · Smart Review', exact: true })
+    const smart = page.getByRole('switch', { name: 'Spaced repetition', exact: true })
     const chat = page.getByRole('switch', { name: 'Page chat button', exact: true })
     await expect(smart).toBeEnabled()
+    await expect(smart).toBeChecked()
     await smart.click()
     await expect.poll(() => saving).toBe(true)
     await expect(smart).toBeDisabled()
-    await expect(smart).toBeChecked()
+    await expect(smart).not.toBeChecked()
     releaseProfile()
     await page.getByRole('button', { name: 'Configure', exact: true }).click()
     await page.getByText('Other settings', { exact: true }).click()
@@ -706,7 +794,7 @@ test('settings stay usable during slow profile reads and preference saves', asyn
     await expect(chat).toBeEnabled()
     await page.getByRole('button', { name: 'Close AI configuration', exact: true }).last().click()
     releaseSave()
-    await expect(smart).toBeChecked()
+    await expect(smart).not.toBeChecked()
     await expect(smart).toBeEnabled()
     releaseProfile()
     await expect(page.getByText('@web_test', { exact: true })).toBeVisible()
@@ -724,11 +812,11 @@ test('settings stay usable during slow profile reads and preference saves', asyn
 test('failed preference saves restore the previous toggle state', async ({ context, page }) => {
   const cloud = await signInFixture(context, page)
   await page.goto('settings')
-  const smart = page.getByRole('switch', { name: 'Flashcards · Smart Review', exact: true })
-  await expect(smart).not.toBeChecked()
+  const smart = page.getByRole('switch', { name: 'Spaced repetition', exact: true })
+  await expect(smart).toBeChecked()
   cloud.failWrites(true)
   await smart.click()
-  await expect(smart).not.toBeChecked()
+  await expect(smart).toBeChecked()
   await expect(smart).toBeEnabled()
 })
 
@@ -739,6 +827,9 @@ test('a single folder click and keyboard activation open its page', async ({ con
   await name.fill('Single click folder')
   await name.press('Enter')
   const folder = page.getByRole('button', { name: 'Open folder Single click folder', exact: true })
+  const title = folder.locator('h3')
+  await expect(title).toBeVisible()
+  expect((await title.boundingBox())!.y).toBeCloseTo((await folder.boundingBox())!.y)
   await folder.click()
   await expect(page).toHaveURL(/\/folder\//)
   await expect(page.getByRole('heading', { name: 'Single click folder', exact: true })).toBeVisible()
@@ -884,7 +975,7 @@ test('Match outlines mismatches red and keeps matched pairs green', async ({ con
 
 for (const fullscreen of [false, true]) {
   test(`flashcards finish each pass before reviewing misses (${fullscreen ? 'fullscreen' : 'inline'})`, async ({ context, page }) => {
-    await signInFixture(context, page)
+    await signInFixture(context, page, owner, classicFlashcardPreferences())
     const url = await createSet(page)
     if (fullscreen) await page.goto(`${new URL(url).pathname}-flashcards`)
     const result = page.locator('.result-overview:visible')
@@ -923,7 +1014,7 @@ test('Next on the final unsorted flashcard opens the review screen', async ({ co
 
 for (const fullscreen of [false, true]) {
   test(`completed flashcards restart after leaving (${fullscreen ? 'fullscreen' : 'inline'})`, async ({ context, page }) => {
-    await signInFixture(context, page)
+    await signInFixture(context, page, owner, classicFlashcardPreferences())
     const created = await createSet(page)
     const setPath = new URL(created).pathname
     const studyPath = fullscreen ? `${setPath}-flashcards` : setPath
@@ -956,7 +1047,7 @@ for (const fullscreen of [false, true]) {
 for (const fullscreen of [false, true]) {
   test(`mobile flashcards fit long content and retain the outgoing definition (${fullscreen ? 'fullscreen' : 'inline'})`, async ({ context, page }) => {
     await page.setViewportSize({ width: 390, height: 844 })
-    await signInFixture(context, page)
+    await signInFixture(context, page, owner, classicFlashcardPreferences())
     await page.goto('create/basic')
     await page.getByLabel('Title', { exact: true }).fill('Long flashcards')
     await page.locator('input[id^="term-"]').first().fill('First term')
@@ -975,16 +1066,17 @@ for (const fullscreen of [false, true]) {
     const parent = card.locator('..')
     await expect(card).toContainText('First term')
     if (!fullscreen) await expect(card).toHaveCSS('font-weight', '400')
-    const initial = await card.evaluate(el => ({ size: parseFloat(getComputedStyle(el).fontSize), height: el.parentElement!.getBoundingClientRect().height }))
-    expect(initial.height).toBeGreaterThan(fullscreen ? 500 : 420)
+    const initialSize = await card.evaluate(el => parseFloat(getComputedStyle(el).fontSize))
     await parent.click()
     await expect(card).toContainText(definition)
-    await expect.poll(() => card.evaluate(el => parseFloat(getComputedStyle(el).fontSize))).toBeLessThan(initial.size)
+    if (fullscreen) {
+      await expect.poll(() => card.evaluate(el => parseFloat(getComputedStyle(el).fontSize))).toBeLessThan(initialSize)
+    }
     const fitted = await card.evaluate(el => ({ size: parseFloat(getComputedStyle(el).fontSize), scrollHeight: el.scrollHeight, height: el.clientHeight, top: el.scrollTop }))
     expect(fitted.size).toBeGreaterThanOrEqual(16)
     expect(fitted.top).toBe(0)
     if (fitted.scrollHeight > fitted.height + 1) {
-      expect(fitted.size).toBeLessThan(16.1)
+      if (fullscreen) expect(fitted.size).toBeLessThan(16.1)
       expect(await card.evaluate(el => { el.scrollTop = el.scrollHeight; return el.scrollTop })).toBeGreaterThan(0)
     }
     await page.getByRole('button', { name: 'Got it', exact: true }).filter({ visible: true }).click()

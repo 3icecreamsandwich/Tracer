@@ -72,7 +72,9 @@
               :busy="learnBusy || enabledPracticeQuestionTypes().length === 0"
               @toggle-type="togglePracticeQuestionType"
               @clamp-count="clampPracticeQuestionCount"
-              @apply="applyPracticeSettings"
+              :can-start-builtin-practice="canStartBuiltinPractice"
+              @apply="applyPracticeSettings()"
+              @apply-with-ai="applyPracticeSettings(true)"
             />
           </div>
         </div>
@@ -133,7 +135,7 @@
       <template v-else>
         <StudyProgressSegments
           v-if="fullscreen"
-          :label="t('set.practice')"
+          :label="t('set.learn')"
           :current="
             learnQuestions.findIndex(
               (question) => question.id === learnCurrentQuestion?.id,
@@ -402,6 +404,7 @@ const {
   answerLearnTrueFalse,
   answerLearnWritten,
   applyPracticeSettings,
+  canStartBuiltinPractice,
   clampPracticeQuestionCount,
   continueAfterWrittenFeedback,
   continueAfterWrongChoice,
@@ -463,9 +466,6 @@ const {
   animation: slideLeft 0.25s ease-in-out;
 }
 
-.study-panel--practice:not(:has(.tracer-menu)) {
-  overflow: hidden;
-}
 @media (max-width: 639px) {
   .tracer-practice-choice {
     padding-inline: 0.75rem;

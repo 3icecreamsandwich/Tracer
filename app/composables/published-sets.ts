@@ -96,19 +96,20 @@ export async function listPublishedSets(
   search: string,
   tags: PublicSetTag[],
   cursor?: PublishedSetSummary,
+  batchSize = CATALOG_BATCH_SIZE,
 ) {
-  const key = JSON.stringify([search.trim(), [...tags].sort(), cursor?.created_at, cursor?.id])
+  const key = JSON.stringify([search.trim(), [...tags].sort(), cursor?.created_at, cursor?.id, batchSize])
   return cached(catalogCache, key, async () => {
     const { data, error } = await getPublicSupabaseClient().rpc('search_published_sets', {
       search_text: search.trim(),
       selected_tags: tags,
       before_created_at: cursor?.created_at ?? null,
       before_id: cursor?.id ?? null,
-      page_size: CATALOG_BATCH_SIZE + 1,
+      page_size: batchSize + 1,
     })
     if (error) throw error
     const rows = (data ?? []) as PublishedSetSummary[]
-    return { items: rows.slice(0, CATALOG_BATCH_SIZE), hasMore: rows.length > CATALOG_BATCH_SIZE }
+    return { items: rows.slice(0, batchSize), hasMore: rows.length > batchSize }
   })
 }
 export function getPublishedSet(id: string): Promise<PublishedSet> {

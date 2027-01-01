@@ -91,6 +91,16 @@ describe('AI request reliability through the installed SDK', () => {
     expect(resolve).toHaveBeenCalledTimes(1)
   })
 
+  it('aborts stalled generation before using the fallback', async () => {
+    const primary = model([])
+    vi.mocked(primary.doGenerate).mockReturnValue(new Promise(() => {}))
+    const route = createRoutedModel(['slow', 'next'], async id => id === 'slow' ? primary : model([], 'next'), {
+      totalMs: 1000, firstTextMs: 100, idleMs: 100, generationMs: 15,
+    })
+    expect((await generateText({ model: route, prompt: 'hello', maxRetries: 0 })).text).toBe('next')
+    expect(vi.mocked(primary.doGenerate).mock.calls[0]![0].abortSignal?.aborted).toBe(true)
+  })
+
   it('bounds generation even when the provider never resolves', async () => {
     const primary = model([])
     vi.mocked(primary.doGenerate).mockReturnValue(new Promise(() => {}))
