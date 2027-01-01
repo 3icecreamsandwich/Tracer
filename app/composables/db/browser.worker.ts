@@ -77,6 +77,8 @@ async function handle(message: { op: string; name: string; sql?: string; bindVal
         db!.run('BEGIN;')
         try {
           for (const [, sql] of scripts.slice(version)) db!.run(sql)
+          // Seed only fresh libraries. Upgrades must preserve explicit opt-outs.
+          if (version === 0) db!.run('UPDATE app_settings SET smart_review_enabled = 1 WHERE id = 1')
           db!.run(`PRAGMA user_version = ${scripts.length}; COMMIT;`)
         } catch (error) { db!.run('ROLLBACK;'); throw error }
         await persist()

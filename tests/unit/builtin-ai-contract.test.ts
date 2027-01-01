@@ -9,6 +9,11 @@ const ids={requestId:'00000000-0000-4000-8000-000000000001',sessionId:'00000000-
 const verified={provider:'groq',freeVerified:true,verifiedUntil:'2099-01-01',rpm:10,rpd:100,tpm:10000,tpd:100000,context:100000,concurrency:1}
 const env={BUILTIN_AI_ENABLED:'1',BUILTIN_AI_COHORT:'*',GROQ_KEY_0:'secret-0',GROQ_KEY_1:'secret-1',BUILTIN_AI_CAPACITY:JSON.stringify([verified])}
 describe('built-in service configuration and input contracts',()=>{
+ it('admits verified NIM capacity with the unnumbered secret and ignores old Ollama entries',()=>{
+  const capacity=['nim','ollama'].map(provider=>({...verified,provider}))
+  const config=gatewayConfig({...env,NVIDIA_NIM_KEY:'fixture',OLLAMA_CLOUD_KEY_0:'old',BUILTIN_AI_CAPACITY:JSON.stringify(capacity)},'user')
+  expect(config.candidates.map(c=>c.id)).toEqual(['NVIDIA_NIM_KEY'])
+ })
  it('requires the feature flag and an explicit cohort',()=>{
   expect(gatewayConfig({...env,BUILTIN_AI_ENABLED:'0'},'user').enabled).toBe(false)
   expect(gatewayConfig({...env,BUILTIN_AI_COHORT:'other'},'user').enabled).toBe(false)

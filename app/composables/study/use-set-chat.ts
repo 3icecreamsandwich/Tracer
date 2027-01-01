@@ -1,5 +1,5 @@
 import { computed, nextTick, ref, shallowRef, type Ref } from "vue"
-import { createChatsRepo, useTracerDb } from "../db"
+import { createChatsRepo, createSettingsRepo, useTracerDb } from "../db"
 import type { FlashcardSet, SavedChatListItem, SavedChatPayload, Uuid } from "../db/types"
 import { isAiErrorCandidate } from "../ai/ux-errors"
 import type { createStudyModelResolver } from "./study-model-resolver"
@@ -12,33 +12,17 @@ import {
   takeRecentChatMessages,
   type ChatMessage,
 } from "../ai/chat"
+import { getSupabaseClient, isSupabaseConfigured } from "../auth/client"
+import { browserStorageKey } from "../platform/web"
 import { createChatRevealQueue } from "../ai/chat-reveal"
 
-type SetChatOptions = {
-  set: Readonly<Ref<FlashcardSet | null>>
-  isWebPreview: Readonly<Ref<boolean>>
-  isPublicSet: Readonly<Ref<boolean>>
-  defaultModelId: Readonly<Ref<string | null>>
-  resolveModel: ReturnType<typeof createStudyModelResolver>
-  showError: (error: unknown) => void
-  dismissError: () => void
-  clearError: () => void
-  showMissingModelError: () => void
-}
+type UiChatMessage = ChatMessage & { id: string; fullContent?: string }
 
-export function useSetChat({
-  set,
-  isWebPreview,
-  isPublicSet,
-  defaultModelId,
-  resolveModel,
-  showError,
-  dismissError,
-  clearError,
-  showMissingModelError,
-}: SetChatOptions) {
-  const { language, t } = useAppLanguage()
-  type UiChatMessage = ChatMessage & { id: string; fullContent?: string }
+// A navigation object is unique to one transition. Never cache conversations
+// by set ID, which could reopen a stale thread or cross account boundaries.
+const chatTransitions = new WeakMap<object, ReturnType<typeof createChatSession>>()
+
+function createChatSession() {
 
   const chatMessages = ref<UiChatMessage[]>([])
   const chatInput = ref("")
@@ -46,27 +30,9 @@ export function useSetChat({
   const chatError = ref<string | null>(null)
   const chatAbort = shallowRef<AbortController | null>(null)
   const chatLogEl = ref<HTMLDivElement | null>(null)
-  const chatTextareaEl = ref<{ textareaRef: HTMLTextAreaElement } | null>(null)
   const activeSavedChatId = ref<Uuid | null>(null)
   const chatSaveBusy = ref(false)
-  let chatSessionVersion = 0
-  const chatHistoryOpen = ref(false)
-  const chatHistoryBusy = ref(false)
-  const chatHistoryError = ref<string | null>(null)
-  const savedChats = ref<SavedChatListItem[]>([])
-  const chatDeleteTarget = ref<SavedChatListItem | null>(null)
-  const chatDeleteBusy = ref(false)
-
-  const firstChatQuestion = computed(
-    () =>
-      chatMessages.value
-        .find((message) => message.role === "user" && message.content.trim())
-        ?.content.trim() ?? "",
-  )
-  const chatSystemPrompt = computed(() =>
-    set.value ? buildGroundedChatSystemPrompt(set.value) : "",
-  )
-
+  const chatSessionVersion = ref(0)
   const lastChatText = ref<string | null>(null)
   function updateChatMessage(
     messageId: string,
@@ -99,6 +65,73 @@ export function useSetChat({
     onReveal: () => void nextTick().then(scrollChatToBottom),
   })
 
+  function scrollChatToBottom() {
+    const el = chatLogEl.value
+    if (!el) return
+    el.scrollTop = el.scrollHeight
+  }
+
+  return {
+    chatMessages, chatInput, chatBusy, chatError, chatAbort, chatLogEl,
+    activeSavedChatId, chatSaveBusy, chatSessionVersion, lastChatText,
+    enqueueChatReveal, finishChatRevealStream, flushChatRevealJobs,
+    cancelChatRevealJobs, scrollChatToBottom,
+  }
+}
+
+type SetChatOptions = {
+  destination: object
+  set: Readonly<Ref<FlashcardSet | null>>
+  isWebPreview: Readonly<Ref<boolean>>
+  isPublicSet: Readonly<Ref<boolean>>
+  defaultModelId: Readonly<Ref<string | null>>
+  resolveModel: ReturnType<typeof createStudyModelResolver>
+  showError: (error: unknown) => void
+  dismissError: () => void
+  clearError: () => void
+  showMissingModelError: () => void
+}
+
+export function useSetChat({
+  destination,
+  set,
+  isWebPreview,
+  isPublicSet,
+  defaultModelId,
+  resolveModel,
+  showError,
+  dismissError,
+  clearError,
+  showMissingModelError,
+}: SetChatOptions) {
+  const { language, t } = useAppLanguage()
+  const transferred = chatTransitions.get(destination)
+  const session = transferred ?? createChatSession()
+  chatTransitions.delete(destination)
+  const {
+    chatMessages, chatInput, chatBusy, chatError, chatAbort, chatLogEl,
+    activeSavedChatId, chatSaveBusy, chatSessionVersion, lastChatText,
+    enqueueChatReveal, finishChatRevealStream, flushChatRevealJobs,
+    cancelChatRevealJobs, scrollChatToBottom,
+  } = session
+  const chatTextareaEl = ref<{ textareaRef: HTMLTextAreaElement } | null>(null)
+  const chatHistoryOpen = ref(false)
+  const chatHistoryBusy = ref(false)
+  const chatHistoryError = ref<string | null>(null)
+  const savedChats = ref<SavedChatListItem[]>([])
+  const chatDeleteTarget = ref<SavedChatListItem | null>(null)
+  const chatDeleteBusy = ref(false)
+
+  const firstChatQuestion = computed(
+    () =>
+      chatMessages.value
+        .find((message) => message.role === "user" && message.content.trim())
+        ?.content.trim() ?? "",
+  )
+  const chatSystemPrompt = computed(() =>
+    set.value ? buildGroundedChatSystemPrompt(set.value) : "",
+  )
+
   function warmChatModel() {
     if (isWebPreview.value) return
     const id = defaultModelId.value
@@ -120,12 +153,6 @@ export function useSetChat({
     return `${Date.now()}-${Math.random().toString(16).slice(2)}`
   }
 
-  function scrollChatToBottom() {
-    const el = chatLogEl.value
-    if (!el) return
-    el.scrollTop = el.scrollHeight
-  }
-
   function currentSavedChatPayload(): SavedChatPayload {
     return {
       version: 1,
@@ -138,6 +165,41 @@ export function useSetChat({
     }
   }
 
+  // Public sets have no saved-chat repository. Keep a single tab-local
+  // snapshot per account for reloads and transitions that remount the app.
+  let publicChatKey = ""
+  async function initPublicChat(id: Uuid) {
+    if (!isPublicSet.value || !isSupabaseConfigured()) return
+    try {
+      const { data } = await getSupabaseClient().auth.getSession()
+      if (!data.session || set.value?.id !== id) return
+      publicChatKey = browserStorageKey(`public-chat:${data.session.user.id}`)
+      if (transferred || chatMessages.value.length || chatInput.value) return
+      const raw = sessionStorage.getItem(publicChatKey)
+      if (!raw) return
+      const snapshot = JSON.parse(raw)
+      if (snapshot.setId !== id || !Array.isArray(snapshot.messages)) return
+      const messages: UiChatMessage[] = []
+      for (const { role, content } of snapshot.messages) {
+        if ((role !== "user" && role !== "assistant") || typeof content !== "string") return
+        messages.push({ id: newMsgId(), role, content, fullContent: content })
+      }
+      chatMessages.value = messages
+      chatInput.value = typeof snapshot.draft === "string" ? snapshot.draft : ""
+      lastChatText.value = messages.slice().reverse().find(m => m.role === "user")?.content ?? null
+    } catch { /* Tab storage may be unavailable. Live transfer still works. */ }
+  }
+
+  function savePublicChat() {
+    if (!publicChatKey || !set.value) return
+    try {
+      const { messages } = currentSavedChatPayload()
+      sessionStorage.setItem(publicChatKey, JSON.stringify({
+        setId: set.value.id, messages, draft: chatInput.value,
+      }))
+    } catch { /* Storage is optional. */ }
+  }
+
   async function ensureActiveChatSaved() {
     const s = set.value
     const firstQuestion = firstChatQuestion.value
@@ -145,7 +207,7 @@ export function useSetChat({
       return
     if (chatSaveBusy.value) return
 
-    const sessionVersion = chatSessionVersion
+    const sessionVersion = chatSessionVersion.value
     const payload = currentSavedChatPayload()
     chatSaveBusy.value = true
     try {
@@ -156,7 +218,7 @@ export function useSetChat({
         title: normalizeGeneratedChatTitle(firstQuestion) || firstQuestion,
         payload,
       })
-      if (chatSessionVersion === sessionVersion) {
+      if (chatSessionVersion.value === sessionVersion) {
         activeSavedChatId.value = saved.id
       }
     } catch (err) {
@@ -183,7 +245,6 @@ export function useSetChat({
     if (Number.isNaN(date.getTime())) return value
     return new Intl.DateTimeFormat(language.value, {
       dateStyle: "medium",
-      timeStyle: "short",
     }).format(date)
   }
 
@@ -224,7 +285,7 @@ export function useSetChat({
       const db = await useTracerDb()
       const repo = createChatsRepo(db)
       const saved = await repo.get(id)
-      if (!saved) {
+      if (!saved || saved.setId !== set.value?.id) {
         await loadSavedChats()
         return
       }
@@ -284,7 +345,7 @@ export function useSetChat({
   }
 
   function resetChat() {
-    chatSessionVersion += 1
+    chatSessionVersion.value += 1
     chatAbort.value?.abort()
     chatAbort.value = null
     cancelChatRevealJobs()
@@ -300,6 +361,7 @@ export function useSetChat({
   function startNewChat() {
     if (chatBusy.value || chatSaveBusy.value) return
     resetChat()
+    savePublicChat()
     void nextTick(() => chatTextareaEl.value?.textareaRef?.focus())
   }
 
@@ -321,6 +383,7 @@ export function useSetChat({
       chatSaveBusy.value = false
     }
     resetChat()
+    savePublicChat()
     void nextTick(() => chatTextareaEl.value?.textareaRef?.focus())
   }
 
@@ -367,11 +430,6 @@ export function useSetChat({
     chatAbort.value?.abort()
     const controller = new AbortController()
     chatAbort.value = controller
-    const modelPromise =
-      !isWebPreview.value && defaultModelId.value
-        ? resolveModel(defaultModelId.value)
-        : null
-
     const userMsg: UiChatMessage = {
       id: newMsgId(),
       role: "user",
@@ -413,13 +471,19 @@ export function useSetChat({
         return
       }
 
-      if (!defaultModelId.value) {
+      // Public sets skip private library initialization, but use real chat.
+      const settings = isPublicSet.value
+        ? await createSettingsRepo(await useTracerDb()).get()
+        : null
+      if (controller.signal.aborted) return
+      const modelId = settings ? settings.defaultModelId : defaultModelId.value
+      if (!modelId) {
+        chatMessages.value = chatMessages.value.filter(m => m.id !== assistantMsg.id)
         showMissingModelError()
         return
       }
 
-      const model = await (modelPromise ??
-        resolveModel(defaultModelId.value))
+      const model = await resolveModel(modelId, settings?.fallbackModelIds)
       const result = await streamGroundedChatText({
         model,
         system,
@@ -480,6 +544,11 @@ export function useSetChat({
   }
 
   return {
+    activeSavedChatId,
+    initPublicChat,
+    savePublicChat,
+    hasTransferredChat: Boolean(transferred),
+    transferChat: (to: object) => chatTransitions.set(to, session),
     chatView: {
       cancelDeleteChat,
       chatBusy,

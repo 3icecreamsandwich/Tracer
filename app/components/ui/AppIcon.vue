@@ -47,6 +47,7 @@ import PlayingCardsFan from '@lucide/vue/dist/esm/icons/playing-cards-fan.mjs'
 import ListChecks from '@lucide/vue/dist/esm/icons/list-checks.mjs'
 import ChevronRight from '@lucide/vue/dist/esm/icons/chevron-right.mjs'
 import GripVertical from '@lucide/vue/dist/esm/icons/grip-vertical.mjs'
+import Clock from '@lucide/vue/dist/esm/icons/clock.mjs'
 import Trash2 from '@lucide/vue/dist/esm/icons/trash-2.mjs'
 import Expand from '@lucide/vue/dist/esm/icons/maximize.mjs'
 import Puzzle from '@lucide/vue/dist/esm/icons/puzzle.mjs'
@@ -60,7 +61,7 @@ import Check from '@lucide/vue/dist/esm/icons/check.mjs'
 import Plus from '@lucide/vue/dist/esm/icons/plus.mjs'
 import Flag from '@lucide/vue/dist/esm/icons/flag.mjs'
 withDefaults(defineProps<{
-  name: 'flag' | 'close' | 'copy' | 'download' | 'select' | 'publish' | 'filter' | 'dashboard' | 'insights' | 'edit' | 'share' | 'add-folder' | 'settings' | 'crown' | 'cards' | 'classes' | 'chat' | 'guide' | 'practice' | 'chevron' | 'grip' | 'trash' | 'fullscreen' | 'match' | 'test' | 'chevron-down' | 'image-plus' | 'file-input' | 'arrow-left' | 'arrow-right' | 'arrow-up' | 'check' | 'plus' | 'certificate'
+  name: 'clock' | 'flag' | 'close' | 'copy' | 'download' | 'select' | 'publish' | 'filter' | 'dashboard' | 'insights' | 'edit' | 'share' | 'add-folder' | 'settings' | 'crown' | 'cards' | 'classes' | 'chat' | 'guide' | 'practice' | 'chevron' | 'grip' | 'trash' | 'fullscreen' | 'match' | 'test' | 'chevron-down' | 'image-plus' | 'file-input' | 'arrow-left' | 'arrow-right' | 'arrow-up' | 'check' | 'plus' | 'certificate'
   size?: number
   strokeWidth?: number
 }>(), {
@@ -82,6 +83,7 @@ const icons = {
   test: ClipboardCheck,
   chevron: ChevronRight,
   grip: GripVertical,
+  clock: Clock,
   trash: Trash2,
   cards: PlayingCardsFan,
   classes: GraduationCap,

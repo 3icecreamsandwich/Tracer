@@ -1,7 +1,7 @@
 <template>
   <AppDialog
     :open="open"
-    :title="t('classroom.addStudents')"
+    :title="t('classroom.addMembers')"
     :close-label="t('common.close')"
     @close="emit('close')"
   >

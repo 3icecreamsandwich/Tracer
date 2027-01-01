@@ -1,6 +1,7 @@
 <template>
-  <AppDialog :open="open" :title="error?.title ?? 'Something went wrong'" :description="error?.message" :close-label="t('common.close')" @close="$emit('close')">
-      <div class="mt-4 flex flex-wrap gap-2">
+  <AppDialog seamless :open="open" :title="error?.title ?? 'Something went wrong'" :description="error?.message" :close-label="t('common.close')" @close="$emit('close')">
+      <div class="flex flex-wrap justify-end gap-2">
+        <AppButton v-if="settingsHref" color="secondary" @click="$emit('close')">{{ t('common.cancel') }}</AppButton>
         <AppButton ui variant="solid"
           v-if="settingsHref"
           :to="settingsHref"

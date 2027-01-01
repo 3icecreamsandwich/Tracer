@@ -7,9 +7,9 @@ import {
 
 describe('provider model defaults', () => {
   it('uses the recommended catalog model for each built-in API-key provider', () => {
-    expect(providerDefaultModelId('openai')).toBe('openai:gpt-5.6-terra')
-    expect(providerDefaultModelId('anthropic')).toBe('anthropic:claude-haiku-4-5-20251001')
-    expect(providerDefaultModelId('gemini')).toBe('gemini:gemini-3.7-flash')
+    expect(providerDefaultModelId('openai')).toBe('openai:gpt-6.1-terra')
+    expect(providerDefaultModelId('anthropic')).toBe('anthropic:claude-haiku-5-5')
+    expect(providerDefaultModelId('gemini')).toBe('gemini:gemini-3.8-flash')
     expect(providerDefaultModelId('ollama_cloud')).toBe('ollama_cloud:gpt-oss:20b')
   })
 
@@ -19,21 +19,25 @@ describe('provider model defaults', () => {
     expect(providerDefaultModelId('openai_compat')).toBeNull()
   })
 
+  it('keeps a selected Gemini model when credentials are restored', () => {
+    expect(addProviderDefaultsToModelRoute(['gemini:gemini-helium'], ['gemini'])).toEqual(['gemini:gemini-helium'])
+  })
+
   it('makes the first provider the default when the route is empty', () => {
     expect(addProviderDefaultsToModelRoute([], ['openai', 'gemini'])).toEqual([
-      'openai:gpt-5.6-terra',
-      'gemini:gemini-3.7-flash',
+      'openai:gpt-6.1-terra',
+      'gemini:gemini-3.8-flash',
     ])
   })
 
   it('appends missing provider defaults without reordering or duplicating the route', () => {
     expect(addProviderDefaultsToModelRoute(
-      ['anthropic:claude-sonnet-5', 'openai:gpt-5.6-terra'],
+      ['anthropic:claude-sonnet-5', 'openai:gpt-6.1-terra'],
       ['openai', 'gemini', 'gemini'],
     )).toEqual([
       'anthropic:claude-sonnet-5',
-      'openai:gpt-5.6-terra',
-      'gemini:gemini-3.7-flash',
+      'openai:gpt-6.1-terra',
+      'gemini:gemini-3.8-flash',
     ])
   })
 })

@@ -4,7 +4,8 @@
     class="inline-flashcards flex flex-col"
     :class="{
       'flashcards-fullscreen': fullscreen,
-      'study-panel': isFinished && !fullscreen,
+      'review-fullscreen': fullscreen && smartReviewEnabled,
+      'study-panel': !fullscreen,
     }"
   >
     <div :class="fullscreen ? 'contents' : 'study-mode-header'">
@@ -15,6 +16,20 @@
       >
         {{ t("set.flashcards") }}
       </h2>
+
+      <HorizontalSwitcher
+        v-if="smartReviewEnabled"
+        class="review-switcher"
+        :label="t('settings.smartReview')"
+        :options="
+          reviewFilters.map((filter) => ({
+            value: filter.value,
+            label: `${filter.value === 'due' && filter.count > 0 ? t('set.reviewReadyNow') : filter.label} (${filter.count})`,
+          }))
+        "
+        :selected="reviewFilter"
+        @select="setReviewFilter"
+      />
 
       <Teleport :to="headerTarget || 'body'" :disabled="!headerTarget">
         <div
@@ -85,28 +100,6 @@
       </Teleport>
     </div>
 
-    <div v-if="smartReviewEnabled" class="mt-3 flex flex-wrap gap-2 text-xs">
-      <HorizontalSwitcher
-        :label="t('settings.smartReview')"
-        :options="
-          reviewFilters.map((filter) => ({
-            value: filter.value,
-            label: `${filter.value === 'due' && filter.count > 0 ? t('set.reviewReadyNow') : filter.label} (${filter.count})`,
-          }))
-        "
-        :selected="reviewFilter"
-        @select="setReviewFilter"
-      />
-      <p
-        v-if="dueCount === 0 && nextReviewText"
-        class="w-full pt-1 text-slate-500 dark:text-slate-400"
-      >
-        {{ t("set.nothingReady") }} ·
-        {{ t("set.nextReview") }}
-        {{ nextReviewText }}
-      </p>
-    </div>
-
     <div
       v-if="isFinished"
       class="tracer-result-surface flex flex-1 flex-col justify-center select-none p-5"
@@ -139,14 +132,14 @@
     </div>
 
     <div
-      v-else-if="isStarredOnlyEmpty"
+      v-else-if="!smartReviewEnabled && isStarredOnlyEmpty"
       class="mt-4 rounded-(--tracer-radius-surface) border border-slate-200 bg-slate-50 p-4 text-sm text-slate-700 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200"
     >
       {{ t("set.noStarred") }}
     </div>
 
     <div
-      v-else-if="totalCount === 0"
+      v-else-if="!smartReviewEnabled && totalCount === 0"
       class="mt-4 rounded-(--tracer-radius-surface) border border-orange-200 bg-orange-50 p-4 text-sm text-orange-900 dark:border-orange-900 dark:bg-orange-950/30 dark:text-orange-100"
     >
       <p>{{ t("set.noCards") }}</p>
@@ -161,9 +154,11 @@
       </AppButton>
     </div>
 
-    <div v-else :class="{ 'flex flex-1 flex-col': fullscreen }">
+    <div v-else class="flex min-h-0 flex-1 flex-col">
       <StudyProgressSegments
         v-if="fullscreen"
+        :class="{ invisible: reviewEmpty }"
+        :aria-hidden="reviewEmpty || undefined"
         :label="t('set.flashcards')"
         :current="cursorIndex"
         :segments="
@@ -175,11 +170,24 @@
         "
       />
       <div
-        class="card-viewport overflow-hidden rounded-(--tracer-radius-control)"
-        :class="{ 'flex flex-1 flex-col': fullscreen }"
-        @wheel="handleFlashcardWheel"
+        class="card-viewport flex min-h-0 flex-1 flex-col overflow-hidden rounded-(--tracer-radius-control)"
+        @wheel="!reviewEmpty && handleFlashcardWheel($event)"
       >
         <div
+          v-if="reviewEmpty"
+          class="flashcard-surface flex min-h-0 flex-col items-center justify-center gap-2 rounded-(--tracer-radius-control) bg-muted p-5 text-center"
+        >
+          <div class="review-empty-art">
+            <EmptyIllustration kind="cards" />
+          </div>
+          <p class="max-w-80 not-last:mb-1 text-balance text-base text-muted" role="status">
+            {{ t(isStarredOnlyEmpty ? 'set.noStarred' : reviewEmptyMessages[reviewFilter]) }}
+          </p>
+          <AppButton v-if="reviewFilter !== 'all'" @click="setReviewFilter('all')">{{ t('set.reviewAllTerms') }}</AppButton>
+          <AppButton v-else-if="isStarredOnlyEmpty" @click="toggleStarredOnlyFromFlashcardSettings">{{ t('set.reviewAllTerms') }}</AppButton>
+        </div>
+        <div
+          v-else
           :style="dragStyle"
           class="flashcard-surface relative flex select-none items-center justify-between rounded-(--tracer-radius-control) bg-muted"
           :class="{
@@ -272,7 +280,9 @@
 
       <SmartReviewRating
         v-if="smartReviewEnabled"
-        :disabled="!currentTerm || flashcardAnswerBusy"
+        :class="{ invisible: reviewEmpty }"
+        :aria-hidden="reviewEmpty || undefined"
+        :disabled="reviewEmpty || !currentTerm || flashcardAnswerBusy"
         @rate="markRating"
       />
       <div v-else class="flex justify-center gap-2 py-1.5">
@@ -339,7 +349,6 @@ const {
   answersByTermId,
   currentTerm,
   cursorIndex,
-  dueCount,
   flashcardAnswerBusy,
   flashcardAnswerFeedback,
   flashcardFrontPreferenceBusy,
@@ -362,7 +371,6 @@ const {
   markCorrect,
   markIncorrect,
   markRating,
-  nextReviewText,
   order,
   preferredFlashcardFrontOptionLabel,
   ratioText,
@@ -391,6 +399,14 @@ const {
   viewerImage,
   viewerText,
 } = props.view
+
+const reviewEmpty = computed(() => smartReviewEnabled.value && totalCount.value === 0)
+const reviewEmptyMessages = {
+  all: 'set.noCards',
+  due: 'set.reviewEmptyDue',
+  learning: 'set.reviewEmptyLearning',
+  strong: 'set.reviewEmptyStrong',
+} as const
 </script>
 
 <style scoped>
@@ -566,7 +582,48 @@ button:where(.card-face, .missed, .correct):disabled {
   line-height: 1.22;
 }
 .flashcard-surface {
-  height: 500px;
+  flex: 1;
+}
+@media (min-width: 768px) {
+  .inline-flashcards.study-panel {
+    --inline-study-height: clamp(536px, 76dvh, 820px);
+  }
+}
+.review-fullscreen {
+  padding-bottom: calc(1.75rem + env(safe-area-inset-bottom, 0px));
+}
+.review-fullscreen .card-viewport .flashcard-surface {
+  --review-panel-height: min(var(--study-fullscreen-panel-height), calc(100dvh - 20rem - env(safe-area-inset-bottom, 0px)));
+  height: var(--review-panel-height);
+  min-height: 9rem;
+}
+.review-switcher {
+  min-width: 0;
+}
+.review-fullscreen .review-switcher {
+  margin-block: 1rem 0;
+}
+.study-mode-header:has(.review-switcher) {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+}
+.study-mode-header .review-switcher {
+  justify-self: center;
+}
+@media (max-width: 600px) {
+  .study-mode-header:has(.review-switcher) {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .study-mode-header .review-switcher {
+    grid-area: 2 / 1 / 3 / -1;
+    justify-self: start;
+  }
+}
+.review-empty-art {
+  width: min(100%, 27rem);
+  min-height: 0;
+  height: min(65%, 17rem);
+  flex-shrink: 1;
 }
 .flashcards-fullscreen {
   flex: 1;
@@ -603,9 +660,6 @@ button:where(.card-face, .missed, .correct):disabled {
   }
   .card-face {
     padding-inline: 6px;
-  }
-  .flashcard-surface {
-    height: clamp(260px, min(51dvh, 100dvh - 396px), 440px);
   }
 }
 @media (max-width: 767px) and (prefers-reduced-motion: no-preference) {

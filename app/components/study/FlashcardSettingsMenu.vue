@@ -67,12 +67,14 @@
       :aria-checked="smartReview"
       class="settings-row"
       @click="$emit('smart')"
-      ><span>Smart Review</span
+      ><span>{{ t('settings.smartReview') }}</span
       ><Check v-if="smartReview" :size="16" aria-hidden="true"
     /></AppButton>
   </div>
 </template>
 <script setup lang="ts">
+import { useAppLanguage } from "~/composables/language"
+const { t } = useAppLanguage()
 import Check from "@lucide/vue/dist/esm/icons/check.mjs"
 import Shuffle from "@lucide/vue/dist/esm/icons/shuffle.mjs"
 import ArrowLeftRight from "@lucide/vue/dist/esm/icons/arrow-left-right.mjs"

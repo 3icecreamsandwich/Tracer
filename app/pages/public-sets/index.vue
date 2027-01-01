@@ -13,28 +13,25 @@
           class="w-full min-w-0 flex-1"
         />
         <AppButton
-          variant="white"
+          :variant="filtersOpen || tags.length ? 'solid' : 'white'"
           :aria-label="t('public.filters')"
           :aria-expanded="filtersOpen"
           aria-controls="catalog-filters"
           @click="filtersOpen = !filtersOpen"
-          ><AppIcon name="filter" /><span v-if="tags.length">{{ tags.length }}</span></AppButton
+          ><AppIcon name="filter" /><span class="hidden sm:inline">{{ t('public.filters') }}</span><span v-if="tags.length">{{ tags.length }}</span></AppButton
         >
       </div>
       <fieldset v-if="filtersOpen" id="catalog-filters" class="mt-4">
-        <legend class="mb-2 text-sm text-slate-500">{{ t('public.filterHint') }}</legend>
         <div class="flex flex-wrap gap-2">
-          <AppButton ui
+          <AppButton native
             v-for="tag in PUBLIC_SET_TAGS"
             :key="tag"
             type="button"
             :aria-pressed="tags.includes(tag)"
-            class="border bg-white px-4 py-2 text-sm text-slate-950 focus-visible:ring-2 focus-visible:ring-orange-500"
-            :class="
-              tags.includes(tag) ? 'border-orange-500 ring-2 ring-orange-500' : 'border-slate-300'
-            "
+            class="topic-filter"
             @click="toggle(tag)"
           >
+            <Check v-if="tags.includes(tag)" :size="15" aria-hidden="true" />
             {{ t(`public.tag.${tag}`) }}
           </AppButton>
           <AppButton v-if="tags.length" variant="white" @click="tags = []">{{
@@ -43,13 +40,13 @@
         </div>
       </fieldset>
     </div>
-    <p
+    <SectionEmpty
       v-if="!busy && !error && !items.length"
-      role="status"
-      class="py-20 text-center text-slate-500"
+      kind="search"
+      :description="t(search || tags.length ? 'public.noResults' : 'public.empty')"
     >
-      {{ t(search || tags.length ? 'public.noResults' : 'public.empty') }}
-    </p>
+      <AppButton v-if="search || tags.length" @click="clearFilters">{{ t('public.clear') }}</AppButton>
+    </SectionEmpty>
     <div v-if="!search.trim() && !tags.length" class="mt-6 space-y-6">
       <section v-for="section in popularSections" :key="section.tag" :aria-label="t(`public.tag.${section.tag}`)">
         <h2 class="text-xl font-semibold">{{ t(`public.tag.${section.tag}`) }}</h2>
@@ -78,6 +75,7 @@
   </main>
 </template>
 <script setup lang="ts">
+import Check from '@lucide/vue/dist/esm/icons/check.mjs'
 import { useAppLanguage } from '~/composables/language'
 import {
   PUBLIC_SET_TAGS,
@@ -179,4 +177,28 @@ onBeforeUnmount(() => {
   clearTimeout(timer)
   observer?.disconnect()
 })
+function clearFilters() {
+  search.value = ''
+  tags.value = []
+}
 </script>
+
+<style scoped>
+.topic-filter {
+  --app-button-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 15px;
+  font-size: 0.875rem;
+  background: var(--tracer-button-secondary);
+  color: var(--ui-text);
+  border: 1px solid transparent;
+}
+.topic-filter:hover { border-color: var(--ui-text-muted); }
+.topic-filter[aria-pressed="true"] {
+  background: var(--tracer-nav-purple);
+  color: var(--tracer-nav-purple-text);
+  border-color: currentColor;
+}
+</style>

@@ -213,12 +213,21 @@ const otherModes = computed(() =>
     width: 100%;
   }
 }
-@media (max-width: 560px) {
+@media (max-width: 767px) {
   .result-main {
+    padding: 0;
+    justify-content: center;
+    gap: clamp(16px, 4dvh, 36px);
     flex-direction: column-reverse;
     align-items: flex-start;
   }
   .result-chart {
+    width: min(100%, 16rem);
+    align-self: center;
+  }
+  .result-chart > div { font-size: 2.25rem; }
+  .result-message {
+    width: min(100%, 16rem);
     align-self: center;
   }
 }

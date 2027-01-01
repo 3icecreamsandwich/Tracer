@@ -1,9 +1,12 @@
+import { checkGeminiConnection } from '../../app/composables/ai/check-gemini'
+import { resolveWebAiTarget } from '../../app/composables/platform/ai-target'
+import { effectiveAiSettings } from '../../app/composables/ai/builtin/settings'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const mocks = vi.hoisted(() => ({
   aiSecretsGet: vi.fn(async () => null as string | null),
   aiSecretsSet: vi.fn(async () => undefined),
-  aiOpenAiCompatGetConfig: vi.fn(async () => null),
+  aiOpenAiCompatGetConfig: vi.fn(async () => null as { baseURL: string; modelId: string } | null),
   aiHttpFetch: vi.fn()
 }))
 
@@ -42,6 +45,37 @@ describe('ai registry', () => {
     mocks.aiOpenAiCompatGetConfig.mockReset()
     mocks.aiOpenAiCompatGetConfig.mockResolvedValue(null)
     mocks.aiHttpFetch.mockReset()
+  })
+
+  it('skips retired GitHub choices and keeps the next personal model', () => {
+    const settings = effectiveAiSettings({ aiMode: 'byok', defaultModelId: 'github:old', fallbackModelIds: ['gemini:gemini-helium'] } as any)
+    expect(settings.defaultModelId).toBe('gemini:gemini-helium')
+    expect(settings.fallbackModelIds).toEqual([])
+  })
+
+  it.each(['gemini-3.6-flash', 'gemini-helium', 'gemini-4-hydrogen', 'gemini-4-neon', 'gemini-4-carbon'])('checks %s without generation or fallback', async id => {
+    mocks.aiHttpFetch.mockResolvedValue(Response.json({ totalTokens: 3 }))
+    await checkGeminiConnection('gemini:' + id, new AbortController().signal)
+    const [url, init] = mocks.aiHttpFetch.mock.calls[0]!
+    expect(resolveWebAiTarget(url, init.method)?.provider).toBe('gemini')
+    expect(url).toBe('https://generativelanguage.googleapis.com/v1beta/models/' + id + ':countTokens')
+    expect(mocks.aiHttpFetch).toHaveBeenCalledTimes(1)
+  })
+
+  it.each([
+    ['openai:gpt-6.1-terra', 'openai'],
+    ['anthropic:claude-haiku-5-5', 'anthropic'],
+    ['ollama_cloud:gpt-oss:20b', 'ollama_cloud'],
+    ['openai_compat:configured', 'openai_compat']
+  ])('routes an isolated test for %s and surfaces provider failure', async (id, provider) => {
+    mocks.aiSecretsGet.mockResolvedValue('fixture')
+    mocks.aiOpenAiCompatGetConfig.mockResolvedValue({baseURL:'https://models.example.com/v1',modelId:'fixture'})
+    mocks.aiHttpFetch.mockResolvedValue(Response.json({error:{message:'quota'}}, {status:429}))
+    const result = await streamGroundedChatText({ model: await resolveAiModel([id]), system: 'Reply briefly', messages: [{role:'user',content:'Reply with OK.'}] })
+    await expect((async () => { for await (const _ of result.textStream) {} })()).rejects.toThrow()
+    expect(mocks.aiHttpFetch).toHaveBeenCalledTimes(1)
+    const [url, init] = mocks.aiHttpFetch.mock.calls[0]!
+    expect(resolveWebAiTarget(String(url), init.method, 'https://models.example.com')?.provider).toBe(provider)
   })
 
   it('rejects invalid qualified model ids', async () => {

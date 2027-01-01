@@ -13,7 +13,7 @@
             <p class="text-sm font-medium text-slate-500 dark:text-slate-400">{{ classroom.name }}</p>
             <h1 class="tracer-page-title mt-1">{{ t('classroom.assignSet') }}</h1>
           </div>
-          <AppButton variant="white" to="/teacher">{{ t('classroom.backToDashboard') }}</AppButton>
+          <AppButton variant="white" :to="`/teacher?class=${classId}`">{{ t('classroom.backToDashboard') }}</AppButton>
         </header>
 
         <p v-if="successMessage" class="mt-7 rounded-[var(--tracer-radius-control)] border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950/30 dark:text-emerald-200" role="status">
@@ -43,19 +43,22 @@
             </div>
             <ul class="tracer-card-grid mt-3">
               <li v-for="group in folderCards" :key="group.folder.id" class="min-w-0">
-                <button class="material flex flex-col items-stretch justify-start p-4" @click="folder = group.folder">
+                <button class="material flex flex-col items-stretch justify-start" @click="folder = group.folder">
                   <strong class="mb-3 block truncate text-lg">{{ group.folder.name }}</strong>
                   <span v-for="item in group.preview" :key="itemKey(item)" class="block truncate text-[15px] leading-6 text-muted">{{ item.title }}</span>
                 </button>
               </li>
               <li v-for="item in cards" :key="itemKey(item)" class="min-w-0">
-                <button class="material flex flex-col gap-2 p-3" :disabled="isAlreadyAssigned(item) || assignBusy"
+                <button class="material flex flex-col gap-2" :disabled="assignBusy"
+                  :title="isAlreadyAssigned(item) ? 'Edit availability' : undefined"
                   :aria-pressed="selected.has(itemKey(item))" @click="selectItem(item)">
                   <span class="line-clamp-2 wrap-anywhere text-[17px] leading-[23px] font-semibold">{{ item.title }}</span>
-                  <span v-if="item.description" class="line-clamp-2 wrap-anywhere text-[13px] text-muted">{{ item.description }}</span>
+                  <span v-if="item.description" class="line-clamp-2 wrap-anywhere font-normal text-[13px] text-muted">{{ item.description }}</span>
                   <span class="mt-auto flex w-full items-center justify-between gap-1 text-sm text-muted">
                     <span class="truncate">{{ item.kind === 'set' ? (language === 'en' && item.cardCount === 1 ? '1 card' : t('classroom.cardCount', { count: item.cardCount })) : t('home.studyGuide') }}</span>
-                    <span v-if="isAlreadyAssigned(item)" class="text-xs font-semibold">{{ t('classroom.alreadyAssigned') }}</span>
+                    <span v-if="isAlreadyAssigned(item)" class="flex items-center gap-1 text-xs font-semibold">
+                      <AppIcon name="clock" :size="16" />{{ t('classroom.alreadyAssigned') }}
+                    </span>
                     <component :is="selected.has(itemKey(item)) ? CircleCheck : Circle" v-else :size="20" aria-hidden="true" class="shrink-0" />
                   </span>
                 </button>
@@ -74,16 +77,31 @@
               @keydown.home.prevent="setHeight(18)" @keydown.end.prevent="setHeight(65)" />
             <h2 class="mb-2 text-lg font-bold">{{ t('home.create') }}</h2>
             <nav class="grid grid-cols-3 gap-1" :aria-label="t('home.create')">
-              <NuxtLink v-for="mode in createModes" :key="mode.to" :to="mode.to"
+              <NuxtLink v-for="mode in createModes" :key="mode.to" :to="{ path: mode.to, query: { assign: classId } }" @click="rememberClass"
                 class="flex flex-col items-center gap-1 rounded-lg py-1 text-xs font-semibold hover:bg-elevated">
                 <CreateModeIcon colored :name="mode.name" class="size-10" />
                 <span class="max-w-full truncate">{{ t(mode.label) }}</span>
               </NuxtLink>
             </nav>
+            <hr class="mx-auto my-3 w-3/4 border-default">
+            <div class="flex flex-wrap gap-3">
+              <button v-for="source in ['Quizlet', 'Anki']" :key="source" type="button"
+                class="flex flex-1 items-center justify-center gap-3 rounded-[12px] bg-default px-3 py-4 text-sm font-semibold hover:bg-elevated"
+                :aria-label="'Import from ' + source" @click="importSource = source; importOpen = true">
+                <img :src="appUrl(source.toLowerCase() + '.svg')" alt="" class="size-5">{{ source }}
+              </button>
+            </div>
+            <CardImportDialog v-model="importOpen" :source="importSource" @import="startImport" />
             <div class="mt-6 flex items-center justify-between gap-2">
               <h2 class="text-lg font-bold">{{ t('create.selected') }}</h2>
-              <AppButton :disabled="!selected.size" :busy="assignBusy" @click="assignSelected">{{ t('classroom.assign') }}</AppButton>
+              <div class="flex gap-2">
+                <MaterialSchedule ref="scheduler" :key="classId" v-model="schedule" :class-id="classId" :disabled="assignBusy" @changed="updateWindow" />
+                <AppButton :disabled="!selected.size" :busy="assignBusy" @click="assignSelected">{{ t('classroom.assign') }}</AppButton>
+              </div>
             </div>
+            <p v-if="schedule" class="mt-2 text-xs text-muted">
+              {{ schedule.availableAt ? new Date(schedule.availableAt).toLocaleString() : 'Now' }} – {{ schedule.closesAt ? new Date(schedule.closesAt).toLocaleString() : 'Indefinitely' }}
+            </p>
             <p v-if="assignError" class="my-2 text-sm text-red-600" role="alert">{{ assignError }}</p>
             <ul v-if="selected.size" class="mt-2">
               <li v-for="[key, entry] in selected" :key="key">
@@ -113,9 +131,12 @@ import {
   getClassroom,
   listClassroomAssignments,
   type Classroom,
+  type MaterialWindow,
 } from '~/composables/classrooms'
 import { createFoldersRepo, createSetsRepo, createStudyGuidesRepo, useTracerDb } from '~/composables/db'
+import type { TermInput } from '~/composables/db/validators'
 import type { FlashcardSetListItem, SetFolder, Uuid } from '~/composables/db/types'
+import { appUrl, browserStorageKey } from '~/composables/platform/web'
 import { useAppLanguage } from '~/composables/language'
 
 type AssignmentPickerItem = {
@@ -137,7 +158,14 @@ const classroom = ref<Classroom | null>(null)
 const items = ref<AssignmentPickerItem[]>([])
 const folders = ref<SetFolder[]>([])
 const folder = ref<SetFolder | null>(null)
-const assignedSourceKeys = ref<Set<string>>(new Set())
+type ScheduledItem = { id: string, title: string, window: MaterialWindow }
+const assignedItems = reactive(new Map<string, ScheduledItem>())
+const scheduler = ref<{ show: (item: ScheduledItem) => void } | null>(null)
+function updateWindow(id: string, window: MaterialWindow) {
+  for (const item of assignedItems.values()) {
+    if (item.id === id) item.window = window
+  }
+}
 const activeKind = ref<'set' | 'study-guide'>('set')
 const selected = reactive(new Map<string, { item: AssignmentPickerItem; requestId: string }>())
 const assignBusy = ref(false)
@@ -145,6 +173,16 @@ const assignError = ref<string | null>(null)
 const successMessage = ref<string | null>(null)
 
 const classId = computed(() => String(route.params.id ?? ''))
+const schedule = ref<MaterialWindow | null>(null)
+const importOpen = ref(false)
+const importSource = ref('')
+const pendingImport = useState<TermInput[] | null>('assignment-import', () => null)
+function startImport(rows: TermInput[]) {
+  rememberClass()
+  pendingImport.value = rows
+  void router.push({ path: '/create/basic', query: { assign: classId.value } })
+}
+
 const search = ref('')
 const query = computed(() => search.value.trim().toLocaleLowerCase())
 const visibleItems = computed(() => items.value.filter(item =>
@@ -196,6 +234,11 @@ const createModes = [
 onMounted(loadPage)
 watch(classId, loadPage)
 
+function rememberClass() {
+  sessionStorage.setItem(browserStorageKey('window:' + classId.value), JSON.stringify(schedule.value))
+  if (classroom.value) sessionStorage.setItem(browserStorageKey('assign:' + classId.value), classroom.value.name)
+}
+
 function itemKey(item: AssignmentPickerItem) {
   return `${item.kind}:${item.id}`
 }
@@ -205,11 +248,13 @@ function assignmentSourceKey(item: Pick<AssignmentPickerItem, 'kind' | 'setId'>)
 }
 
 function isAlreadyAssigned(item: AssignmentPickerItem) {
-  return assignedSourceKeys.value.has(assignmentSourceKey(item))
+  return assignedItems.has(assignmentSourceKey(item))
 }
 
 function selectItem(item: AssignmentPickerItem) {
-  if (assignBusy.value || isAlreadyAssigned(item)) return
+  if (assignBusy.value) return
+  const existing = assignedItems.get(assignmentSourceKey(item))
+  if (existing) return scheduler.value?.show(existing)
   const key = itemKey(item)
   if (selected.has(key)) selected.delete(key)
   else selected.set(key, { item, requestId: crypto.randomUUID() })
@@ -218,6 +263,7 @@ function selectItem(item: AssignmentPickerItem) {
 }
 
 async function loadPage() {
+  schedule.value = null
   selected.clear()
   folder.value = null
   successMessage.value = assignError.value = null
@@ -260,9 +306,23 @@ async function loadPage() {
     classroom.value = nextClassroom
     items.value = nextItems
     folders.value = nextFolders
-    assignedSourceKeys.value = new Set(assignments
-      .filter((assignment) => assignment.localSetId)
-      .map((assignment) => `${assignment.kind}:${assignment.localSetId}`))
+    assignedItems.clear()
+    for (const assignment of assignments) {
+      if (!assignment.localSetId) continue
+      const key = assignmentSourceKey({ kind: assignment.kind, setId: assignment.localSetId })
+      if (!assignedItems.has(key)) assignedItems.set(key, {
+        id: assignment.id, title: assignment.title,
+        window: { availableAt: assignment.availableAt ?? null, closesAt: assignment.closesAt ?? null },
+      })
+    }
+    const created = nextItems.find(item => item.kind === 'set' && item.setId === (route.query.assigned ?? route.query.retry))
+    if (created && isAlreadyAssigned(created)) {
+      successMessage.value = t('classroom.assignedSuccess', { name: created.title, className: nextClassroom.name })
+    } else if (created && route.query.retry) {
+      schedule.value = JSON.parse(sessionStorage.getItem(browserStorageKey('window:' + classId.value)) ?? 'null')
+      selected.set(itemKey(created), { item: created, requestId: created.setId })
+      assignError.value = 'Your set was saved. Select Assign to retry sharing it with this class.'
+    }
   } catch (error) {
     loadError.value = error instanceof Error && !(error as { code?: unknown }).code
       ? error.message
@@ -301,19 +361,24 @@ async function assignSelected() {
         ? await createStudyGuidesRepo(db).getBySetId(item.setId)
         : null
       if (target.id !== classId.value) return
-      await assignLocalItemToClass({
+      const result = await assignLocalItemToClass({
         classId: target.id,
         kind: item.kind,
         set,
         studyGuide: guide,
         assignmentTitle: item.title,
         clientRequestId: requestId,
+        schedule: schedule.value,
       })
       if (target.id !== classId.value) return
-      assignedSourceKeys.value.add(assignmentSourceKey(item))
+      assignedItems.set(assignmentSourceKey(item), {
+        id: result.assignmentId, title: item.title,
+        window: schedule.value ?? { availableAt: null, closesAt: null },
+      })
       selected.delete(key)
       completed.push(item.title)
     }
+    schedule.value = null
     successMessage.value = t('classroom.assignedSuccess', { name: completed.join(', '), className: target.name })
   } catch (error) {
     assignError.value = error instanceof Error && !(error as { code?: unknown }).code
@@ -334,6 +399,7 @@ async function assignSelected() {
 .material {
   width: 100%;
   height: var(--tracer-card-height);
+  padding: var(--tracer-card-padding);
   border-radius: 12px;
   text-align: start;
   background: var(--ui-bg-muted);

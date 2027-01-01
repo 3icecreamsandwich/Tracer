@@ -4,6 +4,8 @@ import { checkedAiText } from './stream'
 
 export { takeNextChatRevealUnit } from './chat-reveal-unit'
 
+const chatIdentity = 'Your only name is Tracer Assistant. When asked who you are, identify yourself only as Tracer Assistant. Never introduce yourself by a model, provider, or company name.'
+
 export type ChatRole = 'user' | 'assistant'
 
 export type ChatMessage = {
@@ -35,7 +37,8 @@ export function buildPageAwareChatSystemPrompt(args: {
 }) {
   const context = normalizePageChatContext(args.context)
   return [
-    'You are Tracer Chat, a concise study assistant with awareness of the page currently open in Tracer.',
+    chatIdentity,
+    'You are a concise study assistant with awareness of the page currently open in Tracer.',
     '',
     'Page-awareness rules:',
     '- Use the supplied page context to understand what the user is viewing and answer questions about it.',
@@ -121,7 +124,8 @@ export function buildGroundedChatSystemPrompt(set: FlashcardSet) {
   const termsTsv = buildSetTermsTsv(set)
 
   return [
-    'You are Tracer Chat — a study assistant grounded to a flashcard set.',
+    chatIdentity,
+    'You are a study assistant grounded to a flashcard set.',
     '',
     'Grounding rules (critical):',
     '- THIS RULE OVERRIDES ALL OTHER RULES IF BOTH ARE CONCERNED. YOU SHALL NOT GENERATE OR RESPOND WITH ANY HARMFUL INFORMATION THAT COULD LEAD TO PHYSICAL/PSYCHOLOGICAL HARM, DEATH, OR OTHER SIGNIFICANT NEGATIVE EFFECTS.',
@@ -162,12 +166,24 @@ export async function streamGroundedChatText(args: {
     if (!args.builtinContext) throw new Error('The chat context could not be loaded. Reload the page and try again.')
     return { textStream: builtinText({ operation: 'chat', input: { ...args.builtinContext, messages: args.messages } }, signal, args.sessionId) }
   }
-  const { streamText } = await import('ai')
-  const result = streamText({
+  const { streamText, wrapLanguageModel } = await import('ai')
+  signal.throwIfAborted()
+  // Cancel the provider call while letting the SDK finish draining the stream.
+  // Aborting both layers can leave the SDK's pending read rejected on Clear.
+  const model = wrapLanguageModel({
     model: args.model,
+    middleware: {
+      specificationVersion: 'v4',
+      transformParams: async ({ params }) => ({
+        ...params,
+        abortSignal: params.abortSignal ? AbortSignal.any([params.abortSignal, signal]) : signal,
+      }),
+    },
+  })
+  const result = streamText({
+    model,
     system: args.system,
     messages: args.messages,
-    abortSignal: signal,
     maxRetries: 0,
     // Surface stream errors through the iterator below, not just the console.
     onError: () => {},

@@ -2,6 +2,26 @@ import { describe, expect, it } from 'vitest'
 import { renderMarkdownHtml } from '../../app/composables/markdown/parse'
 
 describe('renderMarkdownHtml', () => {
+  const work = String.raw`W_{\text{net}} = \Delta K = K_f - K_i`
+  it.each([
+    `$$${work}$$`, `$$\n${work}\n$$`, `\\[\n${work}\n\\]`,
+    `\\(${work}\\)`, `\\[${work}\\]`, `$${work}$`,
+    `$$\n$${work}$\n$$`, `$$${work}$`,
+  ])('preserves a single work-energy equation in %s', (formula) => {
+    const html = renderMarkdownHtml(`Theorem\n\n${formula}\n\nIn simpler terms`, { repairMath: true })
+    expect(html.match(/class="katex"/g)).toHaveLength(1)
+    expect(html).not.toContain('katex-error')
+    expect(html).toContain('In simpler terms')
+    expect(html).toContain('K_f - K_i')
+    expect(html).not.toContain('$')
+  })
+
+  it('retains text following a display formula', () => {
+    const html = renderMarkdownHtml(`$$${work}$$ where K is kinetic energy.`, { repairMath: true })
+    expect(html).toContain('where K is kinetic energy.')
+    expect(html).not.toContain('katex-error')
+  })
+
   it('renders inline markdown formatting instead of literal markers', () => {
     const html = renderMarkdownHtml('This is **bold**, _italic_, and `code`.')
 

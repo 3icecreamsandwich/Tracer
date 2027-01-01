@@ -24,14 +24,14 @@ const modePath = (mode: typeof modes[number]['key']) => mode === 'chat'
 </script>
 
 <template>
-  <article class="library-card relative h-(--tracer-card-height) min-w-0 justify-between p-3" :class="{ 'library-card--selected': selected }">
+  <article class="library-card relative h-(--tracer-card-height) min-w-0 justify-between p-(--tracer-card-padding)" :class="{ 'library-card--selected': selected }">
     <div class="flex flex-col gap-2">
-      <h3 class="m-0 min-w-0 wrap-break-word text-[17px] leading-[23px] font-semibold text-default max-[767px]:text-[19px]">
+      <h3 class="m-0 min-w-0 wrap-break-word text-[17px] leading-5.75 font-semibold text-default max-[767px]:text-[19px]">
         <NuxtLink :to="set.to" :draggable="false" class="after:absolute after:inset-0 after:rounded-xl">
           <span class="line-clamp-2">{{ set.title }}</span>
         </NuxtLink>
       </h3>
-      <p v-if="set.description" :class="set.kind === 'set' ? 'line-clamp-2' : 'line-clamp-3 max-[767px]:line-clamp-2'" class="m-0 w-full wrap-anywhere text-[13px] leading-[18px] font-[400] text-muted max-[767px]:text-[15px]">
+      <p v-if="set.description" :class="set.kind === 'set' ? 'line-clamp-2' : 'line-clamp-3 max-[767px]:line-clamp-2'" class="m-0 w-full wrap-anywhere text-[13px] leading-4.5 font-normal text-muted max-[767px]:text-[15px]">
         {{ set.description }}
       </p>
     </div>

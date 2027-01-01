@@ -19,11 +19,12 @@
 </template>
 
 <script setup lang="ts">
+import type { RouteLocationRaw } from "vue-router"
 const props = withDefaults(defineProps<{
   native?: boolean
   ui?: boolean
   color?: 'primary' | 'secondary' | 'neutral' | 'error' | 'success' | 'warning' | 'info'
-  to?: string
+  to?: RouteLocationRaw
   type?: 'button' | 'submit' | 'reset'
   variant?: 'dark' | 'white' | 'danger' | 'solid' | 'soft' | 'ghost' | 'outline' | 'subtle' | 'link'
   size?: 'xs' | 'sm' | 'md' | 'lg' | 'xl'

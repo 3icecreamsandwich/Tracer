@@ -16,7 +16,22 @@
       <h1 v-if="stage !== 'finishing' && stage !== 'account'" class="inline-block bg-gradient-to-r from-red-600 via-orange-500 to-orange-400
                bg-clip-text text-[36px] font-bold sm:text-[42px] leading-tight text-transparent">{{ t('auth.firstRunTitle') }}</h1>
 
-      <template v-if="stage === 'account'">
+      <form v-if="recovering" class="auth-form space-y-4" @submit.prevent="requestReset">
+        <h1 class="text-2xl font-bold">Reset password</h1>
+        <p v-if="resetSent" role="status">If an account exists for that email, we’ve sent a reset link. Open it in this browser.</p>
+        <template v-else>
+          <label for="reset-email" class="block text-sm font-bold">{{ t('auth.email') }}</label>
+          <UInput id="reset-email" v-model="email" type="email" autocomplete="email" required class="w-full" />
+          <TurnstileWidget ref="turnstileWidget" :site-key="turnstileSiteKey" action="password_reset"
+            :disabled="busy" @verified="onCaptchaVerified" @expired="onCaptchaExpired" />
+          <AppButton ui variant="solid" type="submit" class="auth-primary" :disabled="busy || !configured || !captchaToken">
+            Send reset link
+          </AppButton>
+        </template>
+        <button type="button" class="w-full text-sm underline underline-offset-2" :disabled="busy" @click="setRecovery(false)">Back to sign in</button>
+      </form>
+
+      <template v-else-if="stage === 'account'">
 
         <HorizontalSwitcher
           v-if="mode === 'signup'"
@@ -129,6 +144,8 @@
             <LoadingSpinner v-if="busyProvider === 'email'" size="sm" />
             <template v-else>{{ mode === 'signup' ? t('auth.letsGo') : t('auth.signInEmail') }}</template>
           </AppButton>
+          <button v-if="mode === 'signin'" type="button" class="block w-full text-sm underline underline-offset-2"
+            :disabled="busy" @click="setRecovery(true)">Forgot password?</button>
         </form>
 
         <AppButton ui type="button" class="mt-2 w-full !bg-transparent hover:!bg-transparent shadow-none justify-center text-sm text-neutral-700 underline underline-offset-2 hover:text-neutral-950 dark:text-slate-300 dark:hover:text-white" :disabled="busy" @click="toggleMode">
@@ -307,6 +324,38 @@ function clearError() { error.value = null; errorCode.value = null }
 function clearCaptcha() { captchaToken.value = ''; turnstileWidget.value?.reset() }
 function onCaptchaVerified(token: string) { captchaToken.value = token }
 function onCaptchaExpired() { captchaToken.value = '' }
+const recovering = ref(false)
+const resetSent = ref(false)
+
+function setRecovery(open: boolean) {
+  clearError()
+  clearCaptcha()
+  accountPassword.value = ''
+  showAccountPassword.value = false
+  if (!email.value.includes('@')) email.value = ''
+  resetSent.value = false
+  recovering.value = open
+}
+
+async function requestReset() {
+  if (busy.value || !configured.value || !captchaToken.value) return
+  clearError()
+  busyProvider.value = 'email'
+  try {
+    const { error: failure } = await getSupabaseClient().auth.resetPasswordForEmail(email.value.trim(), {
+      redirectTo: new URL(appUrl('auth/callback'), location.origin).href,
+      captchaToken: captchaToken.value,
+    })
+    if (failure) throw failure
+    resetSent.value = true
+  } catch (input) {
+    translatedError(input)
+  } finally {
+    clearCaptcha()
+    busyProvider.value = null
+  }
+}
+
 function toggleMode() { mode.value = mode.value === 'signup' ? 'signin' : 'signup'; accountPassword.value = ''; showAccountPassword.value = false; acceptedTerms.value = false; ageConfirmed.value = false; clearCaptcha(); clearError() }
 function returnToSignIn() { void cancelPendingEmailVerification(pendingVerification.value); pendingVerification.value = null; stage.value = 'account'; mode.value = 'signin'; accountPassword.value = ''; showAccountPassword.value = false; clearCaptcha(); clearError() }
 
@@ -440,12 +489,12 @@ async function onLocalSetup() {
       submittedName: name.value,
       language: language.value,
     })
-    if (pendingSignupRole.value) await initializeUserRole(pendingSignupRole.value)
+    const role = pendingSignupRole.value ? await initializeUserRole(pendingSignupRole.value) : null
     await saveAuthenticatedLocalProfile({ session: activeSession.value, ...prepared })
 
     markUnlocked()
     localStorage.removeItem(browserStorageKey('signup-role'))
-    location.replace(appUrl())
+    location.replace(role === 'teacher' ? appUrl('teacher') : appUrl())
   } catch (input) {
     stage.value = 'account'
     translatedError(input)

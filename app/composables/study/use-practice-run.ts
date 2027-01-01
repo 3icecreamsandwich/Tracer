@@ -1,6 +1,7 @@
 import { computed, reactive, ref, shallowRef, watch, type Ref } from "vue"
 import type { FlashcardSet } from "../db/types"
 import { parseLearnAugmentJson } from "../learn/augment-response"
+import { BUILTIN_MODEL_ID } from "../ai/builtin/types"
 import { createRandomSeed } from "../random"
 import type { createStudyModelResolver } from "./study-model-resolver"
 import {
@@ -53,6 +54,9 @@ export function usePracticeRun({
 }: PracticeRunOptions) {
   const router = useRouter()
 
+  const canStartBuiltinPractice = computed(() =>
+    learnHybridEnabled.value && defaultModelId.value === BUILTIN_MODEL_ID && !isWebPreview.value && !!set.value?.terms.length,
+  )
   const learnBusy = ref(false)
   const learnError = ref<string | null>(null)
 
@@ -452,7 +456,7 @@ export function usePracticeRun({
     learnIsNavigating.value = false
   }
 
-  async function buildLearnQuestionsForSet(s: FlashcardSet) {
+  async function buildLearnQuestionsForSet(s: FlashcardSet, useBuiltinAi: boolean) {
     const seed = learnSeed()
     const selectedTypes = enabledPracticeQuestionTypes()
     const baseline = generateLearnQuestionsWithFallback(s.terms, {
@@ -467,6 +471,7 @@ export function usePracticeRun({
     if (!learnHybridEnabled.value) return baseline
     if (!defaultModelId.value) return baseline
     if (isWebPreview.value) return baseline
+    if (defaultModelId.value === BUILTIN_MODEL_ID && !useBuiltinAi) return baseline
 
     learnBusy.value = true
     try {
@@ -488,7 +493,8 @@ export function usePracticeRun({
         0,
         Math.min(practiceQuestionCount.value, practiceQuestionLimit.value),
       )
-    } catch {
+    } catch (error) {
+      if (useBuiltinAi) learnError.value = error instanceof Error ? error.message : "Could not generate AI practice questions."
       return baseline
     } finally {
       learnBusy.value = false
@@ -498,6 +504,7 @@ export function usePracticeRun({
   async function startLearnRun(options?: {
     resetCounter?: boolean
     startTimer?: boolean
+    useBuiltinAi?: boolean
   }) {
     cancelPracticeAnswerFeedback()
     const s = set.value
@@ -506,7 +513,7 @@ export function usePracticeRun({
     learnError.value = null
     learnBusy.value = true
     try {
-      const list = await buildLearnQuestionsForSet(s)
+      const list = await buildLearnQuestionsForSet(s, options?.useBuiltinAi === true)
       learnQuestions.value = list
       learnCursorIndex.value = 0
       learnAnswersByQuestionId.value = {}
@@ -611,7 +618,8 @@ export function usePracticeRun({
     persistPracticeRun()
   }
 
-  function applyPracticeSettings() {
+  function applyPracticeSettings(useBuiltinAi = false) {
+    if (learnBusy.value || practiceAnswerBusy.value) return
     practiceSettingsOpen.value = false
     if (practiceSessionMode.value === "test") {
       const currentSet = set.value
@@ -631,7 +639,7 @@ export function usePracticeRun({
     }
     learnRunCounter.value += 1
     onRestart()
-    void startLearnRun({ startTimer: true })
+    void startLearnRun({ startTimer: true, useBuiltinAi: useBuiltinAi && canStartBuiltinPractice.value })
   }
 
   watch(
@@ -657,6 +665,7 @@ export function usePracticeRun({
       answerLearnTrueFalse,
       answerLearnWritten,
       applyPracticeSettings,
+      canStartBuiltinPractice,
       clampPracticeQuestionCount,
       continueAfterWrittenFeedback,
       continueAfterWrongChoice,

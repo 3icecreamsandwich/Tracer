@@ -22,7 +22,7 @@ export function createChatRevealQueue<T extends ChatRevealMessage>(
   options: ChatRevealQueueOptions<T>
 ) {
   const jobs = new Map<string, ChatRevealJob>()
-  const intervalMs = options.intervalMs ?? 18
+  const intervalMs = options.intervalMs ?? 22
 
   function stop(messageId: string, job: ChatRevealJob) {
     if (job.timer !== null) clearInterval(job.timer)
@@ -73,12 +73,8 @@ export function createChatRevealQueue<T extends ChatRevealMessage>(
   function finish(messageId: string) {
     const job = jobs.get(messageId)
     if (!job) return
-    if(job.pending) {
-      const pending=job.pending
-      options.updateMessage(messageId,message=>({...message,content:message.content+pending}))
-      options.onReveal?.()
-    }
-    stop(messageId,job)
+    job.complete = true
+    if (!job.pending) stop(messageId, job)
   }
 
   function flush() {

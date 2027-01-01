@@ -27,6 +27,8 @@ export function addProviderDefaultsToModelRoute(
 ): string[] {
   const route = [...new Set(currentRoute.map((id) => id.trim()).filter(Boolean))]
   for (const providerId of providerIds) {
+    // Restoring credentials should preserve an explicitly selected model.
+    if (route.some(id => id.startsWith(`${providerId}:`))) continue
     const modelId = providerDefaultModelId(providerId, options)
     if (modelId && !route.includes(modelId)) route.push(modelId)
   }

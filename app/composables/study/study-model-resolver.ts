@@ -7,8 +7,8 @@ export function createStudyModelResolver(fallbackModelIds: Readonly<Ref<string[]
     promise: Promise<any>
   } | null>(null)
 
-  return async function resolveModel(modelId: string) {
-    const route = [modelId, ...fallbackModelIds.value]
+  return async function resolveModel(modelId: string, fallbacks = fallbackModelIds.value) {
+    const route = [modelId, ...fallbacks]
     const cacheId = route.join("\n")
     const cached = cachedModel.value
     if (cached?.id === cacheId) return cached.model

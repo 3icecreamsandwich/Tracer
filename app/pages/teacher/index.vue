@@ -17,8 +17,9 @@
 
       <section v-else-if="classes.length === 0" class="flex flex-1 items-center justify-center">
         <div class="tracer-panel tracer-dashboard-panel w-full max-w-xl text-center">
-          <div class="mx-auto flex h-14 w-14 items-center justify-center rounded-[var(--tracer-radius-surface)] bg-slate-950 text-2xl text-white dark:bg-white dark:text-slate-950" aria-hidden="true">＋</div>
+          <div class="mx-auto w-48"><EmptyIllustration kind="people" /></div>
           <h1 class="tracer-page-title mt-5">{{ t('classroom.noClassesTitle') }}</h1>
+          <p class="mx-auto mt-3 max-w-sm text-sm text-muted">Create your first class, then add students and assign materials.</p>
           <AppButton class="teacher-primary mt-6" size="lg" @click="createOpen = true">
             <MobileActionLabel icon="plus">{{ t('classroom.createClass') }}</MobileActionLabel>
           </AppButton>
@@ -80,7 +81,7 @@
             <h2 id="class-progress-title" class="text-xl font-semibold">{{ t('classroom.progress') }}</h2>
             <AppButton v-if="selectedClass" variant="white" :to="`/teacher/classes/${selectedClass.id}`"><MobileActionLabel icon="details">{{ t('classroom.detailedView') }}</MobileActionLabel></AppButton>
           </div>
-          <div class="tracer-dashboard-metrics mt-2 grid-cols-3">
+          <div class="teacher-metrics tracer-dashboard-metrics mt-3 md:grid-cols-3">
             <article>
               <p class="text-sm text-muted">{{ t('classroom.meanAccuracy') }}</p>
               <p class="tracer-dashboard-value" :class="accuracyClass(progressSummary.meanAccuracy)">{{ formatPercent(progressSummary.meanAccuracy) }}</p>
@@ -100,11 +101,11 @@
           <section class="tracer-panel tracer-dashboard-panel" aria-labelledby="assigned-materials-title">
             <div class="tracer-dashboard-header">
               <h2 id="assigned-materials-title" class="text-xl font-semibold">{{ t('classroom.assignedMaterials') }}</h2>
-              <AppButton v-if="selectedClass" class="teacher-primary" :to="`/teacher/classes/${selectedClass.id}/assign`"><MobileActionLabel icon="assign">{{ t('classroom.assign') }}</MobileActionLabel></AppButton>
+              <AppButton v-if="selectedClass && assignments.length" class="teacher-primary" :to="`/teacher/classes/${selectedClass.id}/assign`"><MobileActionLabel icon="assign">{{ t('classroom.assign') }}</MobileActionLabel></AppButton>
             </div>
-            <p v-if="assignments.length === 0" class="mt-3 py-2 text-sm text-muted">
-              {{ t('classroom.noAssignedMaterials') }}
-            </p>
+            <SectionEmpty v-if="!assignments.length" kind="materials" description="No materials have been assigned to this class yet.">
+              <AppButton v-if="selectedClass" class="teacher-primary" :to="`/teacher/classes/${selectedClass.id}/assign`">{{ t('classroom.assign') }}</AppButton>
+            </SectionEmpty>
             <ul
               v-else
               class="divided-list"
@@ -122,8 +123,9 @@
                   </span>
                   <span class="min-w-0 flex-1">
                     <span class="block truncate font-semibold">{{ assignment.kind === 'study-guide' ? assignment.title.replace(/^Study guide\s*[·:]\s*/i, '') : assignment.title }}</span>
-                    <span class="mt-1 block truncate text-sm text-muted">
+                    <span class="mt-1 block truncate text-sm font-normal text-muted">
                       {{ t(assignment.kind === 'study-guide' ? 'home.studyGuide' : 'home.flashcards') }} · {{ formatAssignmentDate(assignment.createdAt) }}
+                      <span v-if="assignment.availableAt || assignment.closesAt"> · Scheduled</span>
                     </span>
                   </span>
                   <span v-if="openingAssignmentId === assignment.id" aria-hidden="true">…</span>
@@ -137,9 +139,11 @@
           <section class="tracer-panel tracer-dashboard-panel" aria-labelledby="activity-title">
             <div class="tracer-dashboard-header">
               <h2 id="activity-title" class="text-xl font-semibold">{{ t('classroom.recentActivity') }}</h2>
-              <AppButton v-if="selectedClass" variant="white" @click="openCode"><MobileActionLabel icon="invite">{{ t('classroom.addStudents') }}</MobileActionLabel></AppButton>
+              <AppButton v-if="selectedClass && recentProgress.length" variant="white" @click="openCode"><MobileActionLabel icon="invite">{{ t('classroom.addMembers') }}</MobileActionLabel></AppButton>
             </div>
-            <p v-if="recentProgress.length === 0" class="mt-3 py-2 text-sm text-muted">{{ t('classroom.noActivity') }}</p>
+            <SectionEmpty v-if="!recentProgress.length" kind="activity" description="Student activity will appear here after a study session.">
+              <AppButton v-if="selectedClass" variant="white" @click="openCode">{{ t('classroom.addMembers') }}</AppButton>
+            </SectionEmpty>
             <ul v-else class="divided-list">
               <li v-for="row in recentProgress" :key="row.attemptId ?? undefined" class="tracer-dashboard-row">
                 <UserAvatar :name="row.displayName" :student="row.studentId" class="size-10" />
@@ -303,7 +307,7 @@ async function runDashboardLoad() {
       await router.replace('/')
       return
     }
-    classes.value = role === 'super' ? nextClasses.filter((item) => item.canTeach) : nextClasses
+    classes.value = nextClasses.filter((item) => item.canTeach)
     const requested = route.query.class ?? selectedClassId.value
     selectedClassId.value = classes.value.find(item => item.id === requested)?.id ?? classes.value[0]?.id ?? ''
   } catch (error) {
@@ -397,6 +401,13 @@ function formatActivityDate(value: string | null) {
 </script>
 
 <style scoped>
+.teacher-metrics article { background: var(--ui-bg); border-radius: 12px; padding: 12px 16px; font-variant-numeric: tabular-nums; }
+@media (max-width: 767px) {
+  .teacher-metrics { row-gap: 6px; }
+  .teacher-metrics article { flex-direction: row; align-items: center; padding: 8px 12px; }
+  .teacher-metrics .tracer-dashboard-value { margin: 0; }
+}
+
 :global(html:not(.dark)) .teacher-primary {
   --tracer-button-primary: #111827;
 }
