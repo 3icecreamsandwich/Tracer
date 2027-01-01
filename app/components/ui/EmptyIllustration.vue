@@ -51,4 +51,10 @@ defineProps<{ kind: 'cards' | 'history' | 'people' | 'materials' | 'activity' | 
 }
 .paper { fill: color-mix(in srgb, var(--ui-text-muted) 10%, var(--ui-bg)); }
 .shade { fill: color-mix(in srgb, var(--ui-text-muted) 19%, var(--ui-bg)); }
+:global(.dark .empty-art) {
+  filter: none;
+  color: color-mix(in srgb, #9bbcf3 21%, var(--ui-bg));
+}
+:global(.dark .empty-art .paper) { fill: color-mix(in srgb, #9bbcf3 8%, var(--ui-bg)); }
+:global(.dark .empty-art .shade) { fill: color-mix(in srgb, #9bbcf3 15%, var(--ui-bg)); }
 </style>

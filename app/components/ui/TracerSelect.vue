@@ -1,5 +1,6 @@
 <script lang="ts">
 import { defineComponent, h, Fragment } from "vue"
+import ChevronDown from "@lucide/vue/dist/esm/icons/chevron-down.mjs"
 import USelect from "@nuxt/ui/components/Select.vue"
 
 export default defineComponent({
@@ -59,6 +60,8 @@ export default defineComponent({
           emit("update:modelValue", value)
           emit("change", { target: { value } })
         },
+      }, {
+        trailing: () => h(ChevronDown, { size: 18, class: "text-muted", "aria-hidden": true }),
       })
   },
 })

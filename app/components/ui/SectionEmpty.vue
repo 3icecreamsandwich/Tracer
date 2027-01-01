@@ -3,7 +3,7 @@
     <div class="block w-full max-w-48 leading-none">
       <EmptyIllustration :kind="kind" />
     </div>
-    <p class="max-w-sm text-sm font-normal text-muted">{{ description }}</p>
+    <p class="max-w-52 not-last:mb-1 text-balance text-sm font-normal text-muted">{{ description }}</p>
     <slot />
   </div>
 </template>

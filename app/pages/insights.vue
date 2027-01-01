@@ -82,8 +82,8 @@
           </ul>
           <div v-else class="recent-empty">
             <EmptyIllustration kind="history" />
-            <div class="flex flex-col items-center justify-center gap-2 text-center">
-              <p class="text-sm text-muted">
+            <div class="flex flex-col items-center justify-center gap-3 text-center">
+              <p class="max-w-72 text-balance text-sm text-muted">
                 {{ setId ? "You haven't studied this set." : 'No study sessions yet.' }}
               </p>
               <AppButton v-if="setId" :to="`/set/${setId}`">Study now</AppButton>
@@ -257,6 +257,7 @@ async function refreshTips() {
 /* Through the bottom of the fifth recent session, including four row gaps. */
 .dashboard-lists { --dashboard-list-min: 344px; }
 .recent-empty {
+  padding-bottom: 16px;
   display: grid;
   flex: 1;
   grid-template-rows: minmax(120px, 14rem) auto;

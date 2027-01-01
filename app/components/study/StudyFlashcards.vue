@@ -180,7 +180,7 @@
           <div class="review-empty-art">
             <EmptyIllustration kind="cards" />
           </div>
-          <p class="text-base text-muted" role="status">
+          <p class="max-w-80 not-last:mb-1 text-balance text-base text-muted" role="status">
             {{ t(isStarredOnlyEmpty ? 'set.noStarred' : reviewEmptyMessages[reviewFilter]) }}
           </p>
           <AppButton v-if="reviewFilter !== 'all'" @click="setReviewFilter('all')">{{ t('set.reviewAllTerms') }}</AppButton>
