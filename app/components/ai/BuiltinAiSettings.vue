@@ -9,7 +9,7 @@
       </div>
       <AppButton ui type="button" class="shrink-0" :disabled="loading" ref="configureButton" @click="openConfigure">{{ t('ai.configure') }}</AppButton>
     </div>
-    <AiAllowanceBar v-if="mode === 'builtin'" :allowance="allowance" :reset-date="resetDate" />
+    <AiAllowanceBar v-if="mode === 'builtin'" :allowance="allowance" :remaining="monthlyRemaining" :reset-date="resetDate" />
     <p v-if="saveError" role="alert" class="mt-2 text-sm text-red-700">{{ saveError }}</p>
   </section>
   <BaseModal :open="configureOpen" :title="t('ai.configure')" panel-class="max-w-2xl" close-label="Close AI configuration" :busy="saving" @close="configureOpen=false">
@@ -19,7 +19,7 @@
       </TracerSelect>
 
     <div v-if="mode === 'builtin'" class="mt-5 space-y-3 text-sm text-slate-600 dark:text-slate-300">
-      <AiAllowanceBar :allowance="allowance" :reset-date="resetDate" />
+      <AiAllowanceBar :allowance="allowance" :remaining="monthlyRemaining" :reset-date="resetDate" />
       <p>{{ message || summary }}</p>
       <AppButton ui type="button" class="border border-slate-300 px-3 py-2 text-xs dark:border-slate-700 disabled:opacity-50" :disabled="refreshing" @click="refresh">{{ refreshing ? t('ai.checking') : t('ai.refresh') }}</AppButton>
     </div>
@@ -53,11 +53,13 @@ const allowance=ref<BuiltinUsage|null>(null),message=ref(''),saveError=ref('')
 const setupIncomplete=ref(false)
 let mounted=true
 const resetDate=computed(()=>allowance.value ? new Intl.DateTimeFormat(language.value,{month:'short',day:'numeric',timeZone:'UTC'}).format(new Date(allowance.value.resetsAt)) : '')
+// Reservations limit admission while requests run. Only charges reduce the displayed allowance.
+const monthlyRemaining = computed(() => allowance.value ? Math.max(0, allowance.value.limit - allowance.value.used) : 0)
 const summary=computed(()=>{
   if(loading.value) return t('ai.loading')
   if(mode.value==='byok') return t('ai.usingOwn')
-  if(allowance.value?.remaining===0) return t('ai.used', { date: resetDate.value })
-  if(allowance.value) return t('ai.remaining', { remaining: allowance.value.remaining, limit: allowance.value.limit, date: resetDate.value })
+  if(allowance.value && monthlyRemaining.value === 0) return t('ai.used', { date: resetDate.value })
+  if(allowance.value) return t('ai.remaining', { remaining: monthlyRemaining.value, limit: allowance.value.limit, date: resetDate.value })
   return message.value ? (setupIncomplete.value ? t('ai.setupIncomplete') : t('ai.allowanceUnavailable')) : (refreshing.value ? t('ai.checkingAllowance') : t('ai.noKeys'))
 })
 async function refresh() {

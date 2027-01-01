@@ -43,17 +43,17 @@
             </div>
             <ul class="tracer-card-grid mt-3">
               <li v-for="group in folderCards" :key="group.folder.id" class="min-w-0">
-                <button class="material flex flex-col items-stretch justify-start p-4" @click="folder = group.folder">
+                <button class="material flex flex-col items-stretch justify-start" @click="folder = group.folder">
                   <strong class="mb-3 block truncate text-lg">{{ group.folder.name }}</strong>
                   <span v-for="item in group.preview" :key="itemKey(item)" class="block truncate text-[15px] leading-6 text-muted">{{ item.title }}</span>
                 </button>
               </li>
               <li v-for="item in cards" :key="itemKey(item)" class="min-w-0">
-                <button class="material flex flex-col gap-2 p-3" :disabled="assignBusy"
+                <button class="material flex flex-col gap-2" :disabled="assignBusy"
                   :title="isAlreadyAssigned(item) ? 'Edit availability' : undefined"
                   :aria-pressed="selected.has(itemKey(item))" @click="selectItem(item)">
                   <span class="line-clamp-2 wrap-anywhere text-[17px] leading-[23px] font-semibold">{{ item.title }}</span>
-                  <span v-if="item.description" class="line-clamp-2 wrap-anywhere text-[13px] text-muted">{{ item.description }}</span>
+                  <span v-if="item.description" class="line-clamp-2 wrap-anywhere font-normal text-[13px] text-muted">{{ item.description }}</span>
                   <span class="mt-auto flex w-full items-center justify-between gap-1 text-sm text-muted">
                     <span class="truncate">{{ item.kind === 'set' ? (language === 'en' && item.cardCount === 1 ? '1 card' : t('classroom.cardCount', { count: item.cardCount })) : t('home.studyGuide') }}</span>
                     <span v-if="isAlreadyAssigned(item)" class="flex items-center gap-1 text-xs font-semibold">
@@ -399,6 +399,7 @@ async function assignSelected() {
 .material {
   width: 100%;
   height: var(--tracer-card-height);
+  padding: var(--tracer-card-padding);
   border-radius: 12px;
   text-align: start;
   background: var(--ui-bg-muted);

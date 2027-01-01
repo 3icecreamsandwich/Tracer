@@ -72,7 +72,9 @@
               :busy="learnBusy || enabledPracticeQuestionTypes().length === 0"
               @toggle-type="togglePracticeQuestionType"
               @clamp-count="clampPracticeQuestionCount"
-              @apply="applyPracticeSettings"
+              :can-start-builtin-practice="canStartBuiltinPractice"
+              @apply="applyPracticeSettings()"
+              @apply-with-ai="applyPracticeSettings(true)"
             />
           </div>
         </div>
@@ -402,6 +404,7 @@ const {
   answerLearnTrueFalse,
   answerLearnWritten,
   applyPracticeSettings,
+  canStartBuiltinPractice,
   clampPracticeQuestionCount,
   continueAfterWrittenFeedback,
   continueAfterWrongChoice,

@@ -75,42 +75,23 @@
                   :readonly="!profileEditing"
                   class="w-full mt-1"
               />
-              <span
-                  class="mt-1 block text-xs font-normal text-slate-500"
-                  >Shown to other people. It does not have to be
-                  unique.</span
-              >
           </label>
           <label class="text-sm font-medium">
               Username
-              <div
-                  class="mt-1 flex rounded-[var(--tracer-radius-surface)] border border-slate-300 shadow-sm focus-within:ring-2 focus-within:ring-orange-500"
-                  :class="
-                      profileEditing
-                          ? 'bg-white dark:bg-slate-950'
-                          : 'bg-slate-50 text-slate-600 dark:bg-slate-900 dark:text-slate-300'
-                  "
+              <UInput
+                  v-model="usernameDraft"
+                  maxlength="30"
+                  autocomplete="username"
+                  autocapitalize="none"
+                  spellcheck="false"
+                  :readonly="!profileEditing"
+                  class="w-full mt-1"
+                  @input="usernameDraft = normalizeUsername(usernameDraft)"
               >
-                  <span class="px-3 py-2 text-slate-500">@</span>
-                  <UInput
-                      v-model="usernameDraft"
-                      maxlength="30"
-                      autocomplete="username"
-                      autocapitalize="none"
-                      spellcheck="false"
-                      :readonly="!profileEditing"
-                      class="w-full min-w-0 flex-1"
-                      @input="
-                          usernameDraft =
-                              normalizeUsername(usernameDraft)
-                      "
-                  />
-              </div>
-              <span
-                  class="mt-1 block text-xs font-normal text-slate-500"
-                  >Unique, lowercase, 3–30 characters. Letters,
-                  numbers, and underscores only.</span
-              >
+                  <template #leading>
+                      <span class="text-muted" aria-hidden="true">@</span>
+                  </template>
+              </UInput>
           </label>
           <div
               class="sm:col-span-2 flex flex-wrap items-center gap-3"

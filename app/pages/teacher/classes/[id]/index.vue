@@ -60,7 +60,7 @@
               <tbody>
                 <tr v-if="!filteredMembers.length">
                   <td colspan="6" class="p-8 text-center text-sm text-muted">
-                    {{ members.length ? t('classroom.noMatchingStudents') : t('classroom.noStudents') }}
+                    <SectionEmpty :kind="members.length ? 'search' : 'people'" :description="members.length ? t('classroom.noMatchingStudents') : t('classroom.noStudents')" />
                   </td>
                 </tr>
                 <tr v-for="member in filteredMembers" :key="member.userId" class="even:bg-muted">

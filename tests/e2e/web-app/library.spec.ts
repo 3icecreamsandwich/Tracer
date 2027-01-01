@@ -13,6 +13,13 @@ test.afterEach(({ page }) => {
   expect(runtimeErrors.get(page) ?? [], 'No uncaught browser errors').toEqual([])
 })
 
+function classicFlashcardPreferences() {
+  return new Map([[owner + ':preferences:app', {
+    owner_id: owner, kind: 'preferences', id: 'app', revision: 1, deleted: false,
+    payload: { smartReviewEnabled: false },
+  }]])
+}
+
 async function signInFixture(context: BrowserContext, page: Page, userId = owner, cloudRows?: Map<string, any>, beforeHome?: () => Promise<void>, role: 'student' | 'teacher' | 'super' = 'student') {
   // No real accounts, provider keys, or cloud writes are used in this suite.
   const user = { id: userId, email: 'web-test@example.com', aud: 'authenticated', role: 'authenticated', app_metadata: { provider: 'google', providers: ['google'] }, user_metadata: { full_name: 'Web Test' }, created_at: new Date().toISOString() }
@@ -137,9 +144,22 @@ test('Back returns from direct set links and preserves in-app history', async ({
 test('inline study updates Insights and manual tips refresh returns new suggestions', async ({ context, page }) => {
   await signInFixture(context, page)
   await createSet(page)
-  await page.getByRole('button', { name: 'Got it', exact: true }).click()
-  await expect(page.getByRole('button', { name: 'Got it', exact: true })).toBeEnabled()
+  const rating = page.getByRole('button', { name: '5 · Mastered', exact: true })
+  await rating.click()
+  await expect(rating).toBeEnabled()
   await page.getByRole('link', { name: 'Home', exact: true }).click()
+  const metricPanels = page.getByRole('region', { name: 'Study summary' }).locator('.metric-panel')
+  await expect(metricPanels).toHaveCount(2)
+  expect(await metricPanels.evaluateAll(panels => panels.map(panel => getComputedStyle(panel).padding))).toEqual(['12px 16px', '12px 16px'])
+
+  let tipsRequests = 0
+  await context.route('**/api/ai/requests', route => {
+    tipsRequests++
+    return route.fulfill({
+      contentType: 'text/event-stream',
+      body: `data: ${JSON.stringify({ type: 'result', text: 'Review the Browser card.\nTake a short practice quiz.\nReturn tomorrow for spaced review.' })}\n\ndata: {"type":"done","usage":{}}\n\n`,
+    })
+  })
   await page.getByRole('link', { name: 'Insights', exact: true }).click()
   await expect(page.locator('article').filter({ hasText: 'Questions answered' })).toContainText('1')
   await expect(page.locator('article').filter({ hasText: 'Accuracy' }).first()).toContainText('100%')
@@ -151,12 +171,15 @@ test('inline study updates Insights and manual tips refresh returns new suggesti
   expect(await panels.first().evaluate(node => node.clientHeight)).toBe(await panels.last().evaluate(node => node.clientHeight))
   await expect(page.locator('[aria-labelledby="tips-title"] li').first()).toHaveCSS('align-items', 'center')
 
-  await context.route('**/api/ai/requests', route => route.fulfill({
-    contentType: 'text/event-stream',
-    body: 'data: {"type":"result","text":"Review the Browser card.\\nTake a short practice quiz.\\nReturn tomorrow for spaced review."}\n\ndata: {"type":"done","usage":{}}\n\n',
-  }))
-  await page.getByRole('button', { name: 'Refresh tips' }).click()
+  const setFilter = page.getByRole('combobox', { name: 'Set' })
+  await setFilter.click()
+  await page.getByRole('option', { name: 'Persistent web set', exact: true }).click()
+  await expect(page.getByRole('region', { name: 'Recent studying' })).toContainText('Persistent web set')
+  expect(tipsRequests).toBe(0)
+
+  await page.getByRole('button', { name: 'Generate AI tips' }).click()
   await expect(page.getByText('Review the Browser card.', { exact: true })).toBeVisible()
+  expect(tipsRequests).toBe(1)
   await expect(page.getByRole('region', { name: 'Study suggestions' }).getByRole('listitem')).toHaveCount(5)
   await expect(page.getByRole('status')).toContainText('refreshed just now')
 })
@@ -234,7 +257,7 @@ test('Insights overview uses one seven-day window without hiding older history',
 
 test('Home updates accuracy and progress from the user’s study sessions', async ({ context, page }) => {
   const earlier = new Date(Date.now() - 8 * 86_400_000).toISOString()
-  await signInFixture(context, page, owner, undefined, async () => {
+  await signInFixture(context, page, owner, classicFlashcardPreferences(), async () => {
     await context.route('**/rest/v1/study_sessions?**', route => route.fulfill({
       json: route.request().method() === 'GET' ? [{
         id: 'earlier-session', set_id: 'prior-set', mode: 'flashcards',
@@ -267,11 +290,11 @@ test('Insights can refresh AI tips before the first study session', async ({ con
   await signInFixture(context, page)
   await context.route('**/api/ai/requests', route => route.fulfill({
     contentType: 'text/event-stream',
-    body: 'data: {"type":"result","text":"Start with a short flashcard session.\\nTest yourself after review.\\nReturn tomorrow to reinforce recall."}\n\ndata: {"type":"done","usage":{}}\n\n',
+    body: `data: ${JSON.stringify({ type: 'result', text: 'Start with a short flashcard session.\nTest yourself after review.\nReturn tomorrow to reinforce recall.' })}\n\ndata: {"type":"done","usage":{}}\n\n`,
   }))
   await page.getByRole('link', { name: 'Insights', exact: true }).click()
   await expect(page.locator('article').filter({ hasText: 'Sessions' })).toContainText('0')
-  await page.getByRole('button', { name: 'Refresh tips' }).click()
+  await page.getByRole('button', { name: 'Generate AI tips' }).click()
   await expect(page.getByText('Start with a short flashcard session.', { exact: true })).toBeVisible()
   await expect(page.getByRole('status')).toContainText('refreshed just now')
 })
@@ -344,6 +367,8 @@ test('dropping on the top, middle, or bottom of a folder moves the set into it',
   await signInFixture(context, page, owner, rows)
   const folder = page.locator('[data-root-entry-kind="folder"]').filter({ hasText: 'Drop target' }).locator('[data-root-entry-hit]')
   const lastSet = page.locator('main [data-home-library-item]').filter({ hasText: 'Drop set 2' })
+  await expect(folder).toHaveCSS('padding', '16px')
+  await expect(lastSet.locator('article')).toHaveCSS('padding', '16px')
   // Wait for the page transition and card layout before measuring the drop target.
   await folder.hover()
   const target = (await lastSet.boundingBox())!
@@ -364,6 +389,9 @@ test('dropping on the top, middle, or bottom of a folder moves the set into it',
     await expect(folder).toHaveClass(/folder-card--target/)
     await page.mouse.up()
     await expect.poll(() => rows.get(`${owner}:set:drop-set-${index}`)?.payload.folderId).toBe(folderId)
+    const folderButton = folder.getByRole('button', { name: 'Open folder Drop target' })
+    await expect(folderButton.getByText(`Drop set ${index}`, { exact: true })).toBeVisible()
+    expect((await folderButton.locator('h3').boundingBox())!.y).toBeCloseTo((await folderButton.boundingBox())!.y)
   }
   await page.getByRole('button', { name: 'Open folder Drop target' }).click()
   await expect(page).toHaveURL(/\/folder\/drop-folder/)
@@ -391,7 +419,7 @@ test('dragging a set near the library edges scrolls until the pointer moves away
 })
 
 test('real browser library persists edits and progress across reloads and tabs', async ({ context, page, browser, baseURL }) => {
-  const { rows } = await signInFixture(context, page)
+  const { rows } = await signInFixture(context, page, owner, classicFlashcardPreferences())
   const url = await createSet(page)
   await page.reload()
   await expect(page.getByRole('heading', { name: 'Persistent web set', exact: true })).toBeVisible()
@@ -464,8 +492,14 @@ test('empty Spaced repetition queue fills when cards become due without replacin
   const viewer = page.getByRole('region', { name: 'Flashcards' })
   const firstCard = viewer.locator('.flashcard-content-row').getByText('First due term', { exact: true })
   const ready = (count: number) => viewer.getByRole('button', { name: `Ready now (${count})`, exact: true })
+  await expect(firstCard).toBeVisible()
+  const surface = viewer.locator('.flashcard-surface')
+  const filledCardHeight = (await surface.boundingBox())!.height
   await viewer.getByRole('button', { name: 'Review now (0)', exact: true }).click()
   await expect(firstCard).toHaveCount(0)
+  await expect(viewer.getByText("You don't have any unknown concepts. Good job!")).toBeVisible()
+  await expect(viewer.getByRole('button', { name: 'All terms', exact: true })).toBeVisible()
+  expect((await surface.boundingBox())!.height).toBeCloseTo(filledCardHeight)
 
   await page.clock.fastForward(150_000)
   await expect(ready(1)).toHaveAttribute('aria-pressed', 'true')
@@ -477,6 +511,24 @@ test('empty Spaced repetition queue fills when cards become due without replacin
   await page.clock.fastForward(120_000)
   await expect(ready(2)).toHaveAttribute('aria-pressed', 'true')
   await expect(definition).toBeVisible()
+
+  const switcher = viewer.getByRole('group', { name: 'Spaced repetition' })
+  await expect(viewer.locator('.study-mode-header').getByRole('group', { name: 'Spaced repetition' })).toBeVisible()
+  for (const fullscreen of [false, true]) {
+    if (fullscreen) await page.goto(`set/${id}-flashcards`)
+    await expect(switcher).toBeVisible()
+    const ratings = viewer.locator('button[data-rating]')
+    await expect(ratings).toHaveCount(5)
+    const colors = await ratings.evaluateAll(buttons => buttons.map(button => {
+      const { color, borderTopColor, borderTopWidth } = getComputedStyle(button)
+      return { color, borderTopColor, borderTopWidth }
+    }))
+    expect(new Set(colors.map(rating => rating.color)).size).toBe(5)
+    for (const rating of colors) {
+      expect(rating.borderTopColor).toBe(rating.color)
+      expect(rating.borderTopWidth).toBe('1px')
+    }
+  }
 })
 
 test('public Practice resumes only for the same published revision', async ({ context, page }) => {
@@ -542,7 +594,7 @@ test('local practice settings open a generated fullscreen test', async ({ contex
 
 test('phone layout supports creation, study modes and settings without horizontal overflow', async ({ context, page }, testInfo) => {
   await page.setViewportSize({ width: 390, height: 844 })
-  await signInFixture(context, page)
+  await signInFixture(context, page, owner, classicFlashcardPreferences())
   const url = await createSet(page)
   const setPath = new URL(url).pathname.slice(basePath.length)
 
@@ -775,6 +827,9 @@ test('a single folder click and keyboard activation open its page', async ({ con
   await name.fill('Single click folder')
   await name.press('Enter')
   const folder = page.getByRole('button', { name: 'Open folder Single click folder', exact: true })
+  const title = folder.locator('h3')
+  await expect(title).toBeVisible()
+  expect((await title.boundingBox())!.y).toBeCloseTo((await folder.boundingBox())!.y)
   await folder.click()
   await expect(page).toHaveURL(/\/folder\//)
   await expect(page.getByRole('heading', { name: 'Single click folder', exact: true })).toBeVisible()
@@ -920,7 +975,7 @@ test('Match outlines mismatches red and keeps matched pairs green', async ({ con
 
 for (const fullscreen of [false, true]) {
   test(`flashcards finish each pass before reviewing misses (${fullscreen ? 'fullscreen' : 'inline'})`, async ({ context, page }) => {
-    await signInFixture(context, page)
+    await signInFixture(context, page, owner, classicFlashcardPreferences())
     const url = await createSet(page)
     if (fullscreen) await page.goto(`${new URL(url).pathname}-flashcards`)
     const result = page.locator('.result-overview:visible')
@@ -959,7 +1014,7 @@ test('Next on the final unsorted flashcard opens the review screen', async ({ co
 
 for (const fullscreen of [false, true]) {
   test(`completed flashcards restart after leaving (${fullscreen ? 'fullscreen' : 'inline'})`, async ({ context, page }) => {
-    await signInFixture(context, page)
+    await signInFixture(context, page, owner, classicFlashcardPreferences())
     const created = await createSet(page)
     const setPath = new URL(created).pathname
     const studyPath = fullscreen ? `${setPath}-flashcards` : setPath
@@ -992,7 +1047,7 @@ for (const fullscreen of [false, true]) {
 for (const fullscreen of [false, true]) {
   test(`mobile flashcards fit long content and retain the outgoing definition (${fullscreen ? 'fullscreen' : 'inline'})`, async ({ context, page }) => {
     await page.setViewportSize({ width: 390, height: 844 })
-    await signInFixture(context, page)
+    await signInFixture(context, page, owner, classicFlashcardPreferences())
     await page.goto('create/basic')
     await page.getByLabel('Title', { exact: true }).fill('Long flashcards')
     await page.locator('input[id^="term-"]').first().fill('First term')

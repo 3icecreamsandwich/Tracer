@@ -56,9 +56,7 @@
               </div>
               <AppButton :to="`/teacher/classes/${classId}/assign`">{{ t('classroom.assignSet') }}</AppButton>
             </div>
-            <p v-if="assignments.length === 0" class="mt-3 text-sm text-muted">
-              {{ t('classroom.noAssignedMaterials') }}
-            </p>
+            <SectionEmpty v-if="!assignments.length" kind="materials" :description="t('classroom.noAssignedMaterials')" />
             <ul v-else class="mt-3 grid min-h-0 grid-cols-1 gap-2 overflow-y-auto">
               <li v-for="assignment in assignments" :key="assignment.id" class="flex items-center justify-between gap-3 rounded-(--tracer-radius-control) bg-default p-3">
                 <div class="flex min-w-0 items-center gap-4">
@@ -84,9 +82,7 @@
 
           <section class="tracer-panel flex min-w-0 max-h-[30rem] flex-col p-4" aria-labelledby="manage-students-title">
             <h2 id="manage-students-title" class="min-h-10 text-left text-xl font-semibold">{{ t('classroom.manageStudents') }}</h2>
-            <p v-if="members.length === 0" class="mt-3 text-sm text-muted">
-              {{ t('classroom.noStudents') }}
-            </p>
+            <SectionEmpty v-if="!members.length" kind="people" :description="t('classroom.noStudents')" />
             <ul v-else class="mt-3 grid min-h-0 grid-cols-1 gap-2 overflow-y-auto">
               <li v-for="member in members" :key="member.userId" class="flex items-center justify-between gap-3 rounded-(--tracer-radius-control) bg-default p-3">
                 <p class="min-w-0 truncate">{{ member.displayName }}</p>

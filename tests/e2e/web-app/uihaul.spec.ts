@@ -1,7 +1,7 @@
 import { test, expect, type BrowserContext, type Page } from '@playwright/test'
 import { installCloudLibraryFixture } from '../fixtures/cloud-library'
 
-async function seed(context: BrowserContext, page: Page, teacher: boolean | 'super' = false, withGuide = false, deckSize = 0) {
+async function seed(context: BrowserContext, page: Page, teacher: boolean | 'super' = false, withGuide = false, deckSize = 0, smartReviewEnabled = true) {
   const owner = '00000000-0000-4000-8000-000000000001'
   const user = { id: owner, email: 'fixture@example.invalid', aud: 'authenticated', role: 'authenticated', app_metadata: { provider: 'google' }, user_metadata: { full_name: 'UI Test' }, created_at: '2026-01-01' }
   await context.addInitScript(user => {
@@ -17,10 +17,10 @@ async function seed(context: BrowserContext, page: Page, teacher: boolean | 'sup
       : []
     return route.fulfill({ headers, json })
   })
-  await context.route('**/api/ai/**', route => route.fulfill({ json: { enabled: true, remaining: 65, limit: 65, resetsAt: '2026-12-01T00:00:00Z' } }))
+  await context.route('**/api/ai/**', route => route.fulfill({ json: { enabled: true, used: 0, reserved: 0, remaining: 65, limit: 65, resetsAt: '2026-12-01T00:00:00Z' } }))
   await context.route('**/api/web/credentials', route => route.fulfill({ json: {} }))
   const rows = new Map<string, any>()
-  rows.set(`${owner}:preferences:app`, { owner_id: owner, kind: 'preferences', id: 'app', revision: 1, deleted: false, payload: { aiMode: 'builtin', defaultModelId: null, fallbackModelIds: [] } })
+  rows.set(`${owner}:preferences:app`, { owner_id: owner, kind: 'preferences', id: 'app', revision: 1, deleted: false, payload: { smartReviewEnabled, aiMode: 'builtin', defaultModelId: null, fallbackModelIds: [] } })
   for (let i = 0; i < 8; i++) {
     const id = `00000000-0000-4000-8000-00000000008${i}`
     rows.set(`${owner}:set:${id}`, { owner_id: owner, kind: 'set', id, revision: 1, deleted: false, payload: { id, title: `Biology ${i}`, description: 'Explore cells, genetics and the living world.', ...(i === 2 ? { iconKey: 'biology', iconTone: 'purple' } : {}), terms: [{ id: 't1', front: 'Cell', back: 'The basic unit of life' }, ...(i === 7 ? [{ id: 't2', front: 'Nucleus', back: 'Contains DNA' }] : [])], folderId: null, createdAt: `2026-01-0${i + 1}`, updatedAt: `2026-01-0${i + 1}` } })
@@ -608,6 +608,12 @@ test('public catalog places popular topic rows before the remaining sets', async
     expect((await featured.boundingBox())!.height).toBe((await shortCard.boundingBox())!.height)
     await expect(title).toHaveAttribute('href', '/public-sets/featured')
   }
+  await page.getByRole('button', { name: 'Filter by subject' }).click()
+  const science = page.getByRole('button', { name: 'Science', exact: true })
+  await science.click()
+  await expect(science).toHaveAttribute('aria-pressed', 'true')
+  await page.getByRole('button', { name: 'Clear filters' }).click()
+  await expect(science).toHaveAttribute('aria-pressed', 'false')
 })
 
 test('the set mode rail opens Practice and its compact settings menu', async ({ context, page }) => {
@@ -699,7 +705,7 @@ test('home study shortcut has set page in back and forward history', async ({ co
 })
 
 test('completed flashcards share the result overview inline and fullscreen', async ({ context, page }) => {
-  await seed(context, page)
+  await seed(context, page, false, false, 0, false)
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.goto('/set/00000000-0000-4000-8000-000000000082')
   const surface = page.locator('.flashcard-surface')
@@ -985,9 +991,10 @@ test('signup checkboxes and mobile study cards render correctly', async ({ conte
 
 test('AI pressure does not claim users must wait and request link has dark hover contrast', async ({ context, page }) => {
   await seed(context, page)
-  await page.route('**/api/ai/usage', route => route.fulfill({ json: { limit: 65, used: 1, reserved: 0, remaining: 64, resetsAt: '2026-12-01T00:00:00Z', available: true, throttled: true, retryAfter: 60 } }))
+  await page.route('**/api/ai/usage', route => route.fulfill({ json: { limit: 65, used: 1, reserved: 2, remaining: 62, resetsAt: '2026-12-01T00:00:00Z', available: true, throttled: true, retryAfter: 60 } }))
   await page.goto('/settings')
   await expect(page.getByRole('region', { name: 'AI', exact: true })).toContainText('64 of 65')
+  await expect(page.getByRole('progressbar', { name: 'Monthly allowance' })).toHaveAttribute('aria-valuenow', '64')
   await expect(page.getByText('Busy · please wait a minute between actions.')).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Configure', exact: true })).toBeVisible()
   await page.getByRole('switch', { name: 'Dark mode', exact: true }).click()
@@ -1073,6 +1080,9 @@ test('Insights keeps the filters and both charts usable on a phone', async ({ co
   await filters.getByRole('combobox', { name: 'Set' }).click()
   await page.getByRole('option', { name: 'Biology 0', exact: true }).click()
   await expect(filters.getByRole('combobox', { name: 'Set' })).toContainText('Biology 0')
+  const recent = page.getByRole('region', { name: 'Recent studying' })
+  await expect(recent.getByText("You haven't studied this set.")).toBeVisible()
+  await expect(recent.getByRole('link', { name: 'Study now' })).toHaveAttribute('href', '/set/00000000-0000-4000-8000-000000000080')
   const time = page.getByRole('region', { name: 'Study time', exact: true })
   await expect(time.getByRole('img')).toBeVisible()
   await expect(time).not.toContainText('undefined')
@@ -1508,7 +1518,7 @@ test('fullscreen progress follows offscreen steps on mobile and desktop', async 
 })
 
 test('phone study panels share a height and results use the available space', async ({ context, page }) => {
-  await seed(context, page, true)
+  await seed(context, page, true, false, 0, false)
   await page.setViewportSize({ width: 412, height: 924 })
   const set = '/set/00000000-0000-4000-8000-000000000082'
   const heights: number[] = []
@@ -1694,13 +1704,16 @@ test('teacher class code requests wait for owner approval', async ({ context, pa
     approved = body.approve && body.applicant === 'teacher-2'
     return route.fulfill({ json: approved ? [] : [{ user_id: 'teacher-2', email: 'teacher@example.invalid' }] })
   })
-  await page.goto('/teacher')
-  await page.getByRole('button', { name: 'Join class' }).click()
+  await page.goto('/classes')
+  await expect(page.locator('.library-card').filter({ hasText: 'Biology class' })).toHaveCSS('padding', '16px')
+  await page.getByRole('button', { name: 'Join class', exact: true }).click()
   await page.getByRole('dialog').locator('input').fill('fae3a-9b8c7')
   await page.getByRole('button', { name: 'Request access' }).click()
   await expect(page.getByRole('dialog')).toContainText('Request sent')
   expect(requested).toBe('FAE3A9B8C7')
   await page.keyboard.press('Escape')
+  await page.goto('/teacher')
+  await expect(page.getByRole('button', { name: 'Join class', exact: true })).toHaveCount(0)
   await page.getByRole('link', { name: 'Manage', exact: true }).click()
   await expect(page.getByText('teacher@example.invalid')).toBeVisible()
   await page.getByRole('button', { name: 'Approve' }).click()

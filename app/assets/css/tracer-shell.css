@@ -21,6 +21,7 @@
 :root,
 .tracer-shell {
   --ui-radius: 0.5rem;
+  --tracer-card-padding: 16px;
 
   /* Light-mode roles sampled from the desktop library artboard. */
   --ui-bg: #fffefd;

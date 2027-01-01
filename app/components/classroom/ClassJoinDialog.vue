@@ -1,7 +1,7 @@
 <template>
   <AppDialog
     :open="open"
-    :title="t('classroom.addClass')"
+    :title="t('classroom.joinClass')"
     title-class="text-3xl font-semibold"
     :close-label="t('common.close')"
     :busy="working"
@@ -72,10 +72,10 @@ async function submit() {
   try {
     confirmation.value = await requestTeacherAccess(code.value)
       ? 'You already teach this class.'
-      : 'Request sent. Refresh your dashboard after the owner approves you.'
+      : 'Request sent. The class will appear after the owner approves you and you refresh.'
   } catch (error) {
     requestError.value = error instanceof ClassroomError ? t(classroomErrorKey(error))
-      : error instanceof Error ? error.message : t('classroom.errorUnknown')
+      : t('classroom.errorUnknown')
   } finally { sending.value = false }
 }
 </script>

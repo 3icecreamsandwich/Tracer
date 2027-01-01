@@ -23,7 +23,7 @@
           }}
         </h1>
       </div>
-      <div class="flex gap-2">
+      <div class="flex flex-wrap gap-2">
         <template v-if="isClassesPage">
           <AppButton
             ui
@@ -32,9 +32,12 @@
             to="/teacher"
             ><MobileActionLabel icon="dashboard">Dashboard</MobileActionLabel></AppButton
           >
-          <AppButton @click="joinOpen = true"><MobileActionLabel icon="plus">{{
-            t("classroom.addClass")
-          }}</MobileActionLabel></AppButton>
+          <AppButton v-if="accountRole === 'super'" variant="white" @click="joinOpen = true">
+            <MobileActionLabel icon="plus">{{ t("classroom.joinClass") }}</MobileActionLabel>
+          </AppButton>
+          <AppButton :disabled="busy || classroomBusy" @click="openJoinClass">
+            <MobileActionLabel icon="join">{{ accountRole === 'super' ? "Join as teacher" : t("classroom.joinClass") }}</MobileActionLabel>
+          </AppButton>
         </template>
         <template v-else-if="!isFolderPage"
           ><AppButton
@@ -73,9 +76,7 @@
       <p v-if="classroomError" role="alert" class="text-error">
         {{ classroomError }}
       </p>
-      <div v-else-if="!classrooms.length" class="library-empty">
-        {{ t("home.noClasses") }}
-      </div>
+      <SectionEmpty v-else-if="!classrooms.length" kind="people" :description="t('home.noClasses')" />
       <div v-else class="tracer-card-grid">
         <LibraryCard
           v-for="classroom in classrooms"
@@ -95,12 +96,9 @@
       <div v-if="isFolderPage && !activeFolder" class="library-empty">
         Folder not found.
       </div>
-      <div
-        v-else-if="!isFolderPage && !items.length && !folders.length"
-        class="library-empty"
-      >
-        {{ t("home.noItems") }}
-      </div>
+      <SectionEmpty v-else-if="!isFolderPage && !items.length && !folders.length" kind="cards" description="Your library is empty. Create a set to start studying.">
+        <AppButton to="/create/basic">Create a set</AppButton>
+      </SectionEmpty>
       <div
         v-else
         data-root-drop-zone
@@ -154,16 +152,15 @@
         >
           {{ folderDragId ? "Move here" : "Move outside folders" }}
         </div>
-        <p
-          v-else-if="!rootItems.length && !visibleFolders.length"
-          class="library-empty"
-        >
-          {{
-            isFolderPage && !normalizedQuery
-              ? t("home.emptyFolder")
-              : t("nav.noResults")
-          }}
-        </p>
+        <SectionEmpty v-else-if="!rootItems.length && !visibleFolders.length && normalizedQuery" kind="search" :description="t('nav.noResults')" />
+        <SectionEmpty v-else-if="!rootItems.length && !visibleFolders.length && isFolderPage" kind="folder" description="This folder is empty. Drag items into it from your library.">
+          <AppButton :to="activeLibraryKind === 'study-guide' ? '/library?kind=study-guide' : '/library'">Open library</AppButton>
+        </SectionEmpty>
+        <SectionEmpty v-else-if="!rootItems.length && !visibleFolders.length" kind="materials" :description="activeLibraryKind === 'study-guide' ? 'You have no study guides yet.' : 'You have no flashcard sets yet.'">
+          <AppButton v-if="activeLibraryKind === 'study-guide'" to="/create/generate">Generate a study guide</AppButton>
+          <AppButton v-else to="/create/basic">Create a set</AppButton>
+        </SectionEmpty>
+
       </div>
     </template>
     <Teleport to="body">
@@ -196,7 +193,9 @@
         </div>
       </template>
     </Teleport>
+    <ClassJoinDialog v-if="isClassesPage && accountRole === 'super'" teacher :open="teacherJoinOpen" @close="teacherJoinOpen = false" />
     <ClassJoinDialog
+      v-if="isClassesPage"
       :teacher="accountRole === 'teacher'"
       :open="joinOpen"
       :busy="joinBusy"
@@ -241,6 +240,7 @@ const { unlockedThisSession, markLocked, markUnlocked } = useLockSession()
 
 type HomeListItem = HomeDashboardItem
 
+const teacherJoinOpen = ref(false)
 const busy = ref(true)
 const loadError = ref<string | null>(null)
 const items = ref<HomeListItem[]>([])
@@ -262,6 +262,11 @@ const {
   items.value = visibleLibraryItems(items.value, hiddenIds)
   cacheCurrentHomeDashboard()
 })
+
+function openJoinClass() {
+  if (accountRole.value === "super") teacherJoinOpen.value = true
+  else joinOpen.value = true
+}
 
 const folders = ref<SetFolder[]>([])
 const homeOrder = ref<HomeOrderEntry[]>([])

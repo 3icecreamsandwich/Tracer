@@ -91,7 +91,8 @@ session affinity, and pressure state. Reservations expire after five minutes;
 requests have a 180-second overall deadline. Results are accessible only through
 an owner-scoped status endpoint for ten minutes. Scheduled maintenance removes
 expired payloads and releases crashed reservations; lazy cleanup also runs on
-accounting calls.
+accounting calls. Reserved actions count toward admission while a request is
+running. The Settings allowance reflects confirmed charges.
 
 One successful operation costs one action, including retries and format repairs.
 A partially delivered answer costs one action and remains visible. Failed or
@@ -138,10 +139,10 @@ error names. It does not activate shared capacity or prove a free quota. The
 fallback probe uses an eight-second first-answer deadline to reproduce a slow
 primary without a long wait; normal application routing retains its deadline.
 
-Other settings are account preferences shared by both AI modes. Enabling Hybrid
-Practice opts into generating extra questions when starting practice, with one
-built-in action per run. Local answer grading remains automatic and free;
-explicit AI grading is separate.
+Other settings are account preferences shared by both AI modes. With Hybrid
+Practice enabled, **Start AI practice (1 action)** in Practice settings
+generates extra questions using Built-in AI. Local answer grading remains free.
+Insights uses local or cached suggestions until you choose **Generate AI tips**.
 
 The isolated Supabase project is now provisioned. See
 [AI staging verification](ai-staging-verification.md) for the applied migrations,

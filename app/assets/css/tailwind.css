@@ -847,3 +847,13 @@ button[role="checkbox"][data-state="checked"] [data-slot="indicator"]::after {
 :is(button, summary, select, a[href], input:is([type="button"], [type="submit"], [type="reset"], [type="checkbox"], [type="radio"]), [role="button"], [role="switch"], [role="tab"], [role="checkbox"], [role="radio"], [role="option"], [role^="menuitem"], [role="combobox"]:not(input), [aria-haspopup]):not(:disabled, [aria-disabled="true"], [data-disabled]) {
   cursor: pointer !important;
 }
+
+/* Field captions share the creation forms' weight. */
+label[for]:not(.sr-only),
+label:has(input:not([type="checkbox"], [type="radio"]), textarea) > span:first-child:not([data-slot]),
+label:has(> [data-slot="root"] > input, > [data-slot="root"] > textarea) {
+  font-weight: var(--font-weight-bold);
+}
+label [data-slot="base"]:is(input, textarea) {
+  font-weight: var(--font-weight-normal);
+}

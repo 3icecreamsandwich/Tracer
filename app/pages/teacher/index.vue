@@ -17,10 +17,9 @@
 
       <section v-else-if="classes.length === 0" class="flex flex-1 items-center justify-center">
         <div class="tracer-panel tracer-dashboard-panel w-full max-w-xl text-center">
-          <div class="mx-auto flex h-14 w-14 items-center justify-center rounded-[var(--tracer-radius-surface)] bg-slate-950 text-2xl text-white dark:bg-white dark:text-slate-950" aria-hidden="true">＋</div>
+          <div class="mx-auto w-48"><EmptyIllustration kind="people" /></div>
           <h1 class="tracer-page-title mt-5">{{ t('classroom.noClassesTitle') }}</h1>
-          <p class="mx-auto mt-3 max-w-sm text-sm text-muted">Create your first class, then add students and assign materials. Teaching together? Join with the class code.</p>
-          <AppButton variant="white" class="mt-6 me-2" @click="joinOpen = true">{{ t('classroom.joinClass') }}</AppButton>
+          <p class="mx-auto mt-3 max-w-sm text-sm text-muted">Create your first class, then add students and assign materials.</p>
           <AppButton class="teacher-primary mt-6" size="lg" @click="createOpen = true">
             <MobileActionLabel icon="plus">{{ t('classroom.createClass') }}</MobileActionLabel>
           </AppButton>
@@ -73,7 +72,6 @@
           </div>
           <div class="flex flex-wrap gap-2 max-md:shrink-0" role="group" :aria-label="t('classroom.classActions')">
             <AppButton v-if="selectedClass" variant="white" :to="`/teacher/classes/${selectedClass.id}/manage`"><MobileActionLabel icon="settings">{{ t('classroom.manageClass') }}</MobileActionLabel></AppButton>
-            <AppButton variant="white" @click="joinOpen = true"><MobileActionLabel icon="join">{{ t('classroom.joinClass') }}</MobileActionLabel></AppButton>
             <AppButton class="teacher-primary" @click="createOpen = true"><MobileActionLabel icon="plus">{{ t('classroom.createClass') }}</MobileActionLabel></AppButton>
           </div>
         </header>
@@ -103,11 +101,11 @@
           <section class="tracer-panel tracer-dashboard-panel" aria-labelledby="assigned-materials-title">
             <div class="tracer-dashboard-header">
               <h2 id="assigned-materials-title" class="text-xl font-semibold">{{ t('classroom.assignedMaterials') }}</h2>
-              <AppButton v-if="selectedClass" class="teacher-primary" :to="`/teacher/classes/${selectedClass.id}/assign`"><MobileActionLabel icon="assign">{{ t('classroom.assign') }}</MobileActionLabel></AppButton>
+              <AppButton v-if="selectedClass && assignments.length" class="teacher-primary" :to="`/teacher/classes/${selectedClass.id}/assign`"><MobileActionLabel icon="assign">{{ t('classroom.assign') }}</MobileActionLabel></AppButton>
             </div>
-            <p v-if="assignments.length === 0" class="mt-3 py-2 text-sm text-muted">
-              {{ t('classroom.noAssignedMaterials') }}
-            </p>
+            <SectionEmpty v-if="!assignments.length" kind="materials" description="No materials have been assigned to this class yet.">
+              <AppButton v-if="selectedClass" class="teacher-primary" :to="`/teacher/classes/${selectedClass.id}/assign`">{{ t('classroom.assign') }}</AppButton>
+            </SectionEmpty>
             <ul
               v-else
               class="divided-list"
@@ -125,7 +123,7 @@
                   </span>
                   <span class="min-w-0 flex-1">
                     <span class="block truncate font-semibold">{{ assignment.kind === 'study-guide' ? assignment.title.replace(/^Study guide\s*[·:]\s*/i, '') : assignment.title }}</span>
-                    <span class="mt-1 block truncate text-sm text-muted">
+                    <span class="mt-1 block truncate text-sm font-normal text-muted">
                       {{ t(assignment.kind === 'study-guide' ? 'home.studyGuide' : 'home.flashcards') }} · {{ formatAssignmentDate(assignment.createdAt) }}
                       <span v-if="assignment.availableAt || assignment.closesAt"> · Scheduled</span>
                     </span>
@@ -141,9 +139,11 @@
           <section class="tracer-panel tracer-dashboard-panel" aria-labelledby="activity-title">
             <div class="tracer-dashboard-header">
               <h2 id="activity-title" class="text-xl font-semibold">{{ t('classroom.recentActivity') }}</h2>
-              <AppButton v-if="selectedClass" variant="white" @click="openCode"><MobileActionLabel icon="invite">{{ t('classroom.addMembers') }}</MobileActionLabel></AppButton>
+              <AppButton v-if="selectedClass && recentProgress.length" variant="white" @click="openCode"><MobileActionLabel icon="invite">{{ t('classroom.addMembers') }}</MobileActionLabel></AppButton>
             </div>
-            <p v-if="recentProgress.length === 0" class="mt-3 py-2 text-sm text-muted">{{ t('classroom.noActivity') }}</p>
+            <SectionEmpty v-if="!recentProgress.length" kind="activity" description="Student activity will appear here after a study session.">
+              <AppButton v-if="selectedClass" variant="white" @click="openCode">{{ t('classroom.addMembers') }}</AppButton>
+            </SectionEmpty>
             <ul v-else class="divided-list">
               <li v-for="row in recentProgress" :key="row.attemptId ?? undefined" class="tracer-dashboard-row">
                 <UserAvatar :name="row.displayName" :student="row.studentId" class="size-10" />
@@ -162,7 +162,6 @@
       </template>
     </div>
 
-    <ClassJoinDialog teacher :open="joinOpen" @close="joinOpen = false" />
     <ClassCreateDialog
       :open="createOpen"
       :busy="createBusy"
@@ -217,7 +216,6 @@ const assignments = ref<ClassroomAssignment[]>([])
 const progressRows = ref<ClassroomProgressRow[]>([])
 const openingAssignmentId = ref<string | null>(null)
 const assignmentOpenError = ref<string | null>(null)
-const joinOpen = ref(false)
 const createOpen = ref(false)
 const createBusy = ref(false)
 const createError = ref<string | null>(null)

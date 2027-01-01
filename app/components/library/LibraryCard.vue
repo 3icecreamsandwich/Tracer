@@ -10,7 +10,7 @@
 defineProps<{ title: string; to: string; description?: string; author?: string }>()
 </script>
 <style scoped>
-.library-card { position:relative; display:flex; flex-direction:column; min-width:0; height:176px; overflow:hidden; padding:16px; border-radius:var(--tracer-radius-surface); background:var(--ui-bg-muted); transition:background-color 160ms ease,box-shadow 160ms ease; }
+.library-card { position:relative; display:flex; flex-direction:column; min-width:0; height:176px; overflow:hidden; padding:var(--tracer-card-padding); border-radius:var(--tracer-radius-surface); background:var(--ui-bg-muted); transition:background-color 160ms ease,box-shadow 160ms ease; }
 .library-card:hover { background:var(--ui-bg-elevated); }
 .library-card__main { min-width:0; }
 h3 { color:var(--ui-text-highlighted); font-size:1.125rem; line-height:1.4; font-weight:var(--font-weight-semibold); overflow-wrap:anywhere; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }

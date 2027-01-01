@@ -290,7 +290,7 @@ onMounted(() => {
       <div
         v-for="(pair, index) in metrics"
         :key="index"
-        class="metric-panel flex min-w-0 items-center rounded-md bg-muted px-5.5 py-4.5 max-[767px]:p-3"
+        class="metric-panel flex min-w-0 items-center rounded-md bg-muted px-4 py-3 max-[767px]:p-2.5"
       >
         <div
           v-for="metric in pair"

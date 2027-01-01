@@ -350,7 +350,7 @@
                   <h2 class="text-sm font-medium">
                     {{ t("settings.learnHybrid") }}
                   </h2>
-                  <p class="mt-1 text-xs text-muted">Adds AI questions to practice. Built-in AI uses one action per session.</p>
+                  <p class="mt-1 text-xs text-muted">Adds AI questions to practice. For Built-in AI, choose Start AI practice in Practice settings to use one action.</p>
                   <p v-if="!defaultModelId" class="mt-2 text-sm text-muted">
                     {{ t("settings.chooseModelFirst") }}
                   </p>
