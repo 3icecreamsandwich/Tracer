@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 const mocks = vi.hoisted(() => ({ createWorker: vi.fn() }))
 vi.mock('tesseract.js', () => ({ default: { createWorker: mocks.createWorker } }))
 vi.mock('tesseract.js/dist/worker.min.js?url', () => ({ default: 'test-worker.js' }))
@@ -6,7 +6,11 @@ vi.mock('tesseract.js-core/tesseract-core-lstm.wasm.js?url', () => ({ default: '
 import { createDefaultOcrAdapter } from '../../app/composables/generate/source-extraction/ocr-adapter'
 
 describe('generation OCR pool', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
   it('overlaps two workers, serializes each worker, recovers after errors and terminates both', async () => {
+    // Exercise the two-worker configuration independently of the CI host.
+    vi.stubGlobal('navigator', { hardwareConcurrency: 8, deviceMemory: 8 })
     const releases: Array<() => void> = []
     const workers: Array<{ recognize: ReturnType<typeof vi.fn>; terminate: ReturnType<typeof vi.fn> }> = []
     mocks.createWorker.mockImplementation(async () => {
